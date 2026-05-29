@@ -1,0 +1,142 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Manifest Include="settings.manifest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Game.cpp" />
+    <ClCompile Include="Main.cpp" />
+    <ClCompile Include="pch.cpp" />
+    <ClCompile Include="ImaseLib\DebugCamera.cpp">
+      <Filter>Context</Filter>
+    </ClCompile>
+    <ClCompile Include="DirectXTK_Utilities\DebugDraw.cpp">
+      <Filter>Context</Filter>
+    </ClCompile>
+    <ClCompile Include="ImaseLib\DebugRenderer.cpp">
+      <Filter>Context</Filter>
+    </ClCompile>
+    <ClCompile Include="Common\DeviceResources.cpp">
+      <Filter>Context</Filter>
+    </ClCompile>
+    <ClCompile Include="ImaseLib\GridFloor.cpp">
+      <Filter>ImaseLib</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\BaseScene\BaseScene.cpp">
+      <Filter>Scene\BaseScene</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\SceneA\SceneA.cpp">
+      <Filter>Scene\SceneA</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\SceneB\SceneB.cpp">
+      <Filter>Scene\SceneB</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\SceneA\Game\Floor.cpp">
+      <Filter>Scene\SceneA\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\SceneA\Game\Stage.cpp">
+      <Filter>Scene\SceneA\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\SceneA\Game\Torch.cpp">
+      <Filter>Scene\SceneA\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\SceneA\Game\Wall.cpp">
+      <Filter>Scene\SceneA\Game</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Game.h" />
+    <ClInclude Include="GameContext.h" />
+    <ClInclude Include="ImaseLib\SceneManager.h" />
+    <ClInclude Include="pch.h" />
+    <ClInclude Include="Scene\SceneId.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="ImaseLib\DebugCamera.h">
+      <Filter>Context</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXTK_Utilities\DebugDraw.h">
+      <Filter>Context</Filter>
+    </ClInclude>
+    <ClInclude Include="ImaseLib\DebugRenderer.h">
+      <Filter>Context</Filter>
+    </ClInclude>
+    <ClInclude Include="Common\DeviceResources.h">
+      <Filter>Context</Filter>
+    </ClInclude>
+    <ClInclude Include="ImaseLib\GridFloor.h">
+      <Filter>ImaseLib</Filter>
+    </ClInclude>
+    <ClInclude Include="Common\StepTimer.h">
+      <Filter>ImaseLib</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\BaseScene\BaseScene.h">
+      <Filter>Scene\BaseScene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\SceneA\SceneA.h">
+      <Filter>Scene\SceneA</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\SceneB\SceneB.h">
+      <Filter>Scene\SceneB</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\SceneA\SharedStructures.h">
+      <Filter>Scene\SceneA\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\SceneA\Game\Floor.h">
+      <Filter>Scene\SceneA\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\SceneA\Game\Wall.h">
+      <Filter>Scene\SceneA\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\SceneA\Game\Torch.h">
+      <Filter>Scene\SceneA\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\SceneA\Game\Stage.h">
+      <Filter>Scene\SceneA\Game</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="resource.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="directx.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="packages.config" />
+    <None Include="Shaders\Floor.hlsl">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="Shaders\Wall.hlsl">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="Shaders\Common.hlsli">
+      <Filter>Shaders</Filter>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="Scene">
+      <UniqueIdentifier>{a5fb8407-2d32-4bb0-a717-fb62d276961a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Context">
+      <UniqueIdentifier>{fd251d45-8912-4f40-9fe1-26f2005bd38e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ImaseLib">
+      <UniqueIdentifier>{e6594f22-7f88-40c4-9290-b4773d7f0c7b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shaders">
+      <UniqueIdentifier>{564a7b85-4ef4-486a-8530-65d7b23a920f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\BaseScene">
+      <UniqueIdentifier>{bdb5c71c-f7fd-4b9c-afd4-db7a301b55c6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\SceneA">
+      <UniqueIdentifier>{c23234bd-0bbb-4a5f-97d9-11d6d17a9d06}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\SceneB">
+      <UniqueIdentifier>{0ba6ed2c-3ded-4f68-b27e-93006f475d90}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\SceneA\Game">
+      <UniqueIdentifier>{3798c695-b401-44b3-b575-96aa053182ea}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

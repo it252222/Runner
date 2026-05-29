@@ -1,29 +1,22 @@
-//--------------------------------------------------------------------------------------
-// File: SceneA.h
-//
-// 新規シーン作成時の元にするファイル
-//
-// Date: 2026.4.13
-// Author: Hideyasu Imase
-//--------------------------------------------------------------------------------------
+// SceneA.h の変更点
 #pragma once
-
 #include "../../ImaseLib/SceneManager.h"
 #include "GameContext.h"
 #include "../SceneId.h"
+#include "Game/Stage.h" // Wall.h の代わりに Stage.h にする
+#include "Game/Torch.h"
+#include "Game/Floor.h"
 
 class SceneA : public Imase::SceneBase<SceneId, GameContext>
 {
 public:
+    void Update(Imase::ISceneController<SceneId>& sceneController, GameContext& gameContext) override;
+    void Render(GameContext& gameContext) override;
+    void OnEnter(GameContext& gameContext) override;
 
-	// 更新
-	void Update(Imase::ISceneController<SceneId>& sceneController, GameContext& gameContext) override;
-
-	// 描画
-	void Render(GameContext& gameContext) override;
-
-	// シーン切り替え時に呼び出される関数
-	void OnEnter(GameContext& gameContext) override;
-
+private:
+    std::unique_ptr<Stage> m_stage;
+    std::unique_ptr<Torch> m_torch;
+    std::unique_ptr<Floor> m_floor;
+    DirectX::XMFLOAT3 m_cameraPos;
 };
-

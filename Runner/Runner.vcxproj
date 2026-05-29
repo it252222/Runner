@@ -19,7 +19,7 @@
     </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
-    <RootNamespace>DXTK_SampleProject_2026</RootNamespace>
+    <RootNamespace>Runner</RootNamespace>
     <ProjectGuid>{e1243215-95a8-4f22-a58e-ff701ff23f78}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
@@ -193,7 +193,12 @@
     <ClInclude Include="pch.h" />
     <ClInclude Include="Common\StepTimer.h" />
     <ClInclude Include="Scene\BaseScene\BaseScene.h" />
+    <ClInclude Include="Scene\SceneA\Game\Floor.h" />
+    <ClInclude Include="Scene\SceneA\Game\Stage.h" />
+    <ClInclude Include="Scene\SceneA\Game\Torch.h" />
+    <ClInclude Include="Scene\SceneA\Game\Wall.h" />
     <ClInclude Include="Scene\SceneA\SceneA.h" />
+    <ClInclude Include="Scene\SceneA\SharedStructures.h" />
     <ClInclude Include="Scene\SceneB\SceneB.h" />
     <ClInclude Include="Scene\SceneId.h" />
   </ItemGroup>
@@ -212,6 +217,10 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="Scene\BaseScene\BaseScene.cpp" />
+    <ClCompile Include="Scene\SceneA\Game\Floor.cpp" />
+    <ClCompile Include="Scene\SceneA\Game\Stage.cpp" />
+    <ClCompile Include="Scene\SceneA\Game\Torch.cpp" />
+    <ClCompile Include="Scene\SceneA\Game\Wall.cpp" />
     <ClCompile Include="Scene\SceneA\SceneA.cpp" />
     <ClCompile Include="Scene\SceneB\SceneB.cpp" />
   </ItemGroup>
@@ -226,6 +235,15 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Shaders\Common.hlsli" />
+    <None Include="Shaders\Floor.hlsl">
+      <FileType>Document</FileType>
+    </None>
+    <None Include="Shaders\Wall.hlsl">
+      <FileType>Document</FileType>
+    </None>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
