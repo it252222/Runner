@@ -11,7 +11,20 @@
 
 using namespace DirectX;
 
-// 更新
+void SceneA::OnEnter(GameContext& gameContext)
+{
+    m_stage = std::make_unique<Stage>();
+    m_stage->Initialize(gameContext); // ★ Stageの初期化を呼ぶ
+
+    m_torch = std::make_unique<Torch>();
+    m_torch->Initialize(gameContext);
+
+    m_floor = std::make_unique<Floor>();
+    m_floor->Initialize(gameContext.deviceResources.GetD3DDevice(), gameContext.deviceResources.GetD3DDeviceContext());
+
+    m_cameraPos = DirectX::XMFLOAT3(0.0f, 0.0f, -6.0f); // 全体が見えるように少し後ろへ下げる
+}
+
 void SceneA::Update(Imase::ISceneController<SceneId>& sceneController, GameContext& gameContext)
 {
 	Imase::DebugRenderer& debugRenderer = gameContext.debugRenderer;
