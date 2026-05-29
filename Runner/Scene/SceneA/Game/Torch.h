@@ -14,6 +14,11 @@ public:
     void Update(GameContext& context);
     void DrawDebug(DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj);
 
+    void SetPosition(const DirectX::XMFLOAT3& pos)
+    {
+        m_position = pos;
+    }
+
     DirectX::XMFLOAT3 GetPosition() const;
     DirectX::XMFLOAT3 GetColor() const;
     float GetRange() const;
@@ -24,7 +29,7 @@ private:
     float m_range;
     std::unique_ptr<DirectX::GeometricPrimitive> m_shape;
 
-    // ★追加：発光表現（陰影なし）にするためのカスタムエフェクトとレイアウト
+    // 発光表現（陰影なし）にするためのカスタムエフェクトとレイアウト
     std::unique_ptr<DirectX::BasicEffect> m_effect;
     Microsoft::WRL::ComPtr<ID3D11InputLayout> m_inputLayout;
 };

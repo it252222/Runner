@@ -2,7 +2,7 @@
 #include "pch.h"
 #include "Torch.h"
 
-Torch::Torch() : m_position(0.0f, 0.0f, -2.0f), m_color(1.0f, 0.6f, 0.2f), m_range(5.0f)
+Torch::Torch() : m_position(0.0f, 0.0f, -2.0f), m_color(1.0f, 0.6f, 0.2f), m_range(10.0f)
 {
 }
 
@@ -15,13 +15,11 @@ void Torch::Initialize(GameContext& context)
     // 球体モデルの作成
     m_shape = DirectX::GeometricPrimitive::CreateSphere(deviceContext, 0.2f);
 
-    // =========================================================
-    // ★追加：発光体（陰影なし）として描画するためのエフェクト設定
-    // =========================================================
+    // 発光体として描画するためのエフェクト設定
     m_effect = std::make_unique<DirectX::BasicEffect>(device);
     m_effect->SetLightingEnabled(false); // ライト（陰影）を無効化してベタ塗りにする
 
-    // 松明の色（オレンジ）を設定
+    // 松明の色を設定
     m_effect->SetDiffuseColor(DirectX::XMVectorSet(m_color.x, m_color.y, m_color.z, 1.0f));
 
     // 球体とエフェクトを繋ぐためのインプットレイアウトを作成
@@ -54,7 +52,7 @@ void Torch::Update(GameContext& context)
 
 void Torch::DrawDebug(DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
 {
-    // ★変更：カスタムエフェクトを使って描画する
+    // カスタムエフェクトを使って描画する
     if (m_shape && m_effect)
     {
         DirectX::XMMATRIX world = DirectX::XMMatrixTranslation(m_position.x, m_position.y, m_position.z);

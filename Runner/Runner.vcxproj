@@ -194,6 +194,7 @@
     <ClInclude Include="Common\StepTimer.h" />
     <ClInclude Include="Scene\BaseScene\BaseScene.h" />
     <ClInclude Include="Scene\SceneA\Game\Floor.h" />
+    <ClInclude Include="Scene\SceneA\Game\Player.h" />
     <ClInclude Include="Scene\SceneA\Game\Stage.h" />
     <ClInclude Include="Scene\SceneA\Game\Torch.h" />
     <ClInclude Include="Scene\SceneA\Game\Wall.h" />
@@ -218,6 +219,7 @@
     </ClCompile>
     <ClCompile Include="Scene\BaseScene\BaseScene.cpp" />
     <ClCompile Include="Scene\SceneA\Game\Floor.cpp" />
+    <ClCompile Include="Scene\SceneA\Game\Player.cpp" />
     <ClCompile Include="Scene\SceneA\Game\Stage.cpp" />
     <ClCompile Include="Scene\SceneA\Game\Torch.cpp" />
     <ClCompile Include="Scene\SceneA\Game\Wall.cpp" />

@@ -4,24 +4,6 @@
 #include <WICTextureLoader.h>
 #pragma comment(lib, "d3dcompiler.lib")
 
-// ここで構造体を定義することで、Render関数内からも認識可能にする
-struct TransformConstantBuffer
-{
-    DirectX::XMFLOAT4X4 world;
-    DirectX::XMFLOAT4X4 view;
-    DirectX::XMFLOAT4X4 projection;
-};
-
-struct LightConstantBuffer
-{
-    DirectX::XMFLOAT3 cameraPos;
-    float parallaxScale;
-    DirectX::XMFLOAT3 torchPos;
-    float lightRange;
-    DirectX::XMFLOAT3 lightColor;
-    float time;
-};
-
 Wall::Wall() : m_parallaxScale(0.03f)
 {
 }
@@ -96,13 +78,15 @@ void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 
     // 4. テクスチャ
     DirectX::CreateWICTextureFromFile(device, L"Resources/Textures/wall_diffuse.png", nullptr,
-                                      m_colorSRV.GetAddressOf());
+                                        m_colorSRV.GetAddressOf());
     DirectX::CreateWICTextureFromFile(device, L"Resources/Textures/wall_normal.png", nullptr,
-                                      m_normalSRV.GetAddressOf());
+                                        m_normalSRV.GetAddressOf());
     DirectX::CreateWICTextureFromFile(device, L"Resources/Textures/DisplacementMap.png", nullptr,
-                                      m_heightSRV.GetAddressOf());
+                                        m_heightSRV.GetAddressOf());
     DirectX::CreateWICTextureFromFile(device, L"Resources/Textures/AmbientOcclusionMap.png", nullptr,
-                                      m_aoSRV.GetAddressOf());
+                                        m_aoSRV.GetAddressOf());
+    DirectX::CreateWICTextureFromFile(device, L"Resources/Textures/drip_mask.png", nullptr, 
+                                        m_dripSRV.GetAddressOf());
 }
 
 void Wall::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
@@ -132,6 +116,7 @@ void Wall::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, c
         cb->torchPos = torchPos;
         cb->lightRange = torchRange;
         cb->lightColor = torchColor;
+        cb->time = static_cast<float>(gameContext.timer.GetTotalSeconds());
         context->Unmap(m_lightCB.Get(), 0);
     }
 
@@ -147,8 +132,9 @@ void Wall::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, c
     context->PSSetShader(m_pixelShader.Get(), nullptr, 0);
     context->PSSetConstantBuffers(1, 1, m_lightCB.GetAddressOf());
 
-    ID3D11ShaderResourceView* srvs[] = {m_colorSRV.Get(), m_normalSRV.Get(), m_heightSRV.Get(), m_aoSRV.Get()};
-    context->PSSetShaderResources(0, 4, srvs);
+    ID3D11ShaderResourceView* srvs[] = {m_colorSRV.Get(), m_normalSRV.Get(), m_heightSRV.Get(),
+                                        m_aoSRV.Get(), m_dripSRV.Get()};
+    context->PSSetShaderResources(0, 5, srvs);
     auto sampler = gameContext.commonStates.LinearWrap();
     context->PSSetSamplers(0, 1, &sampler);
 

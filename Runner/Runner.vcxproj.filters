@@ -43,6 +43,9 @@
     <ClCompile Include="Scene\SceneA\Game\Wall.cpp">
       <Filter>Scene\SceneA\Game</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\SceneA\Game\Player.cpp">
+      <Filter>Scene\SceneA\Game</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game.h" />
@@ -92,6 +95,9 @@
       <Filter>Scene\SceneA\Game</Filter>
     </ClInclude>
     <ClInclude Include="Scene\SceneA\Game\Stage.h">
+      <Filter>Scene\SceneA\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\SceneA\Game\Player.h">
       <Filter>Scene\SceneA\Game</Filter>
     </ClInclude>
   </ItemGroup>

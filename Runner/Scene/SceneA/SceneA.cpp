@@ -7,7 +7,7 @@ using namespace DirectX;
 void SceneA::OnEnter(GameContext& gameContext)
 {
     m_stage = std::make_unique<Stage>();
-    m_stage->Initialize(gameContext); // ★ Stageの初期化を呼ぶ
+    m_stage->Initialize(gameContext);
 
     m_torch = std::make_unique<Torch>();
     m_torch->Initialize(gameContext);
@@ -15,38 +15,20 @@ void SceneA::OnEnter(GameContext& gameContext)
     m_floor = std::make_unique<Floor>();
     m_floor->Initialize(gameContext.deviceResources.GetD3DDevice(), gameContext.deviceResources.GetD3DDeviceContext());
 
+    m_player = std::make_unique<Player>();
+    m_player->Initialize(gameContext, DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f));
+
     m_cameraPos = DirectX::XMFLOAT3(0.0f, 0.0f, -6.0f);
 
-    m_cameraPos = DirectX::XMFLOAT3(0.0f, 0.0f, -6.0f); // 全体が見えるように少し後ろへ下げる
+    m_cameraPos = DirectX::XMFLOAT3(0.0f, 0.0f, -6.0f);
 }
 
 void SceneA::Update(Imase::ISceneController<SceneId>& sceneController, GameContext& gameContext)
 {
-    // 松明の移動処理
-    m_torch->Update(gameContext);
+    // プレイヤーの移動処理
+    m_player->Update(gameContext, m_stage.get());
 
-    // ==========================================
-    // ★追加：カメラの移動処理 (W,A,S,D,Q,E キー)
-    // ==========================================
-    float camSpeed = 3.0f * float(gameContext.timer.GetElapsedSeconds());
-    auto state = DirectX::Keyboard::Get().GetState();
-
-    if (state.W)
-        m_cameraPos.z += camSpeed; // 前へ
-    if (state.S)
-        m_cameraPos.z -= camSpeed; // 後ろへ
-    if (state.A)
-        m_cameraPos.x -= camSpeed; // 左へ
-    if (state.D)
-        m_cameraPos.x += camSpeed; // 右へ
-    if (state.E)
-        m_cameraPos.y += camSpeed; // 上へ
-    if (state.Q)
-        m_cameraPos.y -= camSpeed; // 下へ
-
-    // デバッグテキスト表示
-    gameContext.debugRenderer.DrawText({10.0f, 10.0f}, L"I,K,J,L,U,O : Move Torch");
-    gameContext.debugRenderer.DrawText({10.0f, 35.0f}, L"W,A,S,D,Q,E : Move Camera"); 
+    gameContext.debugRenderer.DrawText({10.0f, 10.0f}, L"W,A,S,D : Move Player  /  SPACE : Jump");
 }
 
 void SceneA::Render(GameContext& gameContext)
@@ -56,11 +38,16 @@ void SceneA::Render(GameContext& gameContext)
     float aspectRatio = float(size.right) / float(size.bottom);
     XMMATRIX proj = XMMatrixPerspectiveFovLH(XMConvertToRadians(45.0f), aspectRatio, 0.1f, 100.0f);
 
-    XMMATRIX mainView = XMMatrixLookAtLH(XMLoadFloat3(&m_cameraPos), XMVectorSet(0.0f, 0.0f, 0.0f, 0.0f),
-                                         XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f));
+    // Playerクラスからカメラと松明の情報を取得する
+    DirectX::XMFLOAT3 cameraPos = m_player->GetCameraPosition();
+    DirectX::XMFLOAT3 cameraTarget = m_player->GetCameraTarget();
+    Torch* torch = m_player->GetTorch();
+    DirectX::XMFLOAT3 torchPos = torch->GetPosition();
 
-    DirectX::XMFLOAT3 torchPos = m_torch->GetPosition();
-    DirectX::XMFLOAT3 cameraPos = m_cameraPos;
+
+    // 取得したカメラ位置を使って、通常のメインカメラのView行列を作成
+    XMMATRIX mainView =
+        XMMatrixLookAtLH(XMLoadFloat3(&cameraPos), XMLoadFloat3(&cameraTarget), XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f));
     float floorHeight = -2.0f;
     DirectX::XMMATRIX floorWorld = DirectX::XMMatrixTranslation(0.0f, floorHeight, 0.0f);
 
@@ -72,7 +59,7 @@ void SceneA::Render(GameContext& gameContext)
     {
         context->OMSetRenderTargets(1, &reflectionRTV, reflectionDSV);
 
-        // ★修正1：描画先を切り替えたら、必ずビューポート（描画範囲）を設定する！
+        // ビューポート（描画範囲）を設定
         D3D11_VIEWPORT vp = {};
         vp.Width = (float)size.right;
         vp.Height = (float)size.bottom;
@@ -87,7 +74,7 @@ void SceneA::Render(GameContext& gameContext)
         context->ClearRenderTargetView(reflectionRTV, clearColor);
         context->ClearDepthStencilView(reflectionDSV, D3D11_CLEAR_DEPTH, 1.0f, 0);
 
-        // 反射行列の作成（一番正確な計算式）
+        // 反射行列の作成
         XMVECTOR mirrorPlane = XMVectorSet(0.0f, 1.0f, 0.0f, -floorHeight);
         XMMATRIX reflectMatrix = XMMatrixReflect(mirrorPlane);
         XMMATRIX reflectView = reflectMatrix * mainView;
@@ -96,8 +83,9 @@ void SceneA::Render(GameContext& gameContext)
         context->RSSetState(gameContext.commonStates.CullClockwise());
         context->OMSetDepthStencilState(gameContext.commonStates.DepthDefault(), 0);
 
-        m_stage->Render(gameContext, torchPos, m_torch->GetColor(), m_torch->GetRange(), cameraPos, reflectView, proj);
-        m_torch->DrawDebug(reflectView, proj);
+        // ★ 修正：m_torch の代わりに torch を使用
+        m_stage->RenderWalls(gameContext, torchPos, torch->GetColor(), torch->GetRange(), cameraPos, reflectView, proj);
+        torch->DrawDebug(reflectView, proj);
     }
 
     // 通常の画面に描画
@@ -105,7 +93,7 @@ void SceneA::Render(GameContext& gameContext)
     ID3D11DepthStencilView* mainDSV = gameContext.deviceResources.GetDepthStencilView();
     context->OMSetRenderTargets(1, &mainRTV, mainDSV);
 
-    // メイン画面に戻ってきたら、ビューポートもメイン画面サイズに戻す！
+    // メイン画面に戻ってきたら、ビューポートもメイン画面サイズに戻す
     D3D11_VIEWPORT mainVp = {};
     mainVp.Width = (float)size.right;
     mainVp.Height = (float)size.bottom;
@@ -115,18 +103,16 @@ void SceneA::Render(GameContext& gameContext)
     mainVp.TopLeftY = 0;
     context->RSSetViewports(1, &mainVp);
 
-    // 現実世界なのでカリングを反時計回り(CCW)に戻す
-    context->RSSetState(gameContext.commonStates.CullCounterClockwise());
+    // カリングをなしにして、壁の裏面も描画する
+    context->RSSetState(gameContext.commonStates.CullNone());
 
-    // 壁と松明の描画
-    m_stage->Render(gameContext, torchPos, m_torch->GetColor(), m_torch->GetRange(), cameraPos, mainView, proj);
-    m_torch->DrawDebug(mainView, proj);
+    m_stage->RenderWalls(gameContext, torchPos, torch->GetColor(), torch->GetRange(), cameraPos, mainView, proj);
+    torch->DrawDebug(mainView, proj);
 
     // 床の描画
-    m_floor->Render(gameContext, torchPos, {1, 1, 1}, 10.0f, cameraPos, mainView, proj, floorWorld);
+    m_stage->RenderFloors(m_floor.get(), gameContext, torchPos, cameraPos, mainView, proj);
 
-    // t4 スロットを安全に空にする
+    // 反射テクスチャを空にする
     ID3D11ShaderResourceView* nullSRV = nullptr;
-
     context->PSSetShaderResources(4, 1, &nullSRV);
 }
