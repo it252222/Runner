@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Player.h"
-#include <cmath> // ★追加：sin, cos を使うため
+#include <cmath> 
+#include <Mouse.h>
 
 using namespace DirectX;
 
@@ -23,27 +24,51 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     float dt = float(gameContext.timer.GetElapsedSeconds());
     auto state = DirectX::Keyboard::Get().GetState();
 
-    // =========================================================
-    // 1. ★追加：矢印キーによる視点の回転処理
-    // =========================================================
-    float turnSpeed = 2.0f * dt; // 旋回スピード
-    if (state.Left)
-        m_yaw -= turnSpeed;
-    if (state.Right)
-        m_yaw += turnSpeed;
-    if (state.Up)
-        m_pitch += turnSpeed;
-    if (state.Down)
-        m_pitch -= turnSpeed;
+    auto mouseState = Mouse::Get().GetState();
+    HWND hwnd = gameContext.deviceResources.GetWindow();
 
-    // 真上や真下を見すぎないように制限（首折れ防止）
-    if (m_pitch > 1.5f)
-        m_pitch = 1.5f;
-    if (m_pitch < -1.5f)
-        m_pitch = -1.5f;
+    // ウィンドウがアクティブの時だけ視点を動かす
+    if (GetForegroundWindow() == hwnd)
+    {
+        // ウィンドウのサイズを取得して、中心の座標を計算
+        RECT rect;
+        GetClientRect(hwnd, &rect);
+        int centerX = (rect.right - rect.left) / 2;
+        int centerY = (rect.bottom - rect.top) / 2;
+
+        // 中心からのマウスが動いた量を計算
+        float dx = float(mouseState.x - centerX);
+        float dy = float(mouseState.y - centerY);
+
+        // ズレを角度に足す
+        float sensitivity = 0.003f;
+        m_yaw += dx * sensitivity;
+        m_pitch -= dy * sensitivity;
+
+        // 真上や真下を見すぎないように制限
+        if (m_pitch > 1.5f)
+            m_pitch = 1.5f;
+        if (m_pitch < -1.5f)
+            m_pitch = -1.5f;
+
+        // マウスカーソルをウィンドウの真ん中に強制的に戻す
+        POINT pt = {centerX, centerY};
+        ClientToScreen(hwnd, &pt); // ウィンドウ内座標から、モニター全体の座標に変換
+        SetCursorPos(pt.x, pt.y);  // カーソルをワープさせる
+
+        // ゲーム中はマウスカーソルを非表示にする
+        while (ShowCursor(FALSE) >= 0)
+            ;
+    }
+    else
+    {
+        // 別のウィンドウを操作している時はカーソルを表示する
+        while (ShowCursor(TRUE) < 0)
+            ;
+    }
 
     // =========================================================
-    // 2. ★修正：「向いている方向」を基準にして移動ベクトルを作る
+    // 2. 移動処理 (W,A,S,D)
     // =========================================================
     float moveX = 0.0f;
     float moveZ = 0.0f;
@@ -56,16 +81,16 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     if (state.D)
         moveX += m_moveSpeed * dt;
 
-    // プレイヤーの向き(m_yaw)に合わせて入力ベクトルを回転させる
+    // プレイヤーの向きに合わせて移動ベクトルを回転
     XMMATRIX rot = XMMatrixRotationY(m_yaw);
     XMVECTOR moveVec = XMVectorSet(moveX, 0.0f, moveZ, 0.0f);
-    moveVec = XMVector3TransformNormal(moveVec, rot); // 向いている方向へ変換！
+    moveVec = XMVector3TransformNormal(moveVec, rot);
 
     XMFLOAT3 move;
     XMStoreFloat3(&move, moveVec);
 
     // =========================================================
-    // 3. 壁との当たり判定（壁ずり処理） ※ move.x と move.z を使うように変更
+    // 3. 壁との当たり判定（壁ずり処理）
     // =========================================================
     m_position.x += move.x;
     BoundingSphere sphereX(XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z), m_radius);
@@ -78,7 +103,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         m_position.z -= move.z;
 
     // =========================================================
-    // 4. 重力と床の判定（前回と変更なし）
+    // 4. 重力と床の判定
     // =========================================================
     m_velocity.y -= 15.0f * dt;
     m_position.y += m_velocity.y * dt;
@@ -97,10 +122,10 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     }
 
     // =========================================================
-    // 5. ★修正：松明の位置も「向いている方向」に合わせて回転させる
+    // 5. 松明の位置の更新
     // =========================================================
-    XMVECTOR torchOffset = XMVectorSet(0.3f, m_height * 0.7f, 0.4f, 0.0f); // 基本位置（右、上、前）
-    XMVECTOR rotatedOffset = XMVector3TransformNormal(torchOffset, rot);   // 体の向きに合わせて回転
+    XMVECTOR torchOffset = XMVectorSet(0.3f, m_height * 0.7f, 0.4f, 0.0f);
+    XMVECTOR rotatedOffset = XMVector3TransformNormal(torchOffset, rot);
 
     XMVECTOR playerPosVec = XMLoadFloat3(&m_position);
     XMFLOAT3 finalTorchPos;

@@ -1,5 +1,9 @@
 #include "pch.h"
 #include "Stage.h"
+#include <string>
+#include <vector>
+#include <fstream> // ★追加：ファイル読み込み用
+#include <sstream> // ★追加：文字列の分割用
 
 using namespace DirectX;
 
@@ -12,22 +16,60 @@ void Stage::Initialize(GameContext& context)
     auto device = context.deviceResources.GetD3DDevice();
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
 
-    // 壁の描画リソースを初期化
     m_wallResource = std::make_unique<Wall>();
     m_wallResource->Initialize(device, deviceContext);
 
-    // ヘッダーで定義した m_mazeMap を使用するように修正
-    int height = m_mazeMap.size();
-    int width = m_mazeMap[0].size();
+    // =========================================================
+    // ★ 修正：CSVファイルからマップデータを読み込む
+    // =========================================================
+    std::vector<std::vector<int>> mazeMap; // 1=壁, 0=通路 を保存する2次元配列
+
+    // CSVファイルを開く（ファイルパスは環境に合わせて調整してください）
+    std::ifstream file("Resources/Map/stage1.csv");
+
+    if (file.is_open())
+    {
+        std::string line;
+        while (std::getline(file, line)) // 1行ずつ読み込む
+        {
+            std::vector<int> row;
+            std::stringstream ss(line);
+            std::string cell;
+
+            while (std::getline(ss, cell, ',')) // カンマ(,)で分割する
+            {
+                // 空文字や改行コード等のゴミを処理して数値(int)に変換
+                if (!cell.empty() && cell != "\r")
+                {
+                    row.push_back(std::stoi(cell));
+                }
+            }
+            if (!row.empty())
+            {
+                mazeMap.push_back(row);
+            }
+        }
+    }
+    else
+    {
+        // CSVの読み込みに失敗した場合は、エラーを出すか仮のマップを作る
+        OutputDebugString(L"エラー：CSVファイルの読み込みに失敗しました！\n");
+        return;
+    }
+
+    // =========================================================
+    // 以降は、読み込んだ mazeMap を使って壁と床を配置する処理
+    // =========================================================
+    int height = mazeMap.size();
+    if (height == 0)
+        return;
+    int width = mazeMap[0].size();
 
     float wallSize = 4.0f;
     float halfSize = wallSize / 2.0f;
-
-    // マップの中心がになるように全体をずらすオフセット
     float offsetX = (width * wallSize) / 2.0f - halfSize;
     float offsetZ = (height * wallSize) / 2.0f - halfSize;
 
-    // マップデータを読み込んで壁の行列を生成
     for (int y = 0; y < height; ++y)
     {
         for (int x = 0; x < width; ++x)
@@ -35,21 +77,25 @@ void Stage::Initialize(GameContext& context)
             float cx = x * wallSize - offsetX;
             float cz = offsetZ - y * wallSize;
 
-            // すべてのマスに床を配置する処理
+            // すべてのマスに床と床コライダーを配置
             XMFLOAT4X4 floorMatrix;
             XMMATRIX fTrans = XMMatrixTranslation(cx, -2.0f, cz);
             XMStoreFloat4x4(&floorMatrix, fTrans);
             m_floorTransforms.push_back(floorMatrix);
 
-            // 床の当たり判定
             DirectX::BoundingBox floorBox(DirectX::XMFLOAT3(cx, -2.0f - 0.05f, cz),
                                           DirectX::XMFLOAT3(halfSize, 0.05f, halfSize));
             m_floorColliders.push_back(floorBox);
 
-            if (m_mazeMap[y][x] == '#')
+            if (mazeMap[y][x] == 1)
             {
-                // 上方向
-                if (y == 0 || m_mazeMap[y - 1][x] != '#')
+                // 壁のコライダー
+                DirectX::BoundingBox wallBox(DirectX::XMFLOAT3(cx, 0.0f, cz),
+                                             DirectX::XMFLOAT3(halfSize, halfSize, halfSize));
+                m_wallColliders.push_back(wallBox);
+
+                // 上 (Z+) 方向
+                if (y == 0 || mazeMap[y - 1][x] != 1)
                 {
                     XMFLOAT4X4 wall;
                     XMMATRIX rot = XMMatrixRotationY(XMConvertToRadians(180.0f));
@@ -58,8 +104,8 @@ void Stage::Initialize(GameContext& context)
                     m_wallTransforms.push_back(wall);
                 }
 
-                // 下方向
-                if (y == height - 1 || m_mazeMap[y + 1][x] != '#')
+                // 下 (Z-) 方向
+                if (y == height - 1 || mazeMap[y + 1][x] != 1)
                 {
                     XMFLOAT4X4 wall;
                     XMMATRIX rot = XMMatrixRotationY(XMConvertToRadians(0.0f));
@@ -68,8 +114,8 @@ void Stage::Initialize(GameContext& context)
                     m_wallTransforms.push_back(wall);
                 }
 
-                // 左方向
-                if (x == 0 || m_mazeMap[y][x - 1] != '#')
+                // 左 (X-) 方向
+                if (x == 0 || mazeMap[y][x - 1] != 1)
                 {
                     XMFLOAT4X4 wall;
                     XMMATRIX rot = XMMatrixRotationY(XMConvertToRadians(90.0f));
@@ -78,8 +124,8 @@ void Stage::Initialize(GameContext& context)
                     m_wallTransforms.push_back(wall);
                 }
 
-                // 右方向
-                if (x == width - 1 || m_mazeMap[y][x + 1] != '#')
+                // 右 (X+) 方向
+                if (x == width - 1 || mazeMap[y][x + 1] != 1)
                 {
                     XMFLOAT4X4 wall;
                     XMMATRIX rot = XMMatrixRotationY(XMConvertToRadians(-90.0f));
@@ -87,11 +133,6 @@ void Stage::Initialize(GameContext& context)
                     XMStoreFloat4x4(&wall, rot * trans);
                     m_wallTransforms.push_back(wall);
                 }
-
-                // 壁の当たり判定
-                DirectX::BoundingBox wallBox(DirectX::XMFLOAT3(cx, 0.0f, cz),
-                                             DirectX::XMFLOAT3(halfSize, halfSize, halfSize));
-                m_wallColliders.push_back(wallBox);
             }
         }
     }
