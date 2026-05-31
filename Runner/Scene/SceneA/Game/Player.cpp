@@ -5,7 +5,6 @@
 
 using namespace DirectX;
 
-// ★修正：m_yaw(0.0f), m_pitch(0.0f) の初期化を追加
 Player::Player()
     : m_position(0, 0, 0), m_velocity(0, 0, 0), m_radius(0.6f), m_height(1.6f), m_moveSpeed(5.0f), m_yaw(0.0f),
       m_pitch(0.0f)
@@ -124,7 +123,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     // =========================================================
     // 5. 松明の位置の更新
     // =========================================================
-    XMVECTOR torchOffset = XMVectorSet(0.3f, m_height * 0.7f, 0.4f, 0.0f);
+    XMVECTOR torchOffset = XMVectorSet(0.3f, m_height * 0.7f, 1.0f, 0.0f);
     XMVECTOR rotatedOffset = XMVector3TransformNormal(torchOffset, rot);
 
     XMVECTOR playerPosVec = XMLoadFloat3(&m_position);
