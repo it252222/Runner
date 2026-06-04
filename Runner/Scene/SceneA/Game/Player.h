@@ -2,6 +2,8 @@
 #include "GameContext.h"
 #include "Torch.h"
 #include "Stage.h"
+#include "Inventory.h"
+#include "Item.h"
 #include <memory>
 #include <DirectXMath.h>
 #include <DirectXCollision.h>
@@ -12,6 +14,16 @@ public:
     Player();
     void Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos);
     void Update(GameContext& gameContext, const Stage* stage);
+    void Render(GameContext& gameContext);
+
+    Inventory& GetInventory()
+    {
+        return m_inventory;
+    }
+    bool IsInventoryOpen() const
+    {
+        return m_isInventoryOpen;
+    }
 
     // 情報取得
     DirectX::XMFLOAT3 GetPosition() const
@@ -36,4 +48,7 @@ private:
     float m_pitch;                // 上下の角度（X軸回転
 
     std::unique_ptr<Torch> m_torch; // プレイヤーが携える松明
+    Inventory m_inventory;
+    bool m_isInventoryOpen = false;
+    bool m_prevTabState = false;
 };

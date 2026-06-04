@@ -1,7 +1,7 @@
 // Torch.cpp
 #include "pch.h"
 #include "Torch.h"
-#include <cstdlib> // rand()用
+#include <cstdlib>
 
 Torch::Torch() : m_position(0.0f, 0.0f, 2.0f), m_color(1.0f, 0.6f, 0.2f), m_range(10.0f)
 {
@@ -15,7 +15,7 @@ void Torch::Initialize(GameContext& context)
     // 松明本体の球体モデル
     m_shape = DirectX::GeometricPrimitive::CreateSphere(deviceContext, 0.2f);
 
-    // 炎用の平面モデル（DirectXTKにはCreatePlaneがない場合があるため、非常に薄いBoxで代用）
+    // 炎用の平面モデル
     m_flameShape = DirectX::GeometricPrimitive::CreateBox(deviceContext, DirectX::XMFLOAT3(0.2f, 0.2f, 0.001f));
 
     m_effect = std::make_unique<DirectX::BasicEffect>(device);
@@ -34,24 +34,9 @@ void Torch::Update(GameContext& context)
 {
     float dt = float(context.timer.GetElapsedSeconds());
     float speed = 2.0f * dt;
-    auto state = DirectX::Keyboard::Get().GetState();
-
-    if (state.I)
-        m_position.z += speed;
-    if (state.K)
-        m_position.z -= speed;
-    if (state.J)
-        m_position.x -= speed;
-    if (state.L)
-        m_position.x += speed;
-    if (state.U)
-        m_position.y += speed;
-    if (state.O)
-        m_position.y -= speed;
-
     // --- 炎パーティクルの発生 ---
     m_emitTimer += dt;
-    if (m_emitTimer > 0.03f) // 0.03秒ごとに発生
+    if (m_emitTimer > 0.1f) // 0.1秒ごとに発生
     {
         m_emitTimer = 0.0f;
         FlameParticle p;
@@ -59,7 +44,7 @@ void Torch::Update(GameContext& context)
 
         // 上方向をベースに、XとZに少しランダムな速度を加えて散らす
         float vx = ((rand() % 100) / 100.0f - 0.5f) * 1.5f;
-        float vy = ((rand() % 100) / 100.0f) * 2.0f + 1.0f; // 必ず上へ
+        float vy = ((rand() % 100) / 100.0f) * 1.0f + 1.0f;
         float vz = ((rand() % 100) / 100.0f - 0.5f) * 1.5f;
         p.velocity = {vx, vy, vz};
 
@@ -109,10 +94,10 @@ void Torch::DrawDebug(DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
         m_effect->SetProjection(proj);
         m_shape->Draw(m_effect.get(), m_inputLayout.Get());
 
-        // 2. 炎パーティクルの描画
+        // 炎パーティクルの描画
         if (m_flameShape)
         {
-            // ビルボード処理：カメラ（View）の逆行列を計算し、回転成分だけ抽出する
+            // ビルボード処理：カメラの逆行列を計算し、回転成分だけ抽出する
             DirectX::XMVECTOR det;
             DirectX::XMMATRIX invView = DirectX::XMMatrixInverse(&det, view);
             invView.r[3] = DirectX::XMVectorSet(0, 0, 0, 1); // 平行移動成分をリセット
@@ -121,7 +106,7 @@ void Torch::DrawDebug(DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
             {
                 // パーティクル用の変換行列を作成
                 DirectX::XMMATRIX scaleObj = DirectX::XMMatrixScaling(p.scale, p.scale, p.scale);
-                DirectX::XMMATRIX rotZObj = DirectX::XMMatrixRotationZ(p.angle); // クルクル回す
+                DirectX::XMMATRIX rotZObj = DirectX::XMMatrixRotationZ(p.angle);
                 DirectX::XMMATRIX transObj = DirectX::XMMatrixTranslation(p.position.x, p.position.y, p.position.z);
 
                 // 行列の合成順序: スケール -> 自身の回転 -> カメラへ向く回転(ビルボード) -> 移動

@@ -16,44 +16,90 @@ void Player::Initialize(GameContext& gameContext, XMFLOAT3 startPos)
     m_position = startPos;
     m_torch = std::make_unique<Torch>();
     m_torch->Initialize(gameContext);
+
+    m_inventory.Initialize(gameContext);
+    m_inventory.AutoAddItem(std::make_shared<PotionItem>());         // テストアイテム
+    m_inventory.AutoAddItem(std::make_shared<SpecialGunPartItem>()); // テストアイテム
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>());          // テストアイテム
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>());          // テストアイテム
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>()); // テストアイテム
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>()); // テストアイテム
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>()); // テストアイテム
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>()); // テストアイテム
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>()); // テストアイテム
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>()); // テストアイテム
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>()); // テストアイテム
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>()); // テストアイテム
+
 }
 
 void Player::Update(GameContext& gameContext, const Stage* stage)
 {
     float dt = float(gameContext.timer.GetElapsedSeconds());
     auto state = DirectX::Keyboard::Get().GetState();
-
     auto mouseState = Mouse::Get().GetState();
     HWND hwnd = gameContext.deviceResources.GetWindow();
+
+    // 閉じた瞬間を検知するためのフラグ
+    bool justClosed = false;
+
+    if (state.Tab && !m_prevTabState)
+    {
+        m_isInventoryOpen = !m_isInventoryOpen; // 開閉の切り替え
+
+        // もし閉じたならフラグを立てる
+        if (!m_isInventoryOpen)
+        {
+            justClosed = true;
+        }
+    }
+    m_prevTabState = state.Tab;
 
     // ウィンドウがアクティブの時だけ視点を動かす
     if (GetForegroundWindow() == hwnd)
     {
+        if (m_isInventoryOpen)
+        {
+            while (ShowCursor(TRUE) < 0)
+                ;
+
+            m_inventory.Update(gameContext);
+            return;
+        }
+
         // ウィンドウのサイズを取得して、中心の座標を計算
         RECT rect;
         GetClientRect(hwnd, &rect);
         int centerX = (rect.right - rect.left) / 2;
         int centerY = (rect.bottom - rect.top) / 2;
 
-        // 中心からのマウスが動いた量を計算
-        float dx = float(mouseState.x - centerX);
-        float dy = float(mouseState.y - centerY);
+        // 閉じた瞬間はマウスを中心に戻すだけで、カメラの回転を行わない
+        if (justClosed)
+        {
+            POINT pt = {centerX, centerY};
+            ClientToScreen(hwnd, &pt);
+            SetCursorPos(pt.x, pt.y);
+        }
+        else
+        {
+            // 通常の視点移動
+            float dx = float(mouseState.x - centerX);
+            float dy = float(mouseState.y - centerY);
 
-        // ズレを角度に足す
-        float sensitivity = 0.003f;
-        m_yaw += dx * sensitivity;
-        m_pitch -= dy * sensitivity;
+            float sensitivity = 0.003f;
+            m_yaw += dx * sensitivity;
+            m_pitch -= dy * sensitivity;
 
-        // 真上や真下を見すぎないように制限
-        if (m_pitch > 1.5f)
-            m_pitch = 1.5f;
-        if (m_pitch < -1.5f)
-            m_pitch = -1.5f;
+            if (m_pitch > 1.5f)
+                m_pitch = 1.5f;
+            if (m_pitch < -1.5f)
+                m_pitch = -1.5f;
 
-        // マウスカーソルをウィンドウの真ん中に強制的に戻す
-        POINT pt = {centerX, centerY};
-        ClientToScreen(hwnd, &pt); // ウィンドウ内座標から、モニター全体の座標に変換
-        SetCursorPos(pt.x, pt.y);  // カーソルをワープさせる
+            // マウスカーソルをウィンドウの真ん中に強制的に戻す
+            POINT pt = {centerX, centerY};
+            ClientToScreen(hwnd, &pt);
+            SetCursorPos(pt.x, pt.y);
+        }
 
         // ゲーム中はマウスカーソルを非表示にする
         while (ShowCursor(FALSE) >= 0)
@@ -66,44 +112,46 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
             ;
     }
 
-    // =========================================================
-    // 2. 移動処理 (W,A,S,D)
-    // =========================================================
+    // 移動処理
     float moveX = 0.0f;
     float moveZ = 0.0f;
     if (state.W)
+    {
         moveZ += m_moveSpeed * dt;
+    }
     if (state.S)
+    {
         moveZ -= m_moveSpeed * dt;
+    }
     if (state.A)
+    {
         moveX -= m_moveSpeed * dt;
+    }
     if (state.D)
+    {
         moveX += m_moveSpeed * dt;
+    }
 
-    // プレイヤーの向きに合わせて移動ベクトルを回転
-    XMMATRIX rot = XMMatrixRotationY(m_yaw);
-    XMVECTOR moveVec = XMVectorSet(moveX, 0.0f, moveZ, 0.0f);
-    moveVec = XMVector3TransformNormal(moveVec, rot);
+    // プレイヤーの向き（m_yaw）から、向いている方向のsinとcosを計算
+    float s = sin(m_yaw);
+    float c = cos(m_yaw);
 
-    XMFLOAT3 move;
-    XMStoreFloat3(&move, moveVec);
+    // 入力された前後左右の移動量を、向いている角度に合わせて回転合成する
+    float finalMoveX = (moveX * c) + (moveZ * s);
+    float finalMoveZ = (moveX * -s) + (moveZ * c);
 
-    // =========================================================
-    // 3. 壁との当たり判定（壁ずり処理）
-    // =========================================================
-    m_position.x += move.x;
+    // 壁との当たり判定
+    m_position.x += finalMoveX;
     BoundingSphere sphereX(XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z), m_radius);
     if (stage->CheckWallCollision(sphereX))
-        m_position.x -= move.x;
+        m_position.x -= finalMoveX;
 
-    m_position.z += move.z;
+    m_position.z += finalMoveZ;
     BoundingSphere sphereZ(XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z), m_radius);
     if (stage->CheckWallCollision(sphereZ))
-        m_position.z -= move.z;
+        m_position.z -= finalMoveZ;
 
-    // =========================================================
-    // 4. 重力と床の判定
-    // =========================================================
+    // 重力と床の判定
     m_velocity.y -= 15.0f * dt;
     m_position.y += m_velocity.y * dt;
 
@@ -120,11 +168,9 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         }
     }
 
-    // =========================================================
-    // 5. 松明の位置の更新
-    // =========================================================
+    // 松明の位置の更新
     XMVECTOR torchOffset = XMVectorSet(0.3f, m_height * 0.7f, 1.0f, 0.0f);
-    XMVECTOR rotatedOffset = XMVector3TransformNormal(torchOffset, rot);
+    XMVECTOR rotatedOffset = XMVector3TransformNormal(torchOffset, XMMatrixRotationY(m_yaw));
 
     XMVECTOR playerPosVec = XMLoadFloat3(&m_position);
     XMFLOAT3 finalTorchPos;
@@ -134,15 +180,20 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     m_torch->Update(gameContext);
 }
 
-// =========================================================
-// 以下、ファイル末尾に追加するカメラ位置計算関数
-// =========================================================
+void Player::Render(GameContext& gameContext)
+{
+    if (m_isInventoryOpen)
+    {
+        m_inventory.Draw(gameContext); // 3. 描画を呼ぶ
+    }
+}
+
 XMFLOAT3 Player::GetCameraPosition() const
 {
     return XMFLOAT3(m_position.x, m_position.y + m_height, m_position.z);
 }
 
-// 角度から「向いている方向（前方向ベクトル）」を計算
+// 角度から前方向ベクトルを計算
 XMFLOAT3 Player::GetForwardVector() const
 {
     float fwdX = sin(m_yaw) * cos(m_pitch);
@@ -151,7 +202,7 @@ XMFLOAT3 Player::GetForwardVector() const
     return XMFLOAT3(fwdX, fwdY, fwdZ);
 }
 
-// カメラの位置 ＋ 前方向ベクトル ＝ 「注視点」
+// 注視点
 XMFLOAT3 Player::GetCameraTarget() const
 {
     XMFLOAT3 camPos = GetCameraPosition();

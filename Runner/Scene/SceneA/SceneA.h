@@ -7,6 +7,7 @@
 #include "Game/Torch.h"
 #include "Game/Floor.h"
 #include "Game/Player.h"
+#include "Game/Enemy.h"
 
 class SceneA : public Imase::SceneBase<SceneId, GameContext>
 {
@@ -20,5 +21,6 @@ private:
     std::unique_ptr<Torch> m_torch;
     std::unique_ptr<Floor> m_floor;
     std::unique_ptr<Player> m_player;
+    std::unique_ptr<Enemy> m_enemy;
     DirectX::XMFLOAT3 m_cameraPos;
 };

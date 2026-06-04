@@ -16,11 +16,23 @@ void SceneA::OnEnter(GameContext& gameContext)
     m_floor->Initialize(gameContext.deviceResources.GetD3DDevice(), gameContext.deviceResources.GetD3DDeviceContext());
 
     m_player = std::make_unique<Player>();
-    m_player->Initialize(gameContext, DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f));
+    m_player->Initialize(gameContext, DirectX::XMFLOAT3(4.0f, 0.0f, -4.0f));
 
     m_cameraPos = DirectX::XMFLOAT3(0.0f, 0.0f, -6.0f);
 
     m_cameraPos = DirectX::XMFLOAT3(0.0f, 0.0f, -6.0f);
+
+    m_enemy = std::make_unique<Enemy>();
+    m_enemy->Initialize(gameContext, DirectX::XMFLOAT3(8.0f, 0.0f, -4.0f));
+    // 巡回するルートの座標をセット
+    std::vector<DirectX::XMFLOAT3> route = 
+    {
+        DirectX::XMFLOAT3(4.0f, 0.0f, -4.0f),   // 左上の通路 [1][1]
+        DirectX::XMFLOAT3(4.0f, 0.0f, -36.0f),  // 左下の通路 [1][9]
+        DirectX::XMFLOAT3(36.0f, 0.0f, -36.0f), // 右下の通路 [9][9]
+        DirectX::XMFLOAT3(36.0f, 0.0f, -4.0f)   // 右上の通路 [9][1]
+    };
+    m_enemy->SetCheckpoints(route);
 }
 
 void SceneA::Update(Imase::ISceneController<SceneId>& sceneController, GameContext& gameContext)
@@ -28,11 +40,18 @@ void SceneA::Update(Imase::ISceneController<SceneId>& sceneController, GameConte
     // プレイヤーの移動処理
     m_player->Update(gameContext, m_stage.get());
 
+    if (m_enemy)
+    {
+        m_enemy->Update(gameContext, m_stage.get(), m_player.get());
+    }
+
     gameContext.debugRenderer.DrawText({10.0f, 10.0f}, L"W,A,S,D : Move Player  /  SPACE : Jump");
+          
 }
 
 void SceneA::Render(GameContext& gameContext)
 {
+
     auto context = gameContext.deviceResources.GetD3DDeviceContext();
     auto size = gameContext.deviceResources.GetOutputSize();
     float aspectRatio = float(size.right) / float(size.bottom);
@@ -109,10 +128,16 @@ void SceneA::Render(GameContext& gameContext)
     m_stage->RenderWalls(gameContext, torchPos, torch->GetColor(), torch->GetRange(), cameraPos, mainView, proj);
     torch->DrawDebug(mainView, proj);
 
+
     // 床の描画
     m_stage->RenderFloors(m_floor.get(), gameContext, torchPos, cameraPos, mainView, proj);
 
     // 反射テクスチャを空にする
     ID3D11ShaderResourceView* nullSRV = nullptr;
     context->PSSetShaderResources(4, 1, &nullSRV);
+    if (m_enemy)
+    {
+        m_enemy->Render(gameContext, mainView, proj);
+    }
+    m_player->Render(gameContext);
 }

@@ -193,7 +193,10 @@
     <ClInclude Include="pch.h" />
     <ClInclude Include="Common\StepTimer.h" />
     <ClInclude Include="Scene\BaseScene\BaseScene.h" />
+    <ClInclude Include="Scene\SceneA\Game\Enemy.h" />
     <ClInclude Include="Scene\SceneA\Game\Floor.h" />
+    <ClInclude Include="Scene\SceneA\Game\Inventory.h" />
+    <ClInclude Include="Scene\SceneA\Game\Item.h" />
     <ClInclude Include="Scene\SceneA\Game\Player.h" />
     <ClInclude Include="Scene\SceneA\Game\Stage.h" />
     <ClInclude Include="Scene\SceneA\Game\Torch.h" />
@@ -218,7 +221,9 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="Scene\BaseScene\BaseScene.cpp" />
+    <ClCompile Include="Scene\SceneA\Game\Enemy.cpp" />
     <ClCompile Include="Scene\SceneA\Game\Floor.cpp" />
+    <ClCompile Include="Scene\SceneA\Game\Inventory.cpp" />
     <ClCompile Include="Scene\SceneA\Game\Player.cpp" />
     <ClCompile Include="Scene\SceneA\Game\Stage.cpp" />
     <ClCompile Include="Scene\SceneA\Game\Torch.cpp" />

@@ -46,6 +46,12 @@
     <ClCompile Include="Scene\SceneA\Game\Player.cpp">
       <Filter>Scene\SceneA\Game</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\SceneA\Game\Inventory.cpp">
+      <Filter>Scene\SceneA\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\SceneA\Game\Enemy.cpp">
+      <Filter>Scene\SceneA\Game</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game.h" />
@@ -98,6 +104,15 @@
       <Filter>Scene\SceneA\Game</Filter>
     </ClInclude>
     <ClInclude Include="Scene\SceneA\Game\Player.h">
+      <Filter>Scene\SceneA\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\SceneA\Game\Item.h">
+      <Filter>Scene\SceneA\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\SceneA\Game\Inventory.h">
+      <Filter>Scene\SceneA\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\SceneA\Game\Enemy.h">
       <Filter>Scene\SceneA\Game</Filter>
     </ClInclude>
   </ItemGroup>
