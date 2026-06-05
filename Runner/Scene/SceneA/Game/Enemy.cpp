@@ -1,14 +1,14 @@
 #include "pch.h"
 #include "Enemy.h"
 #include <cmath>
-#include <algorithm> // reverse用
+#include <algorithm>
 
 using namespace DirectX;
 
 Enemy::Enemy()
     : m_state(EnemyState::Patrol), m_position(0, 0, 0), m_velocityY(0.0f), m_yaw(0.0f), m_patrolSpeed(2.0f),
       m_chaseSpeed(4.5f), m_radius(0.6f), m_currentCheckpointIndex(0), m_lookTimer(0.0f), m_baseYaw(0.0f),
-      m_loseTimer(0.0f), m_sightRange(15.0f), m_sightAngle(90.0f)
+      m_loseTimer(0.0f)
 {
 }
 
@@ -146,10 +146,6 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
 
                 if (m_currentPath.empty())
                 {
-                    // =========================================================
-                    // ★修正：経路が見つからない（壁の中など）場合は、
-                    // キョロキョロせずに「このポイントは無理だ」と諦めて次へスキップする
-                    // =========================================================
                     m_currentCheckpointIndex = (m_currentCheckpointIndex + 1) % m_checkpoints.size();
                     break;
                 }
@@ -246,7 +242,7 @@ bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
     float dy = pPos.y - m_position.y;
     float dz = pPos.z - m_position.z;
     float distSq = dx * dx + dy * dy + dz * dz;
-    if (distSq > m_sightRange * m_sightRange)
+    if (distSq > SIGHT_RANGE * SIGHT_RANGE)
         return false;
     float dist = sqrt(distSq);
     if (dist == 0.0f)
@@ -256,7 +252,7 @@ bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
     float forwardX = sin(m_yaw);
     float forwardZ = cos(m_yaw);
     float dotProduct = (dirX * forwardX) + (dirZ * forwardZ);
-    float halfAngleRad = DirectX::XMConvertToRadians(m_sightAngle * 0.5f);
+    float halfAngleRad = DirectX::XMConvertToRadians(SIGHT_ANGLE * 0.5f);
     float threshold = cos(halfAngleRad);
     if (dotProduct >= threshold)
     {
@@ -338,11 +334,11 @@ void Enemy::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMA
         m_shape->Draw(m_effect.get(), m_inputLayout.Get());
 
         m_effect->SetDiffuseColor(DirectX::XMVectorSet(1.0f, 1.0f, 0.0f, 1.0f));
-        float halfAngle = DirectX::XMConvertToRadians(m_sightAngle * 0.5f);
+        float halfAngle = DirectX::XMConvertToRadians(SIGHT_ANGLE * 0.5f);
         float leftAngle = m_yaw - halfAngle;
         float rightAngle = m_yaw + halfAngle;
 
-        for (float d = 2.0f; d <= m_sightRange; d += 2.0f)
+        for (float d = 2.0f; d <= SIGHT_RANGE; d += 2.0f)
         {
             DirectX::XMFLOAT3 leftPos = {m_position.x + sin(leftAngle) * d, m_position.y + 0.5f,
                                          m_position.z + cos(leftAngle) * d};
@@ -360,8 +356,8 @@ void Enemy::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMA
         }
         for (float a = leftAngle; a <= rightAngle; a += 0.2f)
         {
-            DirectX::XMFLOAT3 arcPos = {m_position.x + sin(a) * m_sightRange, m_position.y + 0.5f,
-                                        m_position.z + cos(a) * m_sightRange};
+            DirectX::XMFLOAT3 arcPos = {m_position.x + sin(a) * SIGHT_RANGE, m_position.y + 0.5f,
+                                        m_position.z + cos(a) * SIGHT_RANGE};
             DirectX::XMMATRIX arcWorld = DirectX::XMMatrixScaling(0.15f, 0.15f, 0.15f) *
                                          DirectX::XMMatrixTranslation(arcPos.x, arcPos.y, arcPos.z);
             m_effect->SetWorld(arcWorld);

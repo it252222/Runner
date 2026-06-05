@@ -30,6 +30,12 @@ public:
     }
 
 private:
+
+    const float SIGHT_RANGE = 7.0f;
+    const float SIGHT_ANGLE = 90.0f;
+
+
+
     EnemyState m_state;
     DirectX::XMFLOAT3 m_position;
     float m_velocityY;
@@ -47,12 +53,7 @@ private:
     DirectX::XMFLOAT3 m_lastKnownPlayerPos;
     float m_loseTimer;
 
-    float m_sightRange;
-    float m_sightAngle;
 
-    // =========================================================
-    // ★追加：A*探索関連
-    // =========================================================
     std::vector<DirectX::XMFLOAT3> m_currentPath; // 計算された歩くべきルート
     std::vector<DirectX::XMFLOAT3> CalculatePath(DirectX::XMFLOAT3 start, DirectX::XMFLOAT3 goal, const Stage* stage);
 

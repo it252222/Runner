@@ -5,15 +5,23 @@
 
 using namespace DirectX;
 
+/* 
+* @details インベントリのコンストラクタ。アイテムの配置を初期化する。
+* 
+* @return なし
+ */
 Inventory::Inventory()
 {
     Clear();
 }
 
-// ==========================================
-// メインループ関数
-// ==========================================
-
+/*
+* @details インベントリの初期化関数
+* 
+ * @param context
+ * 
+* @return なし
+*/
 void Inventory::Initialize(GameContext& context)
 {
     auto device = context.deviceResources.GetD3DDevice();
@@ -39,12 +47,19 @@ void Inventory::Initialize(GameContext& context)
     device->CreateShaderResourceView(texture.Get(), nullptr, m_whiteTexture.GetAddressOf());
 }
 
+/*
+ * @details インベントリの更新関数
+ * 
+ * @param context
+ * 
+ * @return なし
+ */
 void Inventory::Update(GameContext& context)
 {
     auto mouseState = Mouse::Get().GetState();
     bool isLeftPressed = mouseState.leftButton;
 
-    auto kbState = DirectX::Keyboard::Get().GetState(); // ← 【追加】キーボードの状態を取得
+    auto kbState = DirectX::Keyboard::Get().GetState();
 
     float mouseX = float(mouseState.x);
     float mouseY = float(mouseState.y);
@@ -92,7 +107,7 @@ void Inventory::Update(GameContext& context)
         }
     }
 
-    // --- 【追加】回転処理 (Rキー) ---
+    // 回転処理
     if (m_draggingItem)
     {
         // Rキーが押された瞬間だけ反応する
@@ -110,12 +125,18 @@ void Inventory::Update(GameContext& context)
             m_dragOffsetGridY = newOffsetY;
         }
     }
-    // --------------------------------
 
     m_prevLeftButtonState = isLeftPressed;
-    m_prevRKeyState = kbState.R; // ← 【追加】Rキーの状態を更新
+    m_prevRKeyState = kbState.R;
 }
 
+/*
+ * @details インベントリの描画関数
+ * 
+ * @param context
+ * 
+ * @return なし
+ */
 void Inventory::Draw(GameContext& context)
 {
     m_spriteBatch->Begin();
@@ -175,6 +196,18 @@ void Inventory::Draw(GameContext& context)
     m_spriteBatch->End();
 }
 
+/*
+ * @details 四角形を描画する関数
+ * 
+ * @param x 描画する四角形の左上のX座標
+ * @param y 描画する四角形の左上のY座標
+ * @param width 描画する四角形の幅
+ * @param height 描画する四角形の高さ
+ * @param color 描画する四角形の色
+ * 
+ * @return なし
+ */
+
 void Inventory::DrawRect(float x, float y, float width, float height, FXMVECTOR color)
 {
     RECT rect;
@@ -185,10 +218,11 @@ void Inventory::DrawRect(float x, float y, float width, float height, FXMVECTOR 
     m_spriteBatch->Draw(m_whiteTexture.Get(), rect, color);
 }
 
-// ==========================================
-// アイテム管理のロジック関数 (変更なし)
-// ==========================================
-
+/*
+ * @details インベントリを初期状態に戻す関数
+ * 
+ * @return なし
+ */
 void Inventory::Clear()
 {
     for (int y = 0; y < INVENTORY_HEIGHT; ++y)
@@ -197,6 +231,15 @@ void Inventory::Clear()
     m_items.clear();
 }
 
+/*
+ * @details アイテムを指定した位置に配置できるかを判定する関数
+ * 
+ * @param item 配置するアイテム
+ * @param startX 配置する位置のX座標
+ * @param startY 配置する位置のY座標
+ * 
+ * @return 配置できる場合はtrue、そうでない場合はfalse
+ */
 bool Inventory::CanPlaceItem(const Item* item, int startX, int startY) const
 {
     if (!item)
@@ -221,6 +264,15 @@ bool Inventory::CanPlaceItem(const Item* item, int startX, int startY) const
     return true;
 }
 
+/*
+ * @details アイテムを指定した位置に配置する関数
+ * 
+ * @param item 配置するアイテム
+ * @param startX 配置する位置のX座標
+ * @param startY 配置する位置のY座標
+ * 
+ * @return 配置に成功した場合はtrue、そうでない場合はfalse
+ */
 bool Inventory::PlaceItem(std::shared_ptr<Item> item, int startX, int startY)
 {
     if (!CanPlaceItem(item.get(), startX, startY))
@@ -236,15 +288,38 @@ bool Inventory::PlaceItem(std::shared_ptr<Item> item, int startX, int startY)
     return true;
 }
 
+/*
+ * @details アイテムを自動で配置する関数。グリッドを上から順にスキャンして、最初に配置できる場所にアイテムを置く。
+ *
+ * @param item 配置するアイテム
+ *
+ * @return 配置に成功した場合はtrue、そうでない場合はfalse
+ */
 bool Inventory::AutoAddItem(std::shared_ptr<Item> item)
 {
+    // グリッドを上から順にスキャンして、最初に配置できる場所にアイテムを置く
     for (int y = 0; y < INVENTORY_HEIGHT; ++y)
+        {
         for (int x = 0; x < INVENTORY_WIDTH; ++x)
+            {
             if (PlaceItem(item, x, y))
                 return true;
+        }
+    }
     return false;
 }
 
+/*
+ * @details
+ * アイテムをグリッドから取り出す関数。指定したグリッド位置にアイテムがあれば、それをグリッドから外して返す。アイテムの開始位置はoutStartX、outStartYに格納される。
+ * 
+ * @param gridX 取り出すアイテムがあるグリッドのX座標
+ * @param gridY 取り出すアイテムがあるグリッドのY座標
+ * @param outStartX 取り出すアイテムのグリッド上の開始X座標を格納する参照
+ * @param outStartY 取り出すアイテムのグリッド上の開始Y座標を格納する参照
+ * 
+ * @return 取り出したアイテムの共有ポインタ。指定位置にアイテムがない場合はnullptr
+ */
 std::shared_ptr<Item> Inventory::TakeItem(int gridX, int gridY, int& outStartX, int& outStartY)
 {
     if (gridX < 0 || gridX >= INVENTORY_WIDTH || gridY < 0 || gridY >= INVENTORY_HEIGHT)
@@ -254,10 +329,12 @@ std::shared_ptr<Item> Inventory::TakeItem(int gridX, int gridY, int& outStartX, 
         return nullptr;
 
     bool found = false;
+    // グリッドをスキャンして、targetItemが配置されている最初の位置を見つける
     for (int y = 0; y < INVENTORY_HEIGHT && !found; ++y)
     {
         for (int x = 0; x < INVENTORY_WIDTH; ++x)
         {
+            // 最初に見つかった位置をアイテムの開始位置とする
             if (m_grid[y][x] == targetItem)
             {
                 outStartX = x;
@@ -268,13 +345,17 @@ std::shared_ptr<Item> Inventory::TakeItem(int gridX, int gridY, int& outStartX, 
         }
     }
 
+    // アイテムをグリッドから外す
     for (int y = 0; y < INVENTORY_HEIGHT; ++y)
         for (int x = 0; x < INVENTORY_WIDTH; ++x)
+            // targetItemと同じアイテムが配置されているマスをすべてnullptrにする
             if (m_grid[y][x] == targetItem)
                 m_grid[y][x] = nullptr;
 
+    // m_itemsからtargetItemを削除する
     for (auto it = m_items.begin(); it != m_items.end(); ++it)
     {
+        // targetItemと同じアイテムを見つけたら削除してループを抜ける
         if (*it == targetItem)
         {
             m_items.erase(it);
