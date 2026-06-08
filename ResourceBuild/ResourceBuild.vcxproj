@@ -21,6 +21,12 @@
   <ItemGroup>
     <None Include="packages.config" />
   </ItemGroup>
+  <ItemGroup>
+    <MeshContentTask Include="Models\shelf.obj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="Models\mokume_natural01.png" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>18.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>

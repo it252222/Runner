@@ -33,12 +33,17 @@ void SceneA::OnEnter(GameContext& gameContext)
         DirectX::XMFLOAT3(36.0f, 0.0f, -4.0f)   // 右上の通路 [9][1]
     };
     m_enemy->SetCheckpoints(route);
+
+    //m_shelf = std::make_unique<Shelf>();
+    //m_shelf->Initialize(gameContext, DirectX::SimpleMath::Vector3(4.0f, 0.0f, -3.0f),
+    //                    DirectX::SimpleMath::Vector3(0.0f, 45.0f, 0.0f));
 }
 
 void SceneA::Update(Imase::ISceneController<SceneId>& sceneController, GameContext& gameContext)
 {
     // プレイヤーの移動処理
     m_player->Update(gameContext, m_stage.get());
+    //m_shelf->Update(gameContext);
 
     if (m_enemy)
     {
@@ -135,6 +140,9 @@ void SceneA::Render(GameContext& gameContext)
     // 反射テクスチャを空にする
     ID3D11ShaderResourceView* nullSRV = nullptr;
     context->PSSetShaderResources(4, 1, &nullSRV);
+
+    //m_shelf->Render(gameContext, mainView, proj);
+
     if (m_enemy)
     {
         m_enemy->Render(gameContext, mainView, proj);

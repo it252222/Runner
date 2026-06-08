@@ -52,6 +52,9 @@
     <ClCompile Include="Scene\SceneA\Game\Enemy.cpp">
       <Filter>Scene\SceneA\Game</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\SceneA\Game\Models\Shelf.cpp">
+      <Filter>Scene\SceneA\Game\Models</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game.h" />
@@ -115,6 +118,9 @@
     <ClInclude Include="Scene\SceneA\Game\Enemy.h">
       <Filter>Scene\SceneA\Game</Filter>
     </ClInclude>
+    <ClInclude Include="Scene\SceneA\Game\Models\Shelf.h">
+      <Filter>Scene\SceneA\Game\Models</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="resource.rc" />
@@ -158,6 +164,9 @@
     </Filter>
     <Filter Include="Scene\SceneA\Game">
       <UniqueIdentifier>{3798c695-b401-44b3-b575-96aa053182ea}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\SceneA\Game\Models">
+      <UniqueIdentifier>{7c2b9f45-1924-4b13-9dcc-c15809f03579}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
 </Project>
