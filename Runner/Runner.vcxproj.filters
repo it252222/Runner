@@ -55,6 +55,9 @@
     <ClCompile Include="Scene\SceneA\Game\Models\Shelf.cpp">
       <Filter>Scene\SceneA\Game\Models</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\SceneA\Game\LootObject\GoldenBarObject.cpp">
+      <Filter>Scene\SceneA\Game\LootObject</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game.h" />
@@ -109,9 +112,6 @@
     <ClInclude Include="Scene\SceneA\Game\Player.h">
       <Filter>Scene\SceneA\Game</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\SceneA\Game\Item.h">
-      <Filter>Scene\SceneA\Game</Filter>
-    </ClInclude>
     <ClInclude Include="Scene\SceneA\Game\Inventory.h">
       <Filter>Scene\SceneA\Game</Filter>
     </ClInclude>
@@ -121,6 +121,12 @@
     <ClInclude Include="Scene\SceneA\Game\Models\Shelf.h">
       <Filter>Scene\SceneA\Game\Models</Filter>
     </ClInclude>
+    <ClInclude Include="Scene\SceneA\Game\LootObject\Item.h">
+      <Filter>Scene\SceneA\Game\LootObject</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\SceneA\Game\LootObject\GoldenBarObject.h">
+      <Filter>Scene\SceneA\Game\LootObject</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="resource.rc" />
@@ -129,12 +135,6 @@
     <Image Include="directx.ico" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="Shaders\Floor.hlsl">
-      <Filter>Shaders</Filter>
-    </None>
-    <None Include="Shaders\Wall.hlsl">
-      <Filter>Shaders</Filter>
-    </None>
     <None Include="Shaders\Common.hlsli">
       <Filter>Shaders</Filter>
     </None>
@@ -168,5 +168,22 @@
     <Filter Include="Scene\SceneA\Game\Models">
       <UniqueIdentifier>{7c2b9f45-1924-4b13-9dcc-c15809f03579}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Scene\SceneA\Game\LootObject">
+      <UniqueIdentifier>{d84d719e-4ec0-41a2-8101-a30d1582bae6}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="Shaders\Floor.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\Wall.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\Object.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\ObjectVS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
   </ItemGroup>
 </Project>

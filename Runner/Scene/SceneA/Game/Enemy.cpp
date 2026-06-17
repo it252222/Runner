@@ -51,7 +51,7 @@ std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, Dir
     stage->WorldToGrid(goal, goalX, goalY);
 
     if (stage->IsWall(goalX, goalY))
-        return path; // ç›®çš„åœ°ãŒå£ãªã‚‰è«¦ã‚ã‚‹
+        return path; // –Ú“I’n‚ª•Ç‚È‚ç’ú‚ß‚é
 
     int width = stage->GetWidth();
     auto GetIndex = [width](int x, int y) { return y * width + x; };
@@ -112,7 +112,7 @@ std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, Dir
             {
                 cameFrom[neighbor] = current;
                 gScore[neighbor] = tentative_g;
-                float h = std::abs(nx - goalX) + std::abs(ny - goalY); // ãƒãƒ³ãƒãƒƒã‚¿ãƒ³è·é›¢
+                float h = static_cast<float>(std::abs(nx - goalX) + std::abs(ny - goalY));
                 openSet.push({tentative_g + h, neighbor});
             }
         }
@@ -139,7 +139,7 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
             if (m_checkpoints.empty())
                 break;
 
-            // çµŒè·¯ãŒç©ºãªã‚‰A*ã§å†è¨ˆç®—
+            // Œo˜H‚ª‹ó‚È‚çA*‚ÅÄŒvZ
             if (m_currentPath.empty())
             {
                 m_currentPath = CalculatePath(m_position, m_checkpoints[m_currentCheckpointIndex], stage);
@@ -151,17 +151,17 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
                 }
             }
 
-            // ãƒ«ãƒ¼ãƒˆã«æ²¿ã£ã¦æ­©ã
+            // ƒ‹[ƒg‚É‰ˆ‚Á‚Ä•à‚­
             DirectX::XMFLOAT3 targetPos = m_currentPath.front();
             float dx = targetPos.x - m_position.x;
             float dz = targetPos.z - m_position.z;
 
             if (sqrt(dx * dx + dz * dz) < 0.5f)
             {
-                m_currentPath.erase(m_currentPath.begin()); // åˆ°ç€ã—ãŸã‚‰æ¬¡ã®ãƒã‚¤ãƒ³ãƒˆã¸
+                m_currentPath.erase(m_currentPath.begin()); // “’…‚µ‚½‚çŸ‚Ìƒ|ƒCƒ“ƒg‚Ö
                 if (m_currentPath.empty())
                 {
-                    // æœ€çµ‚åœ°ç‚¹ï¼ˆãƒã‚§ãƒƒã‚¯ãƒã‚¤ãƒ³ãƒˆï¼‰ã«ç€ã„ãŸ
+                    // ÅI’n“_iƒ`ƒFƒbƒNƒ|ƒCƒ“ƒgj‚É’…‚¢‚½
                     m_state = EnemyState::LookAround;
                     m_lookTimer = 0.0f;
                     m_baseYaw = m_yaw;
@@ -182,7 +182,7 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
             {
                 m_currentCheckpointIndex = (m_currentCheckpointIndex + 1) % m_checkpoints.size();
                 m_state = EnemyState::Patrol;
-                m_currentPath.clear(); // æ¬¡ã®ãƒã‚¤ãƒ³ãƒˆç”¨ã«çµŒè·¯ã‚’ãƒªã‚»ãƒƒãƒˆ
+                m_currentPath.clear(); // Ÿ‚Ìƒ|ƒCƒ“ƒg—p‚ÉŒo˜H‚ğƒŠƒZƒbƒg
             }
             break;
         }
@@ -191,14 +191,14 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
         {
             if (canSee)
             {
-                m_currentPath.clear(); // è¦‹ãˆã¦ã„ã‚‹é–“ã¯çµŒè·¯æ¢ç´¢ã‚’ãƒªã‚»ãƒƒãƒˆã—ç›´ç·šã§è¿½ã†
+                m_currentPath.clear(); // Œ©‚¦‚Ä‚¢‚éŠÔ‚ÍŒo˜H’Tõ‚ğƒŠƒZƒbƒg‚µ’¼ü‚Å’Ç‚¤
                 MoveTowards(player->GetPosition(), m_chaseSpeed, dt, stage);
             }
             else
             {
                 m_loseTimer += dt;
 
-                // â˜…è¦‹å¤±ã£ãŸå ´æ‰€ã¾ã§ã€ŒA*ã§å£ã‚’é¿ã‘ã¦ã€å‘ã‹ã†ï¼
+                // šŒ©¸‚Á‚½êŠ‚Ü‚ÅuA*‚Å•Ç‚ğ”ğ‚¯‚ÄvŒü‚©‚¤I
                 if (m_currentPath.empty())
                 {
                     m_currentPath = CalculatePath(m_position, m_lastKnownPlayerPos, stage);
@@ -231,7 +231,7 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
 }
 
 // ---------------------------------------------------------
-// (CanSeePlayer, MoveTowards, Render ã¯å‰å›ã®ã‚³ãƒ¼ãƒ‰ã‚’ãã®ã¾ã¾ç¶­æŒ)
+// (CanSeePlayer, MoveTowards, Render ‚Í‘O‰ñ‚ÌƒR[ƒh‚ğ‚»‚Ì‚Ü‚ÜˆÛ)
 // ---------------------------------------------------------
 bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
 {
@@ -318,7 +318,7 @@ void Enemy::FindNearestCheckpoint(const Stage* stage)
         }
     }
     m_currentCheckpointIndex = nearestIdx;
-    m_currentPath.clear(); // çµŒè·¯ã‚’ã‚¯ãƒªã‚¢ã—ã¦ã€A*ã«ãƒ«ãƒ¼ãƒˆã‚’å†æ§‹ç¯‰ã•ã›ã‚‹ï¼
+    m_currentPath.clear(); // Œo˜H‚ğƒNƒŠƒA‚µ‚ÄAA*‚Éƒ‹[ƒg‚ğÄ\’z‚³‚¹‚éI
 }
 
 void Enemy::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)

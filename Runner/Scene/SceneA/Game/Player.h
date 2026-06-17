@@ -3,7 +3,7 @@
 #include "Torch.h"
 #include "Stage.h"
 #include "Inventory.h"
-#include "Item.h"
+#include "LootObject/Item.h"
 #include <memory>
 #include <DirectXMath.h>
 #include <DirectXCollision.h>
@@ -25,7 +25,7 @@ public:
         return m_isInventoryOpen;
     }
 
-    // æƒ…å ±å–å¾—
+    // î•ñæ“¾
     DirectX::XMFLOAT3 GetPosition() const
     {
         return m_position;
@@ -39,15 +39,15 @@ public:
     }
 
 private:
-    DirectX::XMFLOAT3 m_position; // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®è¶³å…ƒã®åº§æ¨™
-    DirectX::XMFLOAT3 m_velocity; // é€Ÿåº¦ï¼ˆè½ä¸‹ãƒ»ã‚¸ãƒ£ãƒ³ãƒ—ç”¨ï¼‰
-    float m_radius;               // ä½“ã®å¤ªã•ï¼ˆå½“ãŸã‚Šåˆ¤å®šã®åŠå¾„ï¼‰
-    float m_height;               // èº«é•·ï¼ˆç›®ã®é«˜ã•ï¼‰
-    float m_moveSpeed;            // æ­©ãé€Ÿã•
-    float m_yaw;                  // å·¦å³ã®è§’åº¦ï¼ˆYè»¸å›è»¢ï¼‰
-    float m_pitch;                // ä¸Šä¸‹ã®è§’åº¦ï¼ˆXè»¸å›è»¢
+    DirectX::XMFLOAT3 m_position; // ƒvƒŒƒCƒ„[‚Ì‘«Œ³‚ÌÀ•W
+    DirectX::XMFLOAT3 m_velocity; // ‘¬“xi—‰ºEƒWƒƒƒ“ƒv—pj
+    float m_radius;               // ‘Ì‚Ì‘¾‚³i“–‚½‚è”»’è‚Ì”¼Œaj
+    float m_height;               // g’·i–Ú‚Ì‚‚³j
+    float m_moveSpeed;            // •à‚­‘¬‚³
+    float m_yaw;                  // ¶‰E‚ÌŠp“xiY²‰ñ“]j
+    float m_pitch;                // ã‰º‚ÌŠp“xiX²‰ñ“]
 
-    std::unique_ptr<Torch> m_torch; // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ãŒæºãˆã‚‹æ¾æ˜
+    std::unique_ptr<Torch> m_torch; // ƒvƒŒƒCƒ„[‚ªŒg‚¦‚é¼–¾
     Inventory m_inventory;
     bool m_isInventoryOpen = false;
     bool m_prevTabState = false;

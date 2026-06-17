@@ -1,69 +1,69 @@
 // Inventory.h
 #pragma once
-#include "Item.h"
+#include "LootObject/Item.h"
 #include "GameContext.h"
 #include <memory>
 #include <vector>
 #include <SpriteBatch.h>
 
-// ã‚°ãƒªãƒƒãƒ‰ã‚µã‚¤ã‚º
+// ƒOƒŠƒbƒhƒTƒCƒY
 constexpr int INVENTORY_WIDTH = 10;
 constexpr int INVENTORY_HEIGHT = 10;
 
 class Inventory
 {
 public:
-    // ã‚³ãƒ³ã‚¹ãƒˆãƒ©ã‚¯ã‚¿
+    // ƒRƒ“ƒXƒgƒ‰ƒNƒ^
     Inventory();
 
-    // åˆæœŸåŒ–é–¢æ•°
+    // ‰Šú‰»ŠÖ”
     void Initialize(GameContext& context);
-    // æ›´æ–°é–¢æ•°
+    // XVŠÖ”
     void Update(GameContext& context);
-    // æç”»é–¢æ•°
+    // •`‰æŠÖ”
     void Draw(GameContext& context);
 
-    // ã‚¢ã‚¤ãƒ†ãƒ ç®¡ç†ã®ãƒ­ã‚¸ãƒƒã‚¯é–¢æ•°
+    // ƒAƒCƒeƒ€ŠÇ—‚ÌƒƒWƒbƒNŠÖ”
     bool CanPlaceItem(const Item* item, int startX, int startY) const;
-    // ã‚¢ã‚¤ãƒ†ãƒ ã‚’é…ç½®ã™ã‚‹é–¢æ•°
+    // ƒAƒCƒeƒ€‚ğ”z’u‚·‚éŠÖ”
     bool PlaceItem(std::shared_ptr<Item> item, int startX, int startY);
-    // ã‚¢ã‚¤ãƒ†ãƒ ã‚’è‡ªå‹•ã§é…ç½®ã™ã‚‹é–¢æ•°
+    // ƒAƒCƒeƒ€‚ğ©“®‚Å”z’u‚·‚éŠÖ”
     bool AutoAddItem(std::shared_ptr<Item> item);
-    // ã‚¢ã‚¤ãƒ†ãƒ ã‚’ã‚°ãƒªãƒƒãƒ‰ã‹ã‚‰å–ã‚Šå‡ºã™é–¢æ•°
+    // ƒAƒCƒeƒ€‚ğƒOƒŠƒbƒh‚©‚çæ‚èo‚·ŠÖ”
     std::shared_ptr<Item> TakeItem(int gridX, int gridY, int& outStartX, int& outStartY);
-    // æŒ‡å®šã—ãŸã‚°ãƒªãƒƒãƒ‰ä½ç½®ã«ã‚ã‚‹ã‚¢ã‚¤ãƒ†ãƒ ã‚’å–å¾—ã™ã‚‹é–¢æ•°
+    // w’è‚µ‚½ƒOƒŠƒbƒhˆÊ’u‚É‚ ‚éƒAƒCƒeƒ€‚ğæ“¾‚·‚éŠÖ”
     std::shared_ptr<Item> GetItemAt(int x, int y) const
     {
         return m_grid[y][x];
     }
-    // ã‚¢ã‚¤ãƒ†ãƒ ã‚’å›è»¢ã•ã›ã‚‹é–¢æ•°
+    // ƒAƒCƒeƒ€‚ğ‰ñ“]‚³‚¹‚éŠÖ”
     void Clear();
 
 private:
-    // ãƒ‡ãƒ¼ã‚¿ç®¡ç†
+    // ƒf[ƒ^ŠÇ—
     std::shared_ptr<Item> m_grid[INVENTORY_HEIGHT]
-                                [INVENTORY_WIDTH]; // ã‚°ãƒªãƒƒãƒ‰ä¸Šã®ã‚¢ã‚¤ãƒ†ãƒ é…ç½®
-    std::vector<std::shared_ptr<Item>> m_items; // é…ç½®ã•ã‚Œã¦ã„ã‚‹ã‚¢ã‚¤ãƒ†ãƒ ã®ãƒªã‚¹ãƒˆ
+                                [INVENTORY_WIDTH]; // ƒOƒŠƒbƒhã‚ÌƒAƒCƒeƒ€”z’u
+    std::vector<std::shared_ptr<Item>> m_items; // ”z’u‚³‚ê‚Ä‚¢‚éƒAƒCƒeƒ€‚ÌƒŠƒXƒg
 
-    // UIãƒ»æç”»ç®¡ç†
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_whiteTexture; // å˜è‰²ãƒ†ã‚¯ã‚¹ãƒãƒ£ï¼ˆç™½ï¼‰
-    std::unique_ptr<DirectX::SpriteBatch> m_spriteBatch;             // ã‚¢ã‚¤ãƒ†ãƒ ã®æç”»ã«ä½¿ç”¨
+    // UIE•`‰æŠÇ—
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_whiteTexture; // ’PFƒeƒNƒXƒ`ƒƒi”’j
+    std::unique_ptr<DirectX::SpriteBatch> m_spriteBatch;             // ƒAƒCƒeƒ€‚Ì•`‰æ‚Ég—p
 
-    // UIã®é…ç½®è¨­å®š
-    const float m_slotSize = 45.0f; // ã‚¹ãƒ­ãƒƒãƒˆã®ã‚µã‚¤ã‚ºï¼ˆãƒ”ã‚¯ã‚»ãƒ«ï¼‰
-    const float m_padding = 2.0f;   // ã‚¹ãƒ­ãƒƒãƒˆé–“ã®ä½™ç™½ï¼ˆãƒ”ã‚¯ã‚»ãƒ«ï¼‰
-    DirectX::XMFLOAT2 m_uiOrigin = {100.0f, 100.0f}; // UIã®å·¦ä¸Šã®ä½ç½®
+    // UI‚Ì”z’uİ’è
+    const float m_slotSize = 45.0f; // ƒXƒƒbƒg‚ÌƒTƒCƒYiƒsƒNƒZƒ‹j
+    const float m_padding = 2.0f;   // ƒXƒƒbƒgŠÔ‚Ì—]”’iƒsƒNƒZƒ‹j
+    DirectX::XMFLOAT2 m_uiOrigin = {100.0f, 100.0f}; // UI‚Ì¶ã‚ÌˆÊ’u
 
-    // ãƒ‰ãƒ©ãƒƒã‚°ä¸­ã®çŠ¶æ…‹
-    std::shared_ptr<Item> m_draggingItem = nullptr; // ãƒ‰ãƒ©ãƒƒã‚°ä¸­ã®ã‚¢ã‚¤ãƒ†ãƒ 
-    int m_dragOffsetGridX = 0;                      // ãƒ‰ãƒ©ãƒƒã‚°é–‹å§‹æ™‚ã®ã‚°ãƒªãƒƒãƒ‰å†…ã®ã‚ªãƒ•ã‚»ãƒƒãƒˆX
-    int m_dragOffsetGridY = 0;                      // ãƒ‰ãƒ©ãƒƒã‚°é–‹å§‹æ™‚ã®ã‚°ãƒªãƒƒãƒ‰å†…ã®ã‚ªãƒ•ã‚»ãƒƒãƒˆY
-    int m_originalStartX = 0;                       // ãƒ‰ãƒ©ãƒƒã‚°é–‹å§‹æ™‚ã®ã‚¢ã‚¤ãƒ†ãƒ ã®ã‚°ãƒªãƒƒãƒ‰ä¸Šã®é–‹å§‹Xä½ç½®
-    int m_originalStartY = 0;                       // ãƒ‰ãƒ©ãƒƒã‚°é–‹å§‹æ™‚ã®ã‚¢ã‚¤ãƒ†ãƒ ã®ã‚°ãƒªãƒƒãƒ‰ä¸Šã®é–‹å§‹Yä½ç½®
+    // ƒhƒ‰ƒbƒO’†‚Ìó‘Ô
+    std::shared_ptr<Item> m_draggingItem = nullptr; // ƒhƒ‰ƒbƒO’†‚ÌƒAƒCƒeƒ€
+    int m_dragOffsetGridX = 0;                      // ƒhƒ‰ƒbƒOŠJn‚ÌƒOƒŠƒbƒh“à‚ÌƒIƒtƒZƒbƒgX
+    int m_dragOffsetGridY = 0;                      // ƒhƒ‰ƒbƒOŠJn‚ÌƒOƒŠƒbƒh“à‚ÌƒIƒtƒZƒbƒgY
+    int m_originalStartX = 0;                       // ƒhƒ‰ƒbƒOŠJn‚ÌƒAƒCƒeƒ€‚ÌƒOƒŠƒbƒhã‚ÌŠJnXˆÊ’u
+    int m_originalStartY = 0;                       // ƒhƒ‰ƒbƒOŠJn‚ÌƒAƒCƒeƒ€‚ÌƒOƒŠƒbƒhã‚ÌŠJnYˆÊ’u
 
-    bool m_prevLeftButtonState = false; // å‰ãƒ•ãƒ¬ãƒ¼ãƒ ã®å·¦ã‚¯ãƒªãƒƒã‚¯çŠ¶æ…‹
-    bool m_prevRKeyState = false;       // å‰ãƒ•ãƒ¬ãƒ¼ãƒ ã®Rã‚­ãƒ¼ã®çŠ¶æ…‹
+    bool m_prevLeftButtonState = false; // ‘OƒtƒŒ[ƒ€‚Ì¶ƒNƒŠƒbƒNó‘Ô
+    bool m_prevRKeyState = false;       // ‘OƒtƒŒ[ƒ€‚ÌRƒL[‚Ìó‘Ô
 
-    // å››è§’å½¢ã‚’æç”»ã™ã‚‹
+    // lŠpŒ`‚ğ•`‰æ‚·‚é
     void DrawRect(float x, float y, float width, float height, DirectX::FXMVECTOR color);
 };

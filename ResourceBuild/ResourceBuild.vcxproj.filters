@@ -24,11 +24,6 @@
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
-    <MeshContentTask Include="Models\shelf.obj">
-      <Filter>Models</Filter>
-    </MeshContentTask>
-  </ItemGroup>
-  <ItemGroup>
     <Image Include="Models\mokume_natural01.png">
       <Filter>Textures</Filter>
     </Image>

@@ -6,7 +6,7 @@
 class Item
 {
 public:
-    // shape: trueãŒå®Ÿä½“ã®ã‚ã‚‹ãƒã‚¹ã€falseãŒç©ºæ´ã®ãƒã‚¹
+    // shape: true‚ªÀ‘Ì‚Ì‚ ‚éƒ}ƒXAfalse‚ª‹ó“´‚Ìƒ}ƒX
     Item(const std::string& name, const std::vector<std::vector<bool>>& shape) : m_name(name), m_shape(shape)
     {
     }
@@ -21,7 +21,7 @@ public:
         return m_shape;
     }
 
-    // ã‚°ãƒªãƒƒãƒ‰ä¸Šã§ã®å¹…ã¨é«˜ã•ã‚’å–å¾—
+    // ƒOƒŠƒbƒhã‚Å‚Ì•‚Æ‚‚³‚ğæ“¾
     int GetWidth() const
     {
         return m_shape.empty() ? 0 : (int)m_shape[0].size();
@@ -31,7 +31,7 @@ public:
         return (int)m_shape.size();
     }
 
-    // --- ã€è¿½åŠ ã€‘æ™‚è¨ˆå›ã‚Šã«90åº¦å›è»¢ã•ã›ã‚‹é–¢æ•° ---
+    // --- y’Ç‰ÁzŒv‰ñ‚è‚É90“x‰ñ“]‚³‚¹‚éŠÖ” ---
     void Rotate()
     {
         int oldHeight = GetHeight();
@@ -39,24 +39,19 @@ public:
             return;
         int oldWidth = GetWidth();
 
-        // ç¸¦æ¨ªã®ã‚µã‚¤ã‚ºã‚’å…¥ã‚Œæ›¿ãˆãŸæ–°ã—ã„é…åˆ—ã‚’ä½œæˆã™ã‚‹
+        // c‰¡‚ÌƒTƒCƒY‚ğ“ü‚ê‘Ö‚¦‚½V‚µ‚¢”z—ñ‚ğì¬‚·‚é
         std::vector<std::vector<bool>> newShape(oldWidth, std::vector<bool>(oldHeight));
 
         for (int y = 0; y < oldHeight; ++y)
         {
             for (int x = 0; x < oldWidth; ++x)
             {
-                // æ™‚è¨ˆå›ã‚Šã®90åº¦å›è»¢ï¼š
-                // å…ƒã® (x, y) ã¯ã€æ–°ã—ã„é…åˆ—ã® (å…ƒã®é«˜ã• - 1 - y, x) ã«ç§»å‹•ã™ã‚‹
+                // Œv‰ñ‚è‚Ì90“x‰ñ“]F
                 newShape[x][oldHeight - 1 - y] = m_shape[y][x];
             }
         }
-        m_shape = newShape; // æ–°ã—ã„å½¢ã‚’é©ç”¨
+        m_shape = newShape; // V‚µ‚¢Œ`‚ğ“K—p
     }
-    // ----------------------------------------
-
-    // â€»å°†æ¥çš„ã«ã‚¢ã‚¤ãƒ†ãƒ ã‚’ä½¿ç”¨ã™ã‚‹ä»®æƒ³é–¢æ•°ãªã©ã‚’è¿½åŠ ã§ãã¾ã™
-    // virtual void Use(Player* player) = 0;
 
 protected:
     std::string m_name;
@@ -64,26 +59,26 @@ protected:
 };
 
 // ==========================================
-// æ´¾ç”Ÿã‚¯ãƒ©ã‚¹ã®ä½œæˆä¾‹
+// ”h¶ƒNƒ‰ƒX‚Ìì¬—á
 // ==========================================
 
-// ä¾‹ï¼š1x1ã®å°ã•ãªã‚¢ã‚¤ãƒ†ãƒ ï¼ˆå›å¾©è–¬ãªã©ï¼‰
+// —áF1x1‚Ì¬‚³‚ÈƒAƒCƒeƒ€i‰ñ•œ–ò‚È‚Çj
 class PotionItem : public Item
 {
 public:
     PotionItem() : Item("Potion", {{true}})
     {
-    } // 1x1ã®å½¢
+    } // 1x1‚ÌŒ`
 };
 
-// ä¾‹ï¼šé€†Lå­—å‹ã®ç‰¹æ®Šãªå½¢ã®ã‚¢ã‚¤ãƒ†ãƒ ï¼ˆéŠƒã®ã‚¹ãƒˆãƒƒã‚¯ã‚„ãƒã‚¬ã‚¸ãƒ³ãªã©ï¼‰
+// —áF‹tLšŒ^‚Ì“Áê‚ÈŒ`‚ÌƒAƒCƒeƒ€ie‚ÌƒXƒgƒbƒN‚âƒ}ƒKƒWƒ“‚È‚Çj
 class SpecialGunPartItem : public Item
 {
 public:
     SpecialGunPartItem()
         : Item("Gun Part", {
-                               {true, true, true},  // â– â– â– 
-                               {false, false, true} // â–¡â–¡â– 
+                               {true, true, true},  // ¡¡¡
+                               {false, false, true} //   ¡
                            })
     {
     }
@@ -94,10 +89,21 @@ class LargeItem : public Item
 public:
     LargeItem()
         : Item("Large Item", {
-                                 {true, true, true, true},   // â– â– â– â– 
-                                 {true, true, true, true},   // â– â– â– â– 
-                                 {true, true, true, true}    // â– â– â– â– 
+                                 {true, true, true, true}, // ¡¡¡¡
+                                 {true, true, true, true}, // ¡¡¡¡
+                                 {true, true, true, true}  // ¡¡¡¡
                              })
+    {
+    }
+};
+
+class GoldenBarItem : public Item
+{
+public:
+    GoldenBarItem() : Item("Golden Bar", {
+                                 {true, true, true}, 
+                                 {true, true, true}
+                                 })
     {
     }
 };

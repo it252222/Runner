@@ -4,7 +4,8 @@
 #include <vector>
 #include <fstream>
 #include <sstream>
-#include <cmath> // è¿½åŠ 
+#include <cmath>
+#include <cstdlib>
 
 using namespace DirectX;
 
@@ -20,7 +21,6 @@ void Stage::Initialize(GameContext& context)
     m_wallResource = std::make_unique<Wall>();
     m_wallResource->Initialize(device, deviceContext);
 
-    // â˜…ä¿®æ­£ï¼šmazeMapã®ä»£ã‚ã‚Šã«ã€ãƒ˜ãƒƒãƒ€ãƒ¼ã«è¿½åŠ ã—ãŸ m_grid ã‚’ä½¿ã†
     m_grid.clear();
     std::ifstream file("Resources/Map/stage1.csv");
 
@@ -46,7 +46,7 @@ void Stage::Initialize(GameContext& context)
     }
     else
     {
-        OutputDebugString(L"ã‚¨ãƒ©ãƒ¼ï¼šCSVãƒ•ã‚¡ã‚¤ãƒ«ã®èª­ã¿è¾¼ã¿ã«å¤±æ•—ã—ã¾ã—ãŸï¼\n");
+        OutputDebugString(L"ƒGƒ‰[FCSVƒtƒ@ƒCƒ‹‚Ì“Ç‚İ‚İ‚É¸”s‚µ‚Ü‚µ‚½I\n");
         return;
     }
 
@@ -74,7 +74,7 @@ void Stage::Initialize(GameContext& context)
                                           DirectX::XMFLOAT3(halfSize, 0.05f, halfSize));
             m_floorColliders.push_back(floorBox);
 
-            if (m_grid[y][x] == 1) // â˜…ã“ã“ã‚‚ m_grid ã«å¤‰æ›´
+            if (m_grid[y][x] == 1)
             {
                 DirectX::BoundingBox wallBox(DirectX::XMFLOAT3(cx, 0.0f, cz),
                                              DirectX::XMFLOAT3(halfSize, halfSize, halfSize));
@@ -115,11 +115,70 @@ void Stage::Initialize(GameContext& context)
             }
         }
     }
+
+    struct Candidate
+    {
+        int gridX, gridY;
+        float rotationY;
+        float offsetX, offsetZ;
+    };
+    std::vector<Candidate> candidates;
+    float offsetDist = 1.5f;
+
+    for (int y = 1; y < m_height - 1; ++y)
+    {
+        for (int x = 1; x < m_width - 1; ++x)
+        {
+            if (!IsWall(x, y))
+            {
+                // š’I‚ÌŒü‚«‚ğ³‚µ‚¢ó‘Ôi0‚Æ180j‚ÉC³
+                if (IsWall(x, y - 1))
+                    candidates.push_back({x, y, 180.0f, 0.0f, offsetDist});
+                else if (IsWall(x, y + 1))
+                    candidates.push_back({x, y, 0.0f, 0.0f, -offsetDist});
+                else if (IsWall(x - 1, y))
+                    candidates.push_back({x, y, 90.0f, -offsetDist, 0.0f});
+                else if (IsWall(x + 1, y))
+                    candidates.push_back({x, y, -90.0f, offsetDist, 0.0f});
+            }
+        }
+    }
+
+    m_shelves.clear();
+    m_goldenBars.clear();
+
+    int numShelvesToSpawn = 10;
+    for (int i = 0; i < numShelvesToSpawn; ++i)
+    {
+        if (candidates.empty())
+            break;
+
+        int randomIndex = rand() % candidates.size();
+        Candidate chosen = candidates[randomIndex];
+        candidates.erase(candidates.begin() + randomIndex);
+
+        DirectX::XMFLOAT3 pos = GridToWorld(chosen.gridX, chosen.gridY);
+        pos.y = -2.0f; // °‚Ì‚‚³
+        pos.x += chosen.offsetX;
+        pos.z += chosen.offsetZ;
+
+        // ’I‚Ì¶¬‚Æ”z’u
+        auto shelf = std::make_unique<Shelf>();
+        shelf->Initialize(context, DirectX::SimpleMath::Vector3(pos.x, pos.y, pos.z),
+                          DirectX::SimpleMath::Vector3(0.0f, XMConvertToRadians(chosen.rotationY), 0.0f));
+        m_shelves.push_back(std::move(shelf));
+
+        if (rand() % 100 < 60)
+        {
+            auto bar = std::make_unique<GoldenBarObject>();
+            // š‹à‰ò‚Ì¶¬‚É‚àA’I‚Æ“¯‚¶Œü‚«‚ğ“n‚·
+            bar->Initialize(context, DirectX::SimpleMath::Vector3(pos.x, pos.y + 1.0f, pos.z),
+                            DirectX::SimpleMath::Vector3(0.0f, XMConvertToRadians(chosen.rotationY + 90.0f), 0.0f));
+            m_goldenBars.push_back(std::move(bar));
+        }
+    }
 }
 
-// ---------------------------------------------------------
-// (æ—¢å­˜ã® RenderWalls, RenderFloors, CheckWallCollision, CheckFloorCollision, RayCastWall ã¯ãã®ã¾ã¾æ®‹ã™)
-// ---------------------------------------------------------
 void Stage::RenderWalls(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
                         const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
                         DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
@@ -130,6 +189,7 @@ void Stage::RenderWalls(GameContext& gameContext, const DirectX::XMFLOAT3& torch
         m_wallResource->Render(gameContext, torchPos, torchColor, torchRange, cameraPos, view, proj, world);
     }
 }
+
 void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
                          const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
 {
@@ -139,13 +199,36 @@ void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::
         floor->Render(gameContext, torchPos, {1, 1, 1}, 10.0f, cameraPos, view, proj, world);
     }
 }
+
+void Stage::RenderObjects(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
+                          const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
+                          DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
+{
+    for (const auto& shelf : m_shelves)
+    {
+        shelf->Render(gameContext, torchPos, torchColor, torchRange, cameraPos, view, proj);
+    }
+
+    // ‹à‰ò‚Ì•`‰æ
+    for (const auto& bar : m_goldenBars)
+    {
+        bar->Render(gameContext, torchPos, torchColor, torchRange, cameraPos, view, proj);
+    }
+}
+
 bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) const
 {
     for (const auto& box : m_wallColliders)
         if (box.Intersects(playerSphere))
             return true;
+
+    for (const auto& shelf : m_shelves)
+        if (shelf->GetCollider().Intersects(playerSphere))
+            return true;
+
     return false;
 }
+
 bool Stage::CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, float& outGroundY) const
 {
     bool hit = false;
@@ -164,6 +247,7 @@ bool Stage::CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, flo
         outGroundY = maxY;
     return hit;
 }
+
 bool Stage::RayCastWall(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3& end) const
 {
     DirectX::XMVECTOR vStart = DirectX::XMLoadFloat3(&start);
@@ -186,21 +270,19 @@ bool Stage::RayCastWall(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3&
     return false;
 }
 
-// =========================================================
-// â˜…è¿½åŠ ï¼šA*ç”¨ã®ãƒãƒƒãƒ—å¤‰æ›å‡¦ç†
-// =========================================================
 bool Stage::IsWall(int x, int y) const
 {
     if (x < 0 || x >= m_width || y < 0 || y >= m_height)
-        return true; // å ´å¤–ã¯å£
+        return true;
     return m_grid[y][x] == 1;
 }
+
 void Stage::WorldToGrid(const DirectX::XMFLOAT3& worldPos, int& gridX, int& gridY) const
 {
-    // 1ãƒã‚¹4.0fã®ãƒ¯ãƒ¼ãƒ«ãƒ‰åº§æ¨™ã‚’ã€CSVã®é…åˆ—ã‚¤ãƒ³ãƒ‡ãƒƒã‚¯ã‚¹ã«å¤‰æ›
     gridX = static_cast<int>(std::round(worldPos.x / 4.0f));
     gridY = static_cast<int>(std::round(-worldPos.z / 4.0f));
 }
+
 DirectX::XMFLOAT3 Stage::GridToWorld(int gridX, int gridY) const
 {
     return DirectX::XMFLOAT3(gridX * 4.0f, 0.0f, -gridY * 4.0f);

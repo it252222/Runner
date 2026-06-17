@@ -1,6 +1,7 @@
+// Player.cpp
 #include "pch.h"
 #include "Player.h"
-#include <cmath> 
+#include <cmath>
 #include <Mouse.h>
 
 using namespace DirectX;
@@ -18,19 +19,18 @@ void Player::Initialize(GameContext& gameContext, XMFLOAT3 startPos)
     m_torch->Initialize(gameContext);
 
     m_inventory.Initialize(gameContext);
-    m_inventory.AutoAddItem(std::make_shared<PotionItem>());         // テストアイテム
-    m_inventory.AutoAddItem(std::make_shared<SpecialGunPartItem>()); // テストアイテム
-    m_inventory.AutoAddItem(std::make_shared<LargeItem>());          // テストアイテム
-    m_inventory.AutoAddItem(std::make_shared<LargeItem>());          // テストアイテム
-    m_inventory.AutoAddItem(std::make_shared<LargeItem>()); // テストアイテム
-    m_inventory.AutoAddItem(std::make_shared<LargeItem>()); // テストアイテム
-    m_inventory.AutoAddItem(std::make_shared<LargeItem>()); // テストアイテム
-    m_inventory.AutoAddItem(std::make_shared<LargeItem>()); // テストアイテム
-    m_inventory.AutoAddItem(std::make_shared<LargeItem>()); // テストアイテム
-    m_inventory.AutoAddItem(std::make_shared<LargeItem>()); // テストアイテム
-    m_inventory.AutoAddItem(std::make_shared<LargeItem>()); // テストアイテム
-    m_inventory.AutoAddItem(std::make_shared<LargeItem>()); // テストアイテム
-
+    m_inventory.AutoAddItem(std::make_shared<PotionItem>());
+    m_inventory.AutoAddItem(std::make_shared<SpecialGunPartItem>());
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>());
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>());
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>());
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>());
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>());
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>());
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>());
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>());
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>());
+    m_inventory.AutoAddItem(std::make_shared<LargeItem>());
 }
 
 void Player::Update(GameContext& gameContext, const Stage* stage)
@@ -40,14 +40,11 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     auto mouseState = Mouse::Get().GetState();
     HWND hwnd = gameContext.deviceResources.GetWindow();
 
-    // 閉じた瞬間を検知するためのフラグ
     bool justClosed = false;
 
     if (state.Tab && !m_prevTabState)
     {
-        m_isInventoryOpen = !m_isInventoryOpen; // 開閉の切り替え
-
-        // もし閉じたならフラグを立てる
+        m_isInventoryOpen = !m_isInventoryOpen;
         if (!m_isInventoryOpen)
         {
             justClosed = true;
@@ -55,25 +52,21 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     }
     m_prevTabState = state.Tab;
 
-    // ウィンドウがアクティブの時だけ視点を動かす
     if (GetForegroundWindow() == hwnd)
     {
         if (m_isInventoryOpen)
         {
             while (ShowCursor(TRUE) < 0)
                 ;
-
             m_inventory.Update(gameContext);
             return;
         }
 
-        // ウィンドウのサイズを取得して、中心の座標を計算
         RECT rect;
         GetClientRect(hwnd, &rect);
         int centerX = (rect.right - rect.left) / 2;
         int centerY = (rect.bottom - rect.top) / 2;
 
-        // 閉じた瞬間はマウスを中心に戻すだけで、カメラの回転を行わない
         if (justClosed)
         {
             POINT pt = {centerX, centerY};
@@ -82,7 +75,6 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         }
         else
         {
-            // 通常の視点移動
             float dx = float(mouseState.x - centerX);
             float dy = float(mouseState.y - centerY);
 
@@ -95,52 +87,37 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
             if (m_pitch < -1.5f)
                 m_pitch = -1.5f;
 
-            // マウスカーソルをウィンドウの真ん中に強制的に戻す
             POINT pt = {centerX, centerY};
             ClientToScreen(hwnd, &pt);
             SetCursorPos(pt.x, pt.y);
         }
 
-        // ゲーム中はマウスカーソルを非表示にする
         while (ShowCursor(FALSE) >= 0)
             ;
     }
     else
     {
-        // 別のウィンドウを操作している時はカーソルを表示する
         while (ShowCursor(TRUE) < 0)
             ;
     }
 
-    // 移動処理
     float moveX = 0.0f;
     float moveZ = 0.0f;
     if (state.W)
-    {
         moveZ += m_moveSpeed * dt;
-    }
     if (state.S)
-    {
         moveZ -= m_moveSpeed * dt;
-    }
     if (state.A)
-    {
         moveX -= m_moveSpeed * dt;
-    }
     if (state.D)
-    {
         moveX += m_moveSpeed * dt;
-    }
 
-    // プレイヤーの向き（m_yaw）から、向いている方向のsinとcosを計算
     float s = sin(m_yaw);
     float c = cos(m_yaw);
 
-    // 入力された前後左右の移動量を、向いている角度に合わせて回転合成する
     float finalMoveX = (moveX * c) + (moveZ * s);
     float finalMoveZ = (moveX * -s) + (moveZ * c);
 
-    // 壁との当たり判定
     m_position.x += finalMoveX;
     BoundingSphere sphereX(XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z), m_radius);
     if (stage->CheckWallCollision(sphereX))
@@ -151,7 +128,6 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     if (stage->CheckWallCollision(sphereZ))
         m_position.z -= finalMoveZ;
 
-    // 重力と床の判定
     m_velocity.y -= 15.0f * dt;
     m_position.y += m_velocity.y * dt;
 
@@ -168,7 +144,6 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         }
     }
 
-    // 松明の位置の更新
     XMVECTOR torchOffset = XMVectorSet(0.3f, m_height * 0.7f, 1.0f, 0.0f);
     XMVECTOR rotatedOffset = XMVector3TransformNormal(torchOffset, XMMatrixRotationY(m_yaw));
 
@@ -178,13 +153,40 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
 
     m_torch->SetPosition(finalTorchPos);
     m_torch->Update(gameContext);
+
+    // ==========================================
+    // ���ǉ��F�A�C�e���i����j���E������
+    // ==========================================
+    BoundingSphere pickupRange(XMFLOAT3(m_position.x, m_position.y, m_position.z), 1.5f);
+
+    if (state.F)
+    {
+        Stage* mutableStage = const_cast<Stage*>(stage);
+
+        for (auto it = mutableStage->m_goldenBars.begin(); it != mutableStage->m_goldenBars.end();)
+        {
+            if (pickupRange.Intersects((*it)->GetCollider()))
+            {
+                // �C���x���g���Ɏw�肵��3x2�̃T�C�Y�̃f�[�^�Ƃ��Ēǉ�
+                bool added = m_inventory.AutoAddItem(std::make_shared<GoldenBarItem>());
+
+                if (added)
+                {
+                    // �擾�ł����ꍇ�̓X�e�[�W�ォ���������
+                    it = mutableStage->m_goldenBars.erase(it);
+                    continue;
+                }
+            }
+            ++it;
+        }
+    }
 }
 
 void Player::Render(GameContext& gameContext)
 {
     if (m_isInventoryOpen)
     {
-        m_inventory.Draw(gameContext); // 3. 描画を呼ぶ
+        m_inventory.Draw(gameContext);
     }
 }
 
@@ -193,7 +195,6 @@ XMFLOAT3 Player::GetCameraPosition() const
     return XMFLOAT3(m_position.x, m_position.y + m_height, m_position.z);
 }
 
-// 角度から前方向ベクトルを計算
 XMFLOAT3 Player::GetForwardVector() const
 {
     float fwdX = sin(m_yaw) * cos(m_pitch);
@@ -202,7 +203,6 @@ XMFLOAT3 Player::GetForwardVector() const
     return XMFLOAT3(fwdX, fwdY, fwdZ);
 }
 
-// 注視点
 XMFLOAT3 Player::GetCameraTarget() const
 {
     XMFLOAT3 camPos = GetCameraPosition();

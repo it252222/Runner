@@ -1,5 +1,38 @@
 #include "pch.h"
 #include "Shelf.h"
+#include <Effects.h>
+#include <fstream>
+#include <vector>
+#include <VertexTypes.h>
+
+// ƒRƒ“ƒpƒCƒ‹Ï‚İ‚ÌƒVƒF[ƒ_[‚ğ“Ç‚İ‚Ş‚½‚ß‚ÌŠÖ”
+std::vector<char> ReadCsoData(const std::wstring& filename)
+{
+    // ƒtƒ@ƒCƒ‹ƒpƒX‚ğì¬(‚²‚è‰Ÿ‚µ)
+    const std::wstring paths[] = {
+        filename,
+        L"x64/Debug/" + filename,
+        L"../x64/Debug/" + filename,
+        L"x64/Release/" + filename,
+        L"../x64/Release/" + filename,
+    };
+    // ƒtƒ@ƒCƒ‹‚ğ“Ç‚İ‚Ş
+    for (const auto& path : paths)
+    {
+        std::ifstream file(path, std::ios::binary | std::ios::ate);
+        if (file.is_open())
+        {
+            auto size = file.tellg();
+            std::vector<char> data(size);
+            file.seekg(0, std::ios::beg);
+            file.read(data.data(), size);
+            return data;
+        }
+    }
+    // Œ©‚Â‚©‚ç‚È‚¢ê‡‚Ío—ÍƒEƒBƒ“ƒhƒE‚ÉƒGƒ‰[‚ğo‚·
+    OutputDebugStringW((L"ƒGƒ‰[: ƒVƒF[ƒ_[‚ªŒ©‚Â‚©‚è‚Ü‚¹‚ñ -> " + filename + L"\n").c_str());
+    return {};
+}
 
 Shelf::Shelf()
 {
@@ -8,23 +41,128 @@ Shelf::Shelf()
 void Shelf::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 position,
                        DirectX::SimpleMath::Vector3 rotation)
 {
-    DirectX::EffectFactory fx(context.deviceResources.GetD3DDevice());
+    m_position = position;
+    m_rotation = rotation;
 
+    // “–‚½‚è”»’è‚Ìİ’è
+    DirectX::XMFLOAT3 center = position;
+    center.y += 1.0f;
+    DirectX::XMFLOAT3 extents = DirectX::XMFLOAT3(0.8f, 1.0f, 0.3f);
+    DirectX::XMVECTOR quat = DirectX::XMQuaternionRotationRollPitchYaw(rotation.x, rotation.y, rotation.z);
+    DirectX::XMFLOAT4 orientation;
+    DirectX::XMStoreFloat4(&orientation, quat);
+    m_collider = DirectX::BoundingOrientedBox(center, extents, orientation);
+
+    // ƒ‚ƒfƒ‹‚Ì“Ç‚İ‚İ
+    DirectX::EffectFactory fx(context.deviceResources.GetD3DDevice());
+    fx.SetDirectory(L"Resources/Models");
     m_model = DirectX::Model::CreateFromCMO(context.deviceResources.GetD3DDevice(), L"Resources/Models/shelf.cmo", fx);
 
+    auto device = context.deviceResources.GetD3DDevice();
+
+    // ©ìƒVƒF[ƒ_[‚Æƒoƒbƒtƒ@‚Ì€”õ
+    auto vsData = ReadCsoData(L"ObjectVS.cso");
+    if (!vsData.empty())
+    {
+        device->CreateVertexShader(vsData.data(), vsData.size(), nullptr, m_vertexShader.ReleaseAndGetAddressOf());
+    }
+
+    auto psData = ReadCsoData(L"Object.cso");
+    if (!psData.empty())
+    {
+        device->CreatePixelShader(psData.data(), psData.size(), nullptr, m_pixelShader.ReleaseAndGetAddressOf());
+    }
+
+    // ƒ‚ƒfƒ‹‚Ì’¸“_\‘¢‚É‡‚í‚¹‚½ƒCƒ“ƒvƒbƒgƒŒƒCƒAƒEƒg‚ğ¶¬‚·‚é
+    if (!vsData.empty() && m_model)
+    {
+        // ƒVƒF[ƒ_[‚Ì—v‹‚ÆACMOƒ‚ƒfƒ‹‚Ìƒf[ƒ^\‘¢‚ÉŠ®àø‚Éˆê’v‚·‚éİŒv}‚ğì‚é
+        const D3D11_INPUT_ELEMENT_DESC manualLayout[] = 
+        {
+            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0}};
+
+        device->CreateInputLayout(manualLayout,
+                                  5,
+                                  vsData.data(), 
+                                  vsData.size(), 
+                                  m_inputLayout.ReleaseAndGetAddressOf());
+    }
+
+    // 3‚Â‚Ì’è”ƒoƒbƒtƒ@‚ğì¬
+    D3D11_BUFFER_DESC desc = {};
+    desc.Usage = D3D11_USAGE_DEFAULT;
+    desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+
+    desc.ByteWidth = sizeof(TransformBufferData);
+    device->CreateBuffer(&desc, nullptr, m_transformBuffer.ReleaseAndGetAddressOf());
+
+    desc.ByteWidth = sizeof(LightBufferData);
+    device->CreateBuffer(&desc, nullptr, m_lightBuffer.ReleaseAndGetAddressOf());
+
+    desc.ByteWidth = sizeof(MaterialBuffer);
+    device->CreateBuffer(&desc, nullptr, m_materialBuffer.ReleaseAndGetAddressOf());
 }
 
 void Shelf::Update(GameContext& context)
 {
-    // æ£šã¯ç‰¹ã«å‹•ã‹ãªã„ã®ã§ã€ã“ã“ã§ã¯ä½•ã‚‚ã—ãªã„
 }
 
-void Shelf::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
+void Shelf::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
+                   float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
+                   DirectX::CXMMATRIX proj)
 {
     if (m_model)
     {
-        // æ£šã®ä½ç½®ã‚’è¨­å®š
-        DirectX::SimpleMath::Matrix world = DirectX::SimpleMath::Matrix::CreateTranslation(0.0f, 0.0f, 0.0f);
-        m_model->Draw(context.deviceResources.GetD3DDeviceContext(), context.commonStates, world, view, proj);
+        auto deviceContext = context.deviceResources.GetD3DDeviceContext();
+
+        // — •Ô‚è‘ÎôƒXƒP[ƒ‹(-1.0f)‚İ‚Ìƒ[ƒ‹ƒhs—ñ
+        DirectX::SimpleMath::Matrix world =
+            DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(m_rotation.y, m_rotation.x, m_rotation.z) *
+            DirectX::SimpleMath::Matrix::CreateTranslation(m_position);
+
+        // ˆÊ’uî•ñ
+        TransformBufferData tb;
+        tb.world = DirectX::XMMatrixTranspose(world);
+        tb.view = DirectX::XMMatrixTranspose(view);
+        tb.projection = DirectX::XMMatrixTranspose(proj);
+        deviceContext->UpdateSubresource(m_transformBuffer.Get(), 0, nullptr, &tb, 0, 0);
+
+        // ƒ‰ƒCƒgƒoƒbƒtƒ@[
+        LightBufferData lb;
+        lb.cameraPos = cameraPos;
+        lb.parallaxScale = 0.0f;
+        lb.torchPos = torchPos;
+        lb.lightRange = torchRange;
+        lb.lightColor = torchColor;
+        lb.time = 0.0f;
+        deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &lb, 0, 0);
+
+        // ƒ}ƒeƒŠƒAƒ‹—v‘f
+        MaterialBuffer mat;
+        mat.metallic = 0.0f;   // ‹à‘®Œõ‘ò‚Íƒ[ƒ
+        mat.smoothness = 0.1f; // ƒcƒ„
+        mat.lightIntensity = 2.0f;
+        deviceContext->UpdateSubresource(m_materialBuffer.Get(), 0, nullptr, &mat, 0, 0);
+
+        // •`‰æÀs
+        m_model->Draw(deviceContext, context.commonStates, world, view, proj, false,
+                      [&]()
+                      {
+                          if (m_vertexShader)
+                              deviceContext->VSSetShader(m_vertexShader.Get(), nullptr, 0);
+                          if (m_pixelShader)
+                              deviceContext->PSSetShader(m_pixelShader.Get(), nullptr, 0);
+                          if (m_inputLayout)
+                              deviceContext->IASetInputLayout(m_inputLayout.Get());
+
+                          ID3D11Buffer* buffers[] = {m_transformBuffer.Get(), m_lightBuffer.Get(),
+                                                     m_materialBuffer.Get()};
+                          deviceContext->VSSetConstantBuffers(0, 3, buffers);
+                          deviceContext->PSSetConstantBuffers(0, 3, buffers);
+                      });
     }
 }
