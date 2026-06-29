@@ -1,7 +1,7 @@
-ï»¿//--------------------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------
 // File: BaseScene.cpp
 //
-// æ–°è¦ã‚·ãƒ¼ãƒ³ä½œæˆæ™‚ã®å…ƒã«ã™ã‚‹ãƒ•ã‚¡ã‚¤ãƒ«
+// V‹KƒV[ƒ“ì¬‚ÌŒ³‚É‚·‚éƒtƒ@ƒCƒ‹
 //
 // Date: 2026.4.13
 // Author: Hideyasu Imase
@@ -11,21 +11,23 @@
 
 using namespace DirectX;
 
-// æ›´æ–°
+// XV
 void BaseScene::Update(Imase::ISceneController<SceneId>& sceneController, GameContext& gameContext)
 {
+    sceneController;
+
 	Imase::DebugRenderer& debugRenderer = gameContext.debugRenderer;
 
 	debugRenderer.DrawText({ 0.0f, 0.0f }, L"BaseScene");
 }
 
-// æç”»
+// •`‰æ
 void BaseScene::Render(GameContext& gameContext)
 {
 	gameContext;
 }
 
-// ã‚·ãƒ¼ãƒ³åˆ‡ã‚Šæ›¿ãˆæ™‚ã«å‘¼ã³å‡ºã•ã‚Œã‚‹é–¢æ•°
+// ƒV[ƒ“Ø‚è‘Ö‚¦‚ÉŒÄ‚Ño‚³‚ê‚éŠÖ”
 void BaseScene::OnEnter(GameContext& gameContext)
 {
 	gameContext;

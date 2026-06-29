@@ -25,38 +25,50 @@
     <ClCompile Include="Scene\BaseScene\BaseScene.cpp">
       <Filter>Scene\BaseScene</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\SceneA\SceneA.cpp">
-      <Filter>Scene\SceneA</Filter>
-    </ClCompile>
     <ClCompile Include="Scene\SceneB\SceneB.cpp">
       <Filter>Scene\SceneB</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\SceneA\Game\Floor.cpp">
-      <Filter>Scene\SceneA\Game</Filter>
+    <ClCompile Include="Scene\GameScene\Game\Effect\EffectManager.cpp">
+      <Filter>Scene\GamesScene\Game\Effect</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\SceneA\Game\Stage.cpp">
-      <Filter>Scene\SceneA\Game</Filter>
+    <ClCompile Include="Scene\GameScene\Game\LootObject\GoldenBarObject.cpp">
+      <Filter>Scene\GamesScene\Game\LootObject</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\SceneA\Game\Torch.cpp">
-      <Filter>Scene\SceneA\Game</Filter>
+    <ClCompile Include="Scene\GameScene\Game\Models\Shelf.cpp">
+      <Filter>Scene\GamesScene\Game\Models</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\SceneA\Game\Wall.cpp">
-      <Filter>Scene\SceneA\Game</Filter>
+    <ClCompile Include="Scene\GameScene\Game\UI\InteractUI.cpp">
+      <Filter>Scene\GamesScene\Game\UI</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\SceneA\Game\Player.cpp">
-      <Filter>Scene\SceneA\Game</Filter>
+    <ClCompile Include="Scene\GameScene\Game\UI\MinimapUI.cpp">
+      <Filter>Scene\GamesScene\Game\UI</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\SceneA\Game\Inventory.cpp">
-      <Filter>Scene\SceneA\Game</Filter>
+    <ClCompile Include="Scene\GameScene\Game\Enemy.cpp">
+      <Filter>Scene\GamesScene\Game</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\SceneA\Game\Enemy.cpp">
-      <Filter>Scene\SceneA\Game</Filter>
+    <ClCompile Include="Scene\GameScene\Game\Floor.cpp">
+      <Filter>Scene\GamesScene\Game</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\SceneA\Game\Models\Shelf.cpp">
-      <Filter>Scene\SceneA\Game\Models</Filter>
+    <ClCompile Include="Scene\GameScene\Game\GameManager.cpp">
+      <Filter>Scene\GamesScene\Game</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\SceneA\Game\LootObject\GoldenBarObject.cpp">
-      <Filter>Scene\SceneA\Game\LootObject</Filter>
+    <ClCompile Include="Scene\GameScene\Game\Inventory.cpp">
+      <Filter>Scene\GamesScene\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\Player.cpp">
+      <Filter>Scene\GamesScene\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\Stage.cpp">
+      <Filter>Scene\GamesScene\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\Torch.cpp">
+      <Filter>Scene\GamesScene\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\Wall.cpp">
+      <Filter>Scene\GamesScene\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\GameScene\GamesScene.cpp">
+      <Filter>Scene\GamesScene</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -88,44 +100,53 @@
     <ClInclude Include="Scene\BaseScene\BaseScene.h">
       <Filter>Scene\BaseScene</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\SceneA\SceneA.h">
-      <Filter>Scene\SceneA</Filter>
-    </ClInclude>
     <ClInclude Include="Scene\SceneB\SceneB.h">
       <Filter>Scene\SceneB</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\SceneA\SharedStructures.h">
-      <Filter>Scene\SceneA\Game</Filter>
+    <ClInclude Include="Scene\GameScene\Game\Effect\EffectManager.h">
+      <Filter>Scene\GamesScene\Game\Effect</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\SceneA\Game\Floor.h">
-      <Filter>Scene\SceneA\Game</Filter>
+    <ClInclude Include="Scene\GameScene\Game\LootObject\GoldenBarObject.h">
+      <Filter>Scene\GamesScene\Game\LootObject</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\SceneA\Game\Wall.h">
-      <Filter>Scene\SceneA\Game</Filter>
+    <ClInclude Include="Scene\GameScene\Game\LootObject\Item.h">
+      <Filter>Scene\GamesScene\Game\LootObject</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\SceneA\Game\Torch.h">
-      <Filter>Scene\SceneA\Game</Filter>
+    <ClInclude Include="Scene\GameScene\Game\Models\Shelf.h">
+      <Filter>Scene\GamesScene\Game\Models</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\SceneA\Game\Stage.h">
-      <Filter>Scene\SceneA\Game</Filter>
+    <ClInclude Include="Scene\GameScene\Game\UI\InteractUI.h">
+      <Filter>Scene\GamesScene\Game\UI</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\SceneA\Game\Player.h">
-      <Filter>Scene\SceneA\Game</Filter>
+    <ClInclude Include="Scene\GameScene\Game\UI\MinimapUI.h">
+      <Filter>Scene\GamesScene\Game\UI</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\SceneA\Game\Inventory.h">
-      <Filter>Scene\SceneA\Game</Filter>
+    <ClInclude Include="Scene\GameScene\Game\Enemy.h">
+      <Filter>Scene\GamesScene\Game</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\SceneA\Game\Enemy.h">
-      <Filter>Scene\SceneA\Game</Filter>
+    <ClInclude Include="Scene\GameScene\Game\Floor.h">
+      <Filter>Scene\GamesScene\Game</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\SceneA\Game\Models\Shelf.h">
-      <Filter>Scene\SceneA\Game\Models</Filter>
+    <ClInclude Include="Scene\GameScene\Game\GameManager.h">
+      <Filter>Scene\GamesScene\Game</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\SceneA\Game\LootObject\Item.h">
-      <Filter>Scene\SceneA\Game\LootObject</Filter>
+    <ClInclude Include="Scene\GameScene\Game\Inventory.h">
+      <Filter>Scene\GamesScene\Game</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\SceneA\Game\LootObject\GoldenBarObject.h">
-      <Filter>Scene\SceneA\Game\LootObject</Filter>
+    <ClInclude Include="Scene\GameScene\Game\Player.h">
+      <Filter>Scene\GamesScene\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\Stage.h">
+      <Filter>Scene\GamesScene\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\Torch.h">
+      <Filter>Scene\GamesScene\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\Wall.h">
+      <Filter>Scene\GamesScene\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\GameScene.h">
+      <Filter>Scene\GamesScene</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -139,6 +160,9 @@
       <Filter>Shaders</Filter>
     </None>
     <None Include="packages.config" />
+    <None Include="Shaders\Particle.hlsli">
+      <Filter>Shaders</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Scene">
@@ -156,33 +180,48 @@
     <Filter Include="Scene\BaseScene">
       <UniqueIdentifier>{bdb5c71c-f7fd-4b9c-afd4-db7a301b55c6}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Scene\SceneA">
-      <UniqueIdentifier>{c23234bd-0bbb-4a5f-97d9-11d6d17a9d06}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Scene\SceneB">
       <UniqueIdentifier>{0ba6ed2c-3ded-4f68-b27e-93006f475d90}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Scene\SceneA\Game">
+    <Filter Include="Scene\GamesScene">
+      <UniqueIdentifier>{c23234bd-0bbb-4a5f-97d9-11d6d17a9d06}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\GamesScene\Game">
       <UniqueIdentifier>{3798c695-b401-44b3-b575-96aa053182ea}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Scene\SceneA\Game\Models">
+    <Filter Include="Scene\GamesScene\Game\Models">
       <UniqueIdentifier>{7c2b9f45-1924-4b13-9dcc-c15809f03579}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Scene\SceneA\Game\LootObject">
+    <Filter Include="Scene\GamesScene\Game\LootObject">
       <UniqueIdentifier>{d84d719e-4ec0-41a2-8101-a30d1582bae6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\GamesScene\Game\UI">
+      <UniqueIdentifier>{d3ad5fa7-7d64-43f1-baab-ca3fd8143a19}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\GamesScene\Game\Effect">
+      <UniqueIdentifier>{73898d7a-35fa-404d-a37f-87383fa13f1f}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <FxCompile Include="Shaders\Floor.hlsl">
+    <FxCompile Include="Shaders\FloorPS.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
-    <FxCompile Include="Shaders\Wall.hlsl">
-      <Filter>Shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="Shaders\Object.hlsl">
+    <FxCompile Include="Shaders\ObjectPS.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
     <FxCompile Include="Shaders\ObjectVS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\WallPS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\ParticleVS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\ParticleGS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\ParticlePS.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
   </ItemGroup>

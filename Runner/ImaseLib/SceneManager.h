@@ -1,7 +1,7 @@
-//--------------------------------------------------------------------------------------
+ï»¿//--------------------------------------------------------------------------------------
 // File: SceneManager.h
 //
-// ƒV[ƒ“‚ğŠÇ—‚·‚éƒNƒ‰ƒX
+// ã‚·ãƒ¼ãƒ³ã‚’ç®¡ç†ã™ã‚‹ã‚¯ãƒ©ã‚¹
 //
 // Date: 2026.3.20
 // Author: Suzuki Ryutaro
@@ -16,260 +16,266 @@
 
 namespace Imase
 {
-	// ƒV[ƒ“ƒ}ƒl[ƒWƒƒ[‚Ö‚ÌƒCƒ“ƒ^[ƒtƒFƒCƒX
-	template <class TSceneKey>
-	struct ISceneController
-	{
-		// ƒfƒXƒgƒ‰ƒNƒ^‚É=default‚ğ•t‚¯‚é——R
-		// ƒ€[ƒuƒRƒ“ƒXƒgƒ‰ƒNƒ^‚âƒRƒs[ƒRƒ“ƒXƒgƒ‰ƒNƒ^‚ğ–¾¦“I‚É’è‹`‚µ‚½ÛA
-		// ƒfƒXƒgƒ‰ƒNƒ^‚ªˆÃ–Ù“I‚É¶¬‚³‚ê‚È‚­‚È‚éi‚Ü‚½‚Í“®ì‚ª•Ï‚í‚éj‚Ì‚ğ–h‚®
-		virtual ~ISceneController() = default;
+    // ã‚·ãƒ¼ãƒ³ãƒãƒãƒ¼ã‚¸ãƒ£ãƒ¼ã¸ã®ã‚¤ãƒ³ã‚¿ãƒ¼ãƒ•ã‚§ã‚¤ã‚¹
+    template <class TSceneKey> struct ISceneController
+    {
+        // ãƒ‡ã‚¹ãƒˆãƒ©ã‚¯ã‚¿ã«=defaultã‚’ä»˜ã‘ã‚‹ç†ç”±
+        // ãƒ ãƒ¼ãƒ–ã‚³ãƒ³ã‚¹ãƒˆãƒ©ã‚¯ã‚¿ã‚„ã‚³ãƒ”ãƒ¼ã‚³ãƒ³ã‚¹ãƒˆãƒ©ã‚¯ã‚¿ã‚’æ˜ç¤ºçš„ã«å®šç¾©ã—ãŸéš›ã€
+        // ãƒ‡ã‚¹ãƒˆãƒ©ã‚¯ã‚¿ãŒæš—é»™çš„ã«ç”Ÿæˆã•ã‚Œãªããªã‚‹ï¼ˆã¾ãŸã¯å‹•ä½œãŒå¤‰ã‚ã‚‹ï¼‰ã®ã‚’é˜²ã
+        virtual ~ISceneController() = default;
 
-		// ƒV[ƒ“Ø‚è‘Ö‚¦ŠÖ”
-		virtual void RequestSwitch(const TSceneKey& key) = 0;
+        // ã‚·ãƒ¼ãƒ³åˆ‡ã‚Šæ›¿ãˆé–¢æ•°
+        virtual void RequestSwitch(const TSceneKey& key) = 0;
 
-		// ƒV[ƒ“‚ÌƒvƒbƒVƒ…ŠÖ”
-		virtual void RequestPush(const TSceneKey& key) = 0;
+        // ã‚·ãƒ¼ãƒ³ã®ãƒ—ãƒƒã‚·ãƒ¥é–¢æ•°
+        virtual void RequestPush(const TSceneKey& key) = 0;
 
-		// ƒV[ƒ“‚Ìƒ|ƒbƒvŠÖ”
-		virtual void RequestPop() = 0;
-	};
+        // ã‚·ãƒ¼ãƒ³ã®ãƒãƒƒãƒ—é–¢æ•°
+        virtual void RequestPop() = 0;
+    };
 
-	// ƒV[ƒ“‚ÌŠî’êƒNƒ‰ƒX
-	template <class TSceneKey, class TContext>
-	struct SceneBase
-	{
-		virtual ~SceneBase() = default;
+    // ã‚·ãƒ¼ãƒ³ã®åŸºåº•ã‚¯ãƒ©ã‚¹
+    template <class TSceneKey, class TContext> struct SceneBase
+    {
+        virtual ~SceneBase() = default;
 
-		// XV
-		virtual void Update(ISceneController<TSceneKey>& sceneController, TContext& context) = 0;
-		// •`‰æ
-		virtual void Render(TContext& gameContext) = 0;
+        // æ›´æ–°
+        virtual void Update(ISceneController<TSceneKey>& sceneController, TContext& context) = 0;
+        // æç”»
+        virtual void Render(TContext& gameContext) = 0;
 
-		// ©ƒV[ƒ“‚ÖˆÚs‚ÉŒÄ‚Ño‚³‚ê‚éŠÖ”
-		virtual void OnEnter(TContext&) {}
-		// ‘¼ƒV[ƒ“‚ÖˆÚs‚ÉŒÄ‚Ño‚³‚éŠÖ”
-		virtual void OnExit(TContext&) {}
-		// ‘Ò‹@ó‘Ô‚ÖˆÚs‚ÉŒÄ‚Ño‚³‚éŠÖ”iPush‚³‚ê‚½ê‡j
-		virtual void OnSuspend(TContext&) {}
-		// ‘Ò‹@ó‘Ô‚©‚ç•œ‹A‚ÉŒÄ‚Ño‚³‚éŠÖ”iPop‚³‚ê‚½ê‡j
-		virtual void OnResume(TContext&) {}
+        // è‡ªã‚·ãƒ¼ãƒ³ã¸ç§»è¡Œæ™‚ã«å‘¼ã³å‡ºã•ã‚Œã‚‹é–¢æ•°
+        virtual void OnEnter(TContext&)
+        {
+        }
+        // ä»–ã‚·ãƒ¼ãƒ³ã¸ç§»è¡Œæ™‚ã«å‘¼ã³å‡ºã•ã‚‹é–¢æ•°
+        virtual void OnExit(TContext&)
+        {
+        }
+        // å¾…æ©ŸçŠ¶æ…‹ã¸ç§»è¡Œæ™‚ã«å‘¼ã³å‡ºã•ã‚‹é–¢æ•°ï¼ˆPushã•ã‚ŒãŸå ´åˆï¼‰
+        virtual void OnSuspend(TContext&)
+        {
+        }
+        // å¾…æ©ŸçŠ¶æ…‹ã‹ã‚‰å¾©å¸°æ™‚ã«å‘¼ã³å‡ºã•ã‚‹é–¢æ•°ï¼ˆPopã•ã‚ŒãŸå ´åˆï¼‰
+        virtual void OnResume(TContext&)
+        {
+        }
 
-		// DirectX‚ÌƒfƒoƒCƒXƒƒXƒg‚ÉŒÄ‚Ño‚³‚ê‚éŠÖ”
-		virtual void OnDeviceLost(TContext&) {}
-		// DirectX‚ÌƒfƒoƒCƒX•œ‹A‚ÉŒÄ‚Ño‚³‚ê‚éŠÖ”
-		virtual void OnDeviceRestored(TContext&) {}
-		// ƒEƒCƒ“ƒhƒEƒTƒCƒY•ÏX‚ÉŒÄ‚Ño‚³‚ê‚éŠÖ”
-		virtual void OnWindowSizeChanged(TContext&) {}
-	};
+        // DirectXã®ãƒ‡ãƒã‚¤ã‚¹ãƒ­ã‚¹ãƒˆæ™‚ã«å‘¼ã³å‡ºã•ã‚Œã‚‹é–¢æ•°
+        virtual void OnDeviceLost(TContext&)
+        {
+        }
+        // DirectXã®ãƒ‡ãƒã‚¤ã‚¹å¾©å¸°æ™‚ã«å‘¼ã³å‡ºã•ã‚Œã‚‹é–¢æ•°
+        virtual void OnDeviceRestored(TContext&)
+        {
+        }
+        // ã‚¦ã‚¤ãƒ³ãƒ‰ã‚¦ã‚µã‚¤ã‚ºå¤‰æ›´æ™‚ã«å‘¼ã³å‡ºã•ã‚Œã‚‹é–¢æ•°
+        virtual void OnWindowSizeChanged(TContext&)
+        {
+        }
+    };
 
-	template <class TSceneKey, class TContext>
-	using ScenePtr = std::unique_ptr<SceneBase<TSceneKey, TContext>>;
+    template <class TSceneKey, class TContext> using ScenePtr = std::unique_ptr<SceneBase<TSceneKey, TContext>>;
 
-	// ƒV[ƒ“ƒ}ƒl[ƒWƒƒ[ƒNƒ‰ƒX
-	template <class TSceneKey, class TContext>
-	class SceneManager final : public ISceneController<TSceneKey>
-	{
-		// SceneFactory‚ÍA‘Î‰‚·‚éƒV[ƒ“‚ğunique_ptr‚Å•Ô‚·ŠÖ”
-		using SceneFactory = std::function<ScenePtr<TSceneKey, TContext>()>;
+    // ã‚·ãƒ¼ãƒ³ãƒãƒãƒ¼ã‚¸ãƒ£ãƒ¼ã‚¯ãƒ©ã‚¹
+    template <class TSceneKey, class TContext> class SceneManager final : public ISceneController<TSceneKey>
+    {
+        // SceneFactoryã¯ã€å¯¾å¿œã™ã‚‹ã‚·ãƒ¼ãƒ³ã‚’unique_ptrã§è¿”ã™é–¢æ•°
+        using SceneFactory = std::function<ScenePtr<TSceneKey, TContext>()>;
 
-		// ƒV[ƒ“ƒ}ƒl[ƒWƒƒ[‚Ö‚Ì–½—ß
-		enum class SceneCommand
-		{
-			None,		// ‚È‚µ
-			Switch,		// ƒV[ƒ“‚ÌØ‚è‘Ö‚¦
-			Push,		// ƒV[ƒ“‚ÌƒvƒbƒVƒ…
-			Pop			// ƒV[ƒ“‚Ìƒ|ƒbƒv
-		};
+        // ã‚·ãƒ¼ãƒ³ãƒãƒãƒ¼ã‚¸ãƒ£ãƒ¼ã¸ã®å‘½ä»¤
+        enum class SceneCommand
+        {
+            None,   // ãªã—
+            Switch, // ã‚·ãƒ¼ãƒ³ã®åˆ‡ã‚Šæ›¿ãˆ
+            Push,   // ã‚·ãƒ¼ãƒ³ã®ãƒ—ãƒƒã‚·ãƒ¥
+            Pop     // ã‚·ãƒ¼ãƒ³ã®ãƒãƒƒãƒ—
+        };
 
-		// ƒV[ƒ“¶¬ƒe[ƒuƒ‹
-		std::unordered_map<TSceneKey, SceneFactory> m_sceneFactories;
+        // ã‚·ãƒ¼ãƒ³ç”Ÿæˆãƒ†ãƒ¼ãƒ–ãƒ«
+        std::unordered_map<TSceneKey, SceneFactory> m_sceneFactories;
 
-		// ì¬‚³‚ê‚½ƒV[ƒ“‚ÌƒXƒ^ƒbƒN
-		std::vector<ScenePtr<TSceneKey, TContext>> m_sceneStack;
+        // ä½œæˆã•ã‚ŒãŸã‚·ãƒ¼ãƒ³ã®ã‚¹ã‚¿ãƒƒã‚¯
+        std::vector<ScenePtr<TSceneKey, TContext>> m_sceneStack;
 
-		// ƒV[ƒ“ƒ}ƒl[ƒWƒƒ[‚Ö‚ÌŸ‚Ì–½—ß
-		SceneCommand m_nextCommand = SceneCommand::None;
+        // ã‚·ãƒ¼ãƒ³ãƒãƒãƒ¼ã‚¸ãƒ£ãƒ¼ã¸ã®æ¬¡ã®å‘½ä»¤
+        SceneCommand m_nextCommand = SceneCommand::None;
 
-		// Ÿ‚ÌƒV[ƒ“ID
-		std::optional<TSceneKey> m_nextSceneKey = std::nullopt;
+        // æ¬¡ã®ã‚·ãƒ¼ãƒ³ID
+        std::optional<TSceneKey> m_nextSceneKey = std::nullopt;
 
-	public:
+    public:
+        // ã‚³ãƒ³ã‚¹ãƒˆãƒ©ã‚¯ã‚¿
+        SceneManager() = default;
 
-		// ƒRƒ“ƒXƒgƒ‰ƒNƒ^
-		SceneManager() = default;
-		
-		// ƒV[ƒ“‚Ì“o˜^
-		template <class TScene>
-		requires std::derived_from<TScene, SceneBase<TSceneKey, TContext>>	// <- SceneBase‚ğŒp³‚µ‚½ƒNƒ‰ƒX‚©H
-		void RegisterScene(const TSceneKey& key)
-		{
-			auto [it, inserted] = m_sceneFactories.emplace(key, []()
-				{
-					return std::make_unique<TScene>();
-				});
-			assert(inserted && "“¯‚¶ƒV[ƒ“ƒL[‚ªŠù‚É“o˜^‚³‚ê‚Ä‚¢‚Ü‚·");
-		}
+        // ã‚·ãƒ¼ãƒ³ã®ç™»éŒ²
+        template <class TScene>
+            requires std::derived_from<TScene, SceneBase<TSceneKey, TContext>> // <- SceneBaseã‚’ç¶™æ‰¿ã—ãŸã‚¯ãƒ©ã‚¹ã‹ï¼Ÿ
+        void RegisterScene(const TSceneKey& key)
+        {
+            auto [it, inserted] = m_sceneFactories.emplace(key, []() { return std::make_unique<TScene>(); });
+            assert(inserted && "åŒã˜ã‚·ãƒ¼ãƒ³ã‚­ãƒ¼ãŒæ—¢ã«ç™»éŒ²ã•ã‚Œã¦ã„ã¾ã™");
+        }
 
-		// XV
-		void Update(TContext& context)
-		{
-			assert(!m_sceneStack.empty() && "ƒV[ƒ“ƒXƒ^ƒbƒN‚ª‹ó‚Å‚·");
-			if (m_sceneStack.empty()) return;
+        // æ›´æ–°
+        void Update(TContext& context)
+        {
+            assert(!m_sceneStack.empty() && "ã‚·ãƒ¼ãƒ³ã‚¹ã‚¿ãƒƒã‚¯ãŒç©ºã§ã™");
+            if (m_sceneStack.empty())
+                return;
 
-			// *this ‚ğ ISceneController<TSceneKey>& ‚ÉƒLƒƒƒXƒg‚µ‚Ä“n‚·
-			auto& controller = static_cast<ISceneController<TSceneKey>&>(*this);
-			m_sceneStack.back()->Update(controller, context);
+            // *this ã‚’ ISceneController<TSceneKey>& ã«ã‚­ãƒ£ã‚¹ãƒˆã—ã¦æ¸¡ã™
+            auto& controller = static_cast<ISceneController<TSceneKey>&>(*this);
+            m_sceneStack.back()->Update(controller, context);
 
-			ApplyRequest(context);
-		}
+            ApplyRequest(context);
+        }
 
-		// •`‰æ
-		void Render(TContext& context)
-		{
-			assert(!m_sceneStack.empty() && "ƒV[ƒ“ƒXƒ^ƒbƒN‚ª‹ó‚Å‚·");
-			if (m_sceneStack.empty()) return;
+        // æç”»
+        void Render(TContext& context)
+        {
+            assert(!m_sceneStack.empty() && "ã‚·ãƒ¼ãƒ³ã‚¹ã‚¿ãƒƒã‚¯ãŒç©ºã§ã™");
+            if (m_sceneStack.empty())
+                return;
 
-			m_sceneStack.back()->Render(context);
-		}
+            m_sceneStack.back()->Render(context);
+        }
 
-		// ‹N“®ƒV[ƒ“‚Ìİ’è
-		void SetFirstScene(const TSceneKey& key, TContext& context)
-		{
-			assert(m_sceneStack.empty() && "SetFirstScene() ‚Í1‰ñ‚¾‚¯ŒÄ‚Ño‚·‚±‚Æ‚ª‚Å‚«‚Ü‚·");
+        // èµ·å‹•ã‚·ãƒ¼ãƒ³ã®è¨­å®š
+        void SetFirstScene(const TSceneKey& key, TContext& context)
+        {
+            assert(m_sceneStack.empty() && "SetFirstScene() ã¯1å›ã ã‘å‘¼ã³å‡ºã™ã“ã¨ãŒã§ãã¾ã™");
 
-			auto scene = CreateScene(key);
-			assert(scene && "ƒtƒ@ƒNƒgƒŠ‚ªnullptr‚ğ•Ô‹p‚µ‚Ü‚µ‚½");
+            auto scene = CreateScene(key);
+            assert(scene && "ãƒ•ã‚¡ã‚¯ãƒˆãƒªãŒnullptrã‚’è¿”å´ã—ã¾ã—ãŸ");
 
-			m_sceneStack.push_back(std::move(scene));
-			m_sceneStack.back()->OnEnter(context);
-		}
+            m_sceneStack.push_back(std::move(scene));
+            m_sceneStack.back()->OnEnter(context);
+        }
 
-		// ƒV[ƒ“‚ÌØ‚è‘Ö‚¦
-		void RequestSwitch(const TSceneKey& key) override
-		{
-			ValidateRequest();
-			m_nextCommand = SceneCommand::Switch;
-			m_nextSceneKey = key;
-		}
+        // ã‚·ãƒ¼ãƒ³ã®åˆ‡ã‚Šæ›¿ãˆ
+        void RequestSwitch(const TSceneKey& key) override
+        {
+            ValidateRequest();
+            m_nextCommand = SceneCommand::Switch;
+            m_nextSceneKey = key;
+        }
 
-		// ƒV[ƒ“‚ÌƒvƒbƒVƒ…
-		void RequestPush(const TSceneKey& key) override
-		{
-			ValidateRequest();
-			m_nextCommand = SceneCommand::Push;
-			m_nextSceneKey = key;
-		}
+        // ã‚·ãƒ¼ãƒ³ã®ãƒ—ãƒƒã‚·ãƒ¥
+        void RequestPush(const TSceneKey& key) override
+        {
+            ValidateRequest();
+            m_nextCommand = SceneCommand::Push;
+            m_nextSceneKey = key;
+        }
 
-		// ƒV[ƒ“‚Ìƒ|ƒbƒv
-		void RequestPop() override
-		{
-			ValidateRequest();
-			m_nextCommand = SceneCommand::Pop;
-		}
+        // ã‚·ãƒ¼ãƒ³ã®ãƒãƒƒãƒ—
+        void RequestPop() override
+        {
+            ValidateRequest();
+            m_nextCommand = SceneCommand::Pop;
+        }
 
-		// DirectX‚ÌƒfƒoƒCƒXƒƒXƒg‚ÉŒÄ‚Ño‚³‚ê‚éŠÖ”
-		void OnDeviceLost(TContext& context)
-		{
-			for (auto& scene : m_sceneStack)
-			{
-				scene->OnDeviceLost(context);
-			}
-		}
+        // DirectXã®ãƒ‡ãƒã‚¤ã‚¹ãƒ­ã‚¹ãƒˆæ™‚ã«å‘¼ã³å‡ºã•ã‚Œã‚‹é–¢æ•°
+        void OnDeviceLost(TContext& context)
+        {
+            for (auto& scene : m_sceneStack)
+            {
+                scene->OnDeviceLost(context);
+            }
+        }
 
-		// DirectX‚ÌƒfƒoƒCƒX•œ‹A‚É‚ÉŒÄ‚Ño‚³‚ê‚éŠÖ”
-		void OnDeviceRestored(TContext& context)
-		{
-			for (auto& scene : m_sceneStack)
-			{
-				scene->OnDeviceRestored(context);
-			}
-		}
+        // DirectXã®ãƒ‡ãƒã‚¤ã‚¹å¾©å¸°æ™‚ã«ã«å‘¼ã³å‡ºã•ã‚Œã‚‹é–¢æ•°
+        void OnDeviceRestored(TContext& context)
+        {
+            for (auto& scene : m_sceneStack)
+            {
+                scene->OnDeviceRestored(context);
+            }
+        }
 
-		// ƒEƒCƒ“ƒhƒEƒTƒCƒY•ÏX‚ÉŒÄ‚Ño‚³‚ê‚éŠÖ”
-		void OnWindowSizeChanged(TContext& context)
-		{
-			for (auto& scene : m_sceneStack)
-			{
-				scene->OnWindowSizeChanged(context);
-			}
-		}
+        // ã‚¦ã‚¤ãƒ³ãƒ‰ã‚¦ã‚µã‚¤ã‚ºå¤‰æ›´æ™‚ã«å‘¼ã³å‡ºã•ã‚Œã‚‹é–¢æ•°
+        void OnWindowSizeChanged(TContext& context)
+        {
+            for (auto& scene : m_sceneStack)
+            {
+                scene->OnWindowSizeChanged(context);
+            }
+        }
 
-	private:
+    private:
+        // ã‚·ãƒ¼ãƒ³ã®ç”Ÿæˆé–¢æ•°
+        ScenePtr<TSceneKey, TContext> CreateScene(const TSceneKey& key)
+        {
+            auto it = m_sceneFactories.find(key);
+            if (it == m_sceneFactories.end())
+            {
+                assert(false && "æœªç™»éŒ²ã®ã‚·ãƒ¼ãƒ³ã‚­ãƒ¼ã§ã™");
+                return nullptr;
+            }
+            return it->second();
+        }
 
-		// ƒV[ƒ“‚Ì¶¬ŠÖ”
-		ScenePtr<TSceneKey, TContext> CreateScene(const TSceneKey& key)
-		{
-			auto it = m_sceneFactories.find(key);
-			if (it == m_sceneFactories.end())
-			{
-				assert(false && "–¢“o˜^‚ÌƒV[ƒ“ƒL[‚Å‚·");
-				return nullptr;
-			}
-			return it->second();
-		}
+        // åŒä¸€ãƒ•ãƒ¬ãƒ¼ãƒ å†…ã§é·ç§»ãƒªã‚¯ã‚¨ã‚¹ãƒˆã¯ï¼‘å›ã ã‘ãªã®ã§ãƒã‚§ãƒƒã‚¯ã™ã‚‹é–¢æ•°
+        void ValidateRequest() const
+        {
+            assert(m_nextCommand == SceneCommand::None && "åŒä¸€ãƒ•ãƒ¬ãƒ¼ãƒ å†…ã§ã®è¤‡æ•°å›ã®é·ç§»ãƒªã‚¯ã‚¨ã‚¹ãƒˆã¯ç¦æ­¢ã•ã‚Œã¦ã„ã¾ã™");
+        }
 
-		// “¯ˆêƒtƒŒ[ƒ€“à‚Å‘JˆÚƒŠƒNƒGƒXƒg‚Í‚P‰ñ‚¾‚¯‚È‚Ì‚Åƒ`ƒFƒbƒN‚·‚éŠÖ”
-		void ValidateRequest() const
-		{
-			assert(m_nextCommand == SceneCommand::None && "“¯ˆêƒtƒŒ[ƒ€“à‚Å‚Ì•¡”‰ñ‚Ì‘JˆÚƒŠƒNƒGƒXƒg‚Í‹Ö~‚³‚ê‚Ä‚¢‚Ü‚·");
-		}
+        // ãƒªã‚¯ã‚¨ã‚¹ãƒˆã‚’é©å¿œã™ã‚‹é–¢æ•°
+        void ApplyRequest(TContext& context)
+        {
+            switch (m_nextCommand)
+            {
+                case SceneCommand::None: // ãªã—
+                    break;
+                case SceneCommand::Switch: // ã‚·ãƒ¼ãƒ³ã®åˆ‡ã‚Šæ›¿ãˆ
+                    ApplySwitch(context);
+                    break;
+                case SceneCommand::Push: // ã‚·ãƒ¼ãƒ³ã®ãƒ—ãƒƒã‚·ãƒ¥
+                    ApplyPush(context);
+                    break;
+                case SceneCommand::Pop: // ã‚·ãƒ¼ãƒ³ã®ãƒãƒƒãƒ—
+                    ApplyPop(context);
+                    break;
+            }
 
-		// ƒŠƒNƒGƒXƒg‚ğ“K‰‚·‚éŠÖ”
-		void ApplyRequest(TContext& context)
-		{
-			switch (m_nextCommand)
-			{
-			case SceneCommand::None:	// ‚È‚µ
-				break;
-			case SceneCommand::Switch:	// ƒV[ƒ“‚ÌØ‚è‘Ö‚¦
-				ApplySwitch(context);
-				break;
-			case SceneCommand::Push:	// ƒV[ƒ“‚ÌƒvƒbƒVƒ…
-				ApplyPush(context);
-				break;
-			case SceneCommand::Pop:		// ƒV[ƒ“‚Ìƒ|ƒbƒv
-				ApplyPop(context);
-				break;
-			}
+            m_nextCommand = SceneCommand::None;
+            m_nextSceneKey = std::nullopt;
+        }
 
-			m_nextCommand = SceneCommand::None;
-			m_nextSceneKey = std::nullopt;
-		}
+        // ã‚·ãƒ¼ãƒ³ã®åˆ‡ã‚Šæ›¿ãˆå‡¦ç†
+        void ApplySwitch(TContext& context)
+        {
+            assert(m_nextSceneKey.has_value() && "ã‚·ãƒ¼ãƒ³ã‚­ãƒ¼ãŒè¨­å®šã•ã‚Œã¦ã„ã¾ã›ã‚“");
 
-		// ƒV[ƒ“‚ÌØ‚è‘Ö‚¦ˆ—
-		void ApplySwitch(TContext& context)
-		{
-			assert(m_nextSceneKey.has_value() && "ƒV[ƒ“ƒL[‚ªİ’è‚³‚ê‚Ä‚¢‚Ü‚¹‚ñ");
+            auto nextScene = CreateScene(*m_nextSceneKey);
+            assert(nextScene && "ãƒ•ã‚¡ã‚¯ãƒˆãƒªãŒnullptrã‚’è¿”å´ã—ã¾ã—ãŸ");
+            m_sceneStack.back()->OnExit(context);
+            m_sceneStack.back() = std::move(nextScene);
+            m_sceneStack.back()->OnEnter(context);
+        }
 
-			auto nextScene = CreateScene(*m_nextSceneKey);
-			assert(nextScene && "ƒtƒ@ƒNƒgƒŠ‚ªnullptr‚ğ•Ô‹p‚µ‚Ü‚µ‚½");
-			m_sceneStack.back()->OnExit(context);
-			m_sceneStack.back() = std::move(nextScene);
-			m_sceneStack.back()->OnEnter(context);
-		}
+        // ã‚·ãƒ¼ãƒ³ã®ãƒ—ãƒƒã‚·ãƒ¥å‡¦ç†
+        void ApplyPush(TContext& context)
+        {
+            assert(m_nextSceneKey.has_value() && "ã‚·ãƒ¼ãƒ³ã‚­ãƒ¼ãŒè¨­å®šã•ã‚Œã¦ã„ã¾ã›ã‚“");
 
-		// ƒV[ƒ“‚ÌƒvƒbƒVƒ…ˆ—
-		void ApplyPush(TContext& context)
-		{
-			assert(m_nextSceneKey.has_value() && "ƒV[ƒ“ƒL[‚ªİ’è‚³‚ê‚Ä‚¢‚Ü‚¹‚ñ");
+            auto nextScene = CreateScene(*m_nextSceneKey);
+            assert(nextScene && "ãƒ•ã‚¡ã‚¯ãƒˆãƒªãŒnullptrã‚’è¿”å´ã—ã¾ã—ãŸ");
+            m_sceneStack.back()->OnSuspend(context);
+            m_sceneStack.push_back(std::move(nextScene));
+            m_sceneStack.back()->OnEnter(context);
+        }
 
-			auto nextScene = CreateScene(*m_nextSceneKey);
-			assert(nextScene && "ƒtƒ@ƒNƒgƒŠ‚ªnullptr‚ğ•Ô‹p‚µ‚Ü‚µ‚½");
-			m_sceneStack.back()->OnSuspend(context);
-			m_sceneStack.push_back(std::move(nextScene));
-			m_sceneStack.back()->OnEnter(context);
-		}
+        // ã‚·ãƒ¼ãƒ³ã®ãƒãƒƒãƒ—å‡¦ç†
+        void ApplyPop(TContext& context)
+        {
+            assert(m_sceneStack.size() > 1 && "ã‚·ãƒ¼ãƒ³ã‚¹ã‚¿ãƒƒã‚¯ã‚’ç©ºã«ã™ã‚‹ã“ã¨ã¯ã§ãã¾ã›ã‚“");
 
-		// ƒV[ƒ“‚Ìƒ|ƒbƒvˆ—
-		void ApplyPop(TContext& context)
-		{
-			assert(m_sceneStack.size() > 1 && "ƒV[ƒ“ƒXƒ^ƒbƒN‚ğ‹ó‚É‚·‚é‚±‚Æ‚Í‚Å‚«‚Ü‚¹‚ñ");
-
-			m_sceneStack.back()->OnExit(context);
-			m_sceneStack.pop_back();
-			m_sceneStack.back()->OnResume(context);
-		}
-	};
+            m_sceneStack.back()->OnExit(context);
+            m_sceneStack.pop_back();
+            m_sceneStack.back()->OnResume(context);
+        }
+    };
 }
-

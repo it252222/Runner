@@ -1,7 +1,7 @@
 //--------------------------------------------------------------------------------------
 // File: SceneB.cpp
 //
-// 新規シーン作成時の元にするファイル
+// �V�K�V�[���쐬���̌��ɂ���t�@�C��
 //
 // Date: 2026.4.13
 // Author: Hideyasu Imase
@@ -11,7 +11,7 @@
 
 using namespace DirectX;
 
-// 更新
+// �X�V
 void SceneB::Update(Imase::ISceneController<SceneId>& sceneController, GameContext& gameContext)
 {
 	Imase::DebugRenderer& debugRenderer = gameContext.debugRenderer;
@@ -19,13 +19,13 @@ void SceneB::Update(Imase::ISceneController<SceneId>& sceneController, GameConte
 	debugRenderer.DrawText({ 0.0f, 0.0f }, L"SceneB");
 }
 
-// 描画
+// �`��
 void SceneB::Render(GameContext& gameContext)
 {
 	gameContext;
 }
 
-// シーン切り替え時に呼び出される関数
+// �V�[���؂�ւ����ɌĂяo�����֐�
 void SceneB::OnEnter(GameContext& gameContext)
 {
 	gameContext;
