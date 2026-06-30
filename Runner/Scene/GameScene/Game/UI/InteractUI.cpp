@@ -14,9 +14,6 @@ void InteractUI::Initialize(GameContext& context)
     fx.SetDirectory(L"Resources/Models");
     m_model = DirectX::Model::CreateFromCMO(device, L"Resources/Models/Arrow.cmo", fx);
 
-    // ==========================================
-    // ★ Colors::Red を使った直感的な赤色テクスチャ作成
-    // ==========================================
     DirectX::SimpleMath::Color pixelColor(DirectX::Colors::Red);
 
     D3D11_TEXTURE2D_DESC texDesc = {};
@@ -24,7 +21,7 @@ void InteractUI::Initialize(GameContext& context)
     texDesc.Height = 1;
     texDesc.MipLevels = 1;
     texDesc.ArraySize = 1;
-    texDesc.Format = DXGI_FORMAT_R32G32B32A32_FLOAT; // ★ ミニマップで使ったFloat4形式！
+    texDesc.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
     texDesc.SampleDesc.Count = 1;
     texDesc.Usage = D3D11_USAGE_DEFAULT;
     texDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
@@ -58,15 +55,12 @@ void InteractUI::Initialize(GameContext& context)
     if (SUCCEEDED(hrVS) && m_model)
     {
         const D3D11_INPUT_ELEMENT_DESC manualLayout[] = {
-            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
-             0},
+            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-            {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
-             0},
+            {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0}};
-        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
-                                  m_inputLayout.ReleaseAndGetAddressOf());
+        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), m_inputLayout.ReleaseAndGetAddressOf());
     }
 
     D3D11_BUFFER_DESC desc = {};
@@ -88,15 +82,12 @@ void InteractUI::Render(GameContext& context, const DirectX::XMFLOAT3& position,
         return;
 
     m_angle += 0.05f;
-    float hover = sin(m_angle) * 0.1f; // 上下運動も少し控えめに
+    float hover = sin(m_angle) * 0.1f;
 
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
 
-    // ==========================================
-    // ★ サイズを5分の1 (0.2f) にし、高さを少し下げる (1.5f -> 0.6f)
-    // ==========================================
     DirectX::SimpleMath::Matrix world =
-        DirectX::SimpleMath::Matrix::CreateScale(0.2f) * DirectX::SimpleMath::Matrix::CreateRotationY(m_angle) *
+        DirectX::SimpleMath::Matrix::CreateScale(0.1f) * DirectX::SimpleMath::Matrix::CreateRotationY(m_angle) *
         DirectX::SimpleMath::Matrix::CreateTranslation(position.x, position.y + 0.6f + hover, position.z);
 
     TransformBufferData tb;

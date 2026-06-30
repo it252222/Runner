@@ -3,7 +3,9 @@
 
 using namespace DirectX;
 
-GameManager::GameManager() : m_cameraPos(0.0f, 0.0f, 0.0f), m_isPlayerEscaped(false)
+GameManager::GameManager() 
+    : m_cameraPos(0.0f, 0.0f, 0.0f)
+    , m_isPlayerEscaped(false)
 {
 }
 
@@ -57,7 +59,7 @@ void GameManager::Update(GameContext& gameContext)
     }
     m_miniMap->Update(m_player->GetPosition(), enemyPositions);
 
-    // --- 脱出判定の実装 ---
+    // 脱出判定
     if (m_player && m_stage)
     {
         DirectX::XMFLOAT3 playerPos = m_player->GetPosition();
@@ -67,7 +69,7 @@ void GameManager::Update(GameContext& gameContext)
         // プレイヤーのワールド座標をステージのグリッド座標に変換
         m_stage->WorldToGrid(playerPos, gridX, gridY);
 
-        // 現在いるマスが出口マス（TILE_EXIT）なら脱出フラグを立てる
+        // 現在いるマスが出口マスなら脱出フラグを立てる
         if (m_stage->IsExit(gridX, gridY))
         {
             m_isPlayerEscaped = true;
@@ -145,21 +147,16 @@ void GameManager::Render(GameContext& gameContext)
     ID3D11ShaderResourceView* nullSRV = nullptr;
     context->PSSetShaderResources(4, 1, &nullSRV);
 
-    if (m_enemy)
-    {
-        m_enemy->Render(gameContext, mainView, proj);
-    }
+    m_enemy->Render(gameContext, mainView, proj);
+
     m_player->Render(gameContext, mainView, proj);
 
-    if (m_miniMap)
-    {
-        m_miniMap->Render(gameContext);
-    }
+    m_miniMap->Render(gameContext);
+    
 }
 
 bool GameManager::GetIsPlayerDead() const
 {
-    // Playerクラスの死亡判定をそのまま中継する
     return m_player ? m_player->GetIsDead() : false;
 }
 

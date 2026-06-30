@@ -7,7 +7,7 @@
 #include "Torch.h"
 #include "Floor.h"
 #include "Player.h"
-#include "Enemy.h"
+#include "Enemy/Enemy.h"
 #include "UI/MinimapUI.h"
 
 class GameManager

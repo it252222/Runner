@@ -10,7 +10,6 @@ class InteractUI
 public:
     void Initialize(GameContext& context);
 
-    // アイテムの座標(position)を受け取り、その上に矢印を描画する
     void Render(GameContext& context, const DirectX::XMFLOAT3& position, DirectX::CXMMATRIX view,
                 DirectX::CXMMATRIX proj);
 
@@ -18,7 +17,6 @@ private:
     std::unique_ptr<DirectX::Model> m_model;
     float m_angle = 0.0f;
 
-    // ★追加：矢印を赤く塗るためのテクスチャ
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_texture;
 
     Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader;

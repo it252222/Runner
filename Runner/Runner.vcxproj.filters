@@ -43,9 +43,6 @@
     <ClCompile Include="Scene\GameScene\Game\UI\MinimapUI.cpp">
       <Filter>Scene\GamesScene\Game\UI</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\GameScene\Game\Enemy.cpp">
-      <Filter>Scene\GamesScene\Game</Filter>
-    </ClCompile>
     <ClCompile Include="Scene\GameScene\Game\Floor.cpp">
       <Filter>Scene\GamesScene\Game</Filter>
     </ClCompile>
@@ -69,6 +66,13 @@
     </ClCompile>
     <ClCompile Include="Scene\GameScene\GamesScene.cpp">
       <Filter>Scene\GamesScene</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\Enemy\Enemy.cpp">
+      <Filter>Scene\GamesScene\Game\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="Animation.cpp" />
+    <ClCompile Include="Scene\GameScene\Game\Enemy\EnemyAnimator.cpp">
+      <Filter>Scene\GamesScene\Game\Enemy</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -121,9 +125,6 @@
     <ClInclude Include="Scene\GameScene\Game\UI\MinimapUI.h">
       <Filter>Scene\GamesScene\Game\UI</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\GameScene\Game\Enemy.h">
-      <Filter>Scene\GamesScene\Game</Filter>
-    </ClInclude>
     <ClInclude Include="Scene\GameScene\Game\Floor.h">
       <Filter>Scene\GamesScene\Game</Filter>
     </ClInclude>
@@ -147,6 +148,13 @@
     </ClInclude>
     <ClInclude Include="Scene\GameScene\GameScene.h">
       <Filter>Scene\GamesScene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\Enemy\Enemy.h">
+      <Filter>Scene\GamesScene\Game\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="Animation.h" />
+    <ClInclude Include="Scene\GameScene\Game\Enemy\EnemyAnimator.h">
+      <Filter>Scene\GamesScene\Game\Enemy</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -200,6 +208,9 @@
     </Filter>
     <Filter Include="Scene\GamesScene\Game\Effect">
       <UniqueIdentifier>{73898d7a-35fa-404d-a37f-87383fa13f1f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\GamesScene\Game\Enemy">
+      <UniqueIdentifier>{1ed55ff8-aa9f-425f-9f85-54f013cae149}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

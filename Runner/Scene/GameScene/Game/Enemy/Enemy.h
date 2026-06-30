@@ -1,10 +1,8 @@
 ﻿#pragma once
 #include "GameContext.h"
-#include "Player.h"
-#include "Stage.h"
-#include <GeometricPrimitive.h>
-#include <Effects.h>
-#include <Model.h> // CMOモデル読み込み用
+#include "../Player.h"
+#include "../Stage.h"
+#include "EnemyAnimator.h"
 #include <vector>
 #include <queue>
 #include <unordered_map>
@@ -50,22 +48,16 @@ private:
     DirectX::XMFLOAT3 m_lastKnownPlayerPos;
     float m_loseTimer;
 
-    std::vector<DirectX::XMFLOAT3> m_currentPath; // 計算された歩くべきルート
+    std::vector<DirectX::XMFLOAT3> m_currentPath;
     std::vector<DirectX::XMFLOAT3> CalculatePath(DirectX::XMFLOAT3 start, DirectX::XMFLOAT3 goal, const Stage* stage);
 
     bool CanSeePlayer(const Player* player, const Stage* stage) const;
     void FindNearestCheckpoint(const Stage* stage);
     void MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, const Stage* stage);
 
-    // モデル用
-    std::unique_ptr<DirectX::Model> m_model;
+    EnemyAnimator m_animator;
 
-    // デバッグ（視界）描画用
-    std::unique_ptr<DirectX::GeometricPrimitive> m_shape;
-    std::unique_ptr<DirectX::BasicEffect> m_effect;
-    Microsoft::WRL::ComPtr<ID3D11InputLayout> m_inputLayout;
-
-    // 松明の光情報
+    // 松明の情報
     DirectX::XMFLOAT3 m_torchPos = {0, 0, 0};
     DirectX::XMFLOAT3 m_torchColor = {1, 1, 1};
     float m_torchRange = 0.0f;

@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 #include "pch.h"
 #include "GameContext.h"
 #include "../Stage.h"
@@ -13,7 +13,6 @@ class MinimapUI
 public:
     void Initialize(ID3D11Device* device, ID3D11DeviceContext* context, Stage* stage);
 
-    // UIƒ}ƒl[ƒWƒƒ[“‡‚ğŒ©˜‚¦‚½•ª—£
     void Update(const DirectX::SimpleMath::Vector3& playerPos,
                 const std::vector<DirectX::SimpleMath::Vector3>& enemyPositions);
     void Render(GameContext& gameContext);
@@ -31,9 +30,9 @@ private:
 
     int m_mapWidth = 0;
     int m_mapHeight = 0;
-    const float MAP_SCALE = 15.0f; // ƒY[ƒ€”{—¦
+    const float MAP_SCALE = 15.0f;
 
-    // Update‚Åó‚¯æ‚Á‚½À•Wƒf[ƒ^‚ğ•Û‚µ‚Ä‚¨‚­•Ï”
+    // Updateã§å—ã‘å–ã£ãŸåº§æ¨™ãƒ‡ãƒ¼ã‚¿ã‚’ä¿æŒã—ã¦ãŠãå¤‰æ•°
     DirectX::SimpleMath::Vector3 m_playerPos;
     std::vector<DirectX::SimpleMath::Vector3> m_enemyPositions;
 };

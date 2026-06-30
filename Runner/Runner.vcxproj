@@ -186,6 +186,7 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="Animation.h" />
     <ClInclude Include="Common\DeviceResources.h" />
     <ClInclude Include="DirectXTK_Utilities\DebugDraw.h" />
     <ClInclude Include="Game.h" />
@@ -199,7 +200,8 @@
     <ClInclude Include="Scene\BaseScene\BaseScene.h" />
     <ClInclude Include="Scene\GameScene\GameScene.h" />
     <ClInclude Include="Scene\GameScene\Game\Effect\EffectManager.h" />
-    <ClInclude Include="Scene\GameScene\Game\Enemy.h" />
+    <ClInclude Include="Scene\GameScene\Game\Enemy\Enemy.h" />
+    <ClInclude Include="Scene\GameScene\Game\Enemy\EnemyAnimator.h" />
     <ClInclude Include="Scene\GameScene\Game\Floor.h" />
     <ClInclude Include="Scene\GameScene\Game\GameManager.h" />
     <ClInclude Include="Scene\GameScene\Game\Inventory.h" />
@@ -216,6 +218,10 @@
     <ClInclude Include="Scene\SceneId.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Animation.cpp">
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">NotUsing</PrecompiledHeader>
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="Common\DeviceResources.cpp" />
     <ClCompile Include="DirectXTK_Utilities\DebugDraw.cpp" />
     <ClCompile Include="Game.cpp" />
@@ -232,7 +238,8 @@
     <ClCompile Include="Scene\BaseScene\BaseScene.cpp" />
     <ClCompile Include="Scene\GameScene\GamesScene.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Effect\EffectManager.cpp" />
-    <ClCompile Include="Scene\GameScene\Game\Enemy.cpp" />
+    <ClCompile Include="Scene\GameScene\Game\Enemy\Enemy.cpp" />
+    <ClCompile Include="Scene\GameScene\Game\Enemy\EnemyAnimator.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Floor.cpp" />
     <ClCompile Include="Scene\GameScene\Game\GameManager.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Inventory.cpp" />

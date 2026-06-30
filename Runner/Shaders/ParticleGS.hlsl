@@ -6,7 +6,7 @@ void GS(point GS_INPUT input[1], inout TriangleStream<PS_INPUT> outputStream)
     float3 pos = input[0].Pos;
     float halfSize = input[0].Size * 0.5f;
 
-    // 常にカメラの方を向くためのビルボード計算
+    // ビルボード計算
     float3 look = normalize(CameraPos - pos);
     float3 up = float3(0.0f, 1.0f, 0.0f);
     float3 right = normalize(cross(up, look));

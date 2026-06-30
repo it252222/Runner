@@ -19,27 +19,10 @@ void Enemy::Initialize(GameContext& context, XMFLOAT3 startPos)
     m_velocityY = 0.0f;
     m_currentPath.clear();
 
+    // ★描画系の初期化はアニメーターに委譲する
     auto device = context.deviceResources.GetD3DDevice();
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
-
-    // --- CMOモデルの読み込み ---
-    DirectX::EffectFactory fx(device);
-    fx.SetDirectory(L"Resources/Models");
-
-    m_model = DirectX::Model::CreateFromCMO(device, L"Resources/Models/Enemy.cmo", fx);
-
-    // --- 視界のデバッグ描画用ボックス ---
-    m_shape = DirectX::GeometricPrimitive::CreateBox(deviceContext, DirectX::XMFLOAT3(1.2f, 1.2f, 1.2f));
-    m_effect = std::make_unique<DirectX::BasicEffect>(device);
-    m_effect->SetLightingEnabled(true);
-    m_effect->EnableDefaultLighting();
-
-    void const* shaderByteCode;
-    size_t byteCodeLength;
-    m_effect->GetVertexShaderBytecode(&shaderByteCode, &byteCodeLength);
-    device->CreateInputLayout(DirectX::GeometricPrimitive::VertexType::InputElements,
-                              DirectX::GeometricPrimitive::VertexType::InputElementCount, shaderByteCode,
-                              byteCodeLength, m_inputLayout.GetAddressOf());
+    m_animator.Initialize(device, deviceContext, SIGHT_RANGE, SIGHT_ANGLE);
 }
 
 void Enemy::SetCheckpoints(const std::vector<XMFLOAT3>& points)
@@ -57,7 +40,7 @@ std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, Dir
     stage->WorldToGrid(goal, goalX, goalY);
 
     if (stage->IsWall(goalX, goalY))
-        return path; // 目的地が壁なら諦める
+        return path;
 
     int width = stage->GetWidth();
     auto GetIndex = [width](int x, int y) { return y * width + x; };
@@ -128,7 +111,8 @@ std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, Dir
 
 void Enemy::Update(GameContext& context, const Stage* stage, const Player* player)
 {
-    // ★松明の情報を取得して保存
+    float dt = float(context.timer.GetElapsedSeconds());
+
     if (player && player->GetTorch())
     {
         m_torchPos = player->GetTorch()->GetPosition();
@@ -136,9 +120,7 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
         m_torchRange = player->GetTorch()->GetRange();
     }
 
-    float dt = float(context.timer.GetElapsedSeconds());
     bool canSee = CanSeePlayer(player, stage);
-
     if (canSee)
     {
         m_state = EnemyState::Chase;
@@ -152,22 +134,18 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
         {
             if (m_checkpoints.empty())
                 break;
-
             if (m_currentPath.empty())
             {
                 m_currentPath = CalculatePath(m_position, m_checkpoints[m_currentCheckpointIndex], stage);
-
                 if (m_currentPath.empty())
                 {
                     m_currentCheckpointIndex = (m_currentCheckpointIndex + 1) % m_checkpoints.size();
                     break;
                 }
             }
-
             DirectX::XMFLOAT3 targetPos = m_currentPath.front();
             float dx = targetPos.x - m_position.x;
             float dz = targetPos.z - m_position.z;
-
             if (sqrt(dx * dx + dz * dz) < 0.5f)
             {
                 m_currentPath.erase(m_currentPath.begin());
@@ -188,7 +166,6 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
         {
             m_lookTimer += dt;
             m_yaw = m_baseYaw + sin(m_lookTimer * 2.0f) * 0.8f;
-
             if (m_lookTimer > 3.0f)
             {
                 m_currentCheckpointIndex = (m_currentCheckpointIndex + 1) % m_checkpoints.size();
@@ -207,15 +184,13 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
             else
             {
                 m_loseTimer += dt;
-
                 if (m_currentPath.empty())
                 {
                     m_currentPath = CalculatePath(m_position, m_lastKnownPlayerPos, stage);
                 }
-
                 if (!m_currentPath.empty())
                 {
-                    XMFLOAT3 targetPos = m_currentPath.front();
+                    DirectX::XMFLOAT3 targetPos = m_currentPath.front();
                     float dx = targetPos.x - m_position.x;
                     float dz = targetPos.z - m_position.z;
                     if (sqrt(dx * dx + dz * dz) < 0.5f)
@@ -227,7 +202,6 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
                         MoveTowards(targetPos, m_chaseSpeed, dt, stage);
                     }
                 }
-
                 if (m_loseTimer > 3.0f)
                 {
                     FindNearestCheckpoint(stage);
@@ -237,6 +211,9 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
             break;
         }
     }
+
+    // ★最後にアニメーションの時間を進める
+    m_animator.Update(dt);
 }
 
 bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
@@ -253,6 +230,7 @@ bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
     float dist = sqrt(distSq);
     if (dist == 0.0f)
         return true;
+
     float dirX = dx / dist;
     float dirZ = dz / dist;
     float forwardX = sin(m_yaw);
@@ -260,6 +238,7 @@ bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
     float dotProduct = (dirX * forwardX) + (dirZ * forwardZ);
     float halfAngleRad = DirectX::XMConvertToRadians(SIGHT_ANGLE * 0.5f);
     float threshold = cos(halfAngleRad);
+
     if (dotProduct >= threshold)
     {
         DirectX::XMFLOAT3 eyePos = DirectX::XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z);
@@ -286,6 +265,7 @@ void Enemy::MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, cons
                                         m_radius);
         if (stage->CheckWallCollision(sphereX))
             m_position.x -= moveX;
+
         m_position.z += moveZ;
         DirectX::BoundingSphere sphereZ(DirectX::XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z),
                                         m_radius);
@@ -308,8 +288,6 @@ void Enemy::MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, cons
 
 void Enemy::FindNearestCheckpoint(const Stage* stage)
 {
-    stage;
-
     if (m_checkpoints.empty())
         return;
     float minDistSq = FLT_MAX;
@@ -332,109 +310,6 @@ void Enemy::FindNearestCheckpoint(const Stage* stage)
 void Enemy::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
 {
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
-
-    // 1. Enemyモデル（CMO）の描画
-    if (m_model)
-    {
-        // 反転・スケールを適用した行列
-        DirectX::XMMATRIX world = DirectX::XMMatrixScaling(-0.2f, 0.2f, 0.2f) * DirectX::XMMatrixRotationY(m_yaw) *
-                                  DirectX::XMMatrixTranslation(m_position.x, m_position.y, m_position.z);
-
-        // --- ★ 松明の光を計算してモデルに適用する ---
-        DirectX::XMVECTOR vTorchPos = DirectX::XMLoadFloat3(&m_torchPos);
-        DirectX::XMVECTOR vEnemyPos = DirectX::XMLoadFloat3(&m_position);
-
-        // 敵から見た松明の逆方向（光が進む方向）
-        DirectX::XMVECTOR vLightDir = DirectX::XMVectorSubtract(vEnemyPos, vTorchPos);
-        float dist = DirectX::XMVectorGetX(DirectX::XMVector3Length(vLightDir));
-
-        // ゼロ除算を防ぐための安全な正規化
-        if (dist > 0.0001f)
-        {
-            vLightDir = DirectX::XMVectorDivide(vLightDir, DirectX::XMVectorReplicate(dist));
-        }
-        else
-        {
-            vLightDir = DirectX::XMVectorSet(0.0f, -1.0f, 0.0f, 0.0f);
-        }
-
-        // 距離による減衰（近ければ明るく、遠ければ暗く）
-        float attenuation = 0.0f;
-        if (dist < m_torchRange)
-        {
-            attenuation = (m_torchRange - dist) / m_torchRange;
-            // 滑らかな減衰にする
-            attenuation = attenuation * attenuation * (3.0f - 2.0f * attenuation);
-        }
-
-        // 光の色 × 距離減衰 × 光の強さ(WallPSに合わせて2.0倍)
-        DirectX::XMVECTOR vLightColor =
-            DirectX::XMVectorScale(DirectX::XMLoadFloat3(&m_torchColor), attenuation * 2.0f);
-
-        // モデル内の全てのエフェクト（材質）に対して光のパラメータを流し込む
-        for (const auto& mesh : m_model->meshes)
-        {
-            for (const auto& effect : mesh->meshParts)
-            {
-                // エフェクトがライティング機能(IEffectLights)を持っているかチェック
-                auto lights = dynamic_cast<DirectX::IEffectLights*>(effect.get());
-                if (lights)
-                {
-                    lights->SetLightingEnabled(true);
-
-                    // ベースの暗闇の色（Wall等の AMBIENT_COLOR = 0.05f に合わせる）
-                    lights->SetAmbientLightColor(DirectX::XMVectorSet(0.05f, 0.05f, 0.05f, 1.0f));
-
-                    // ライト0を「松明の光」として設定
-                    lights->SetLightEnabled(0, true);
-                    lights->SetLightDirection(0, vLightDir);
-                    lights->SetLightDiffuseColor(0, vLightColor);
-
-                    // 他の不要なライトはオフにしておく
-                    lights->SetLightEnabled(1, false);
-                    lights->SetLightEnabled(2, false);
-                }
-            }
-        }
-
-        m_model->Draw(deviceContext, context.commonStates, world, view, proj);
-    }
-
-    // 2. 視界のデバッグ描画（黄色い円弧・キューブ）
-    if (m_shape && m_effect)
-    {
-        m_effect->SetView(view);
-        m_effect->SetProjection(proj);
-        m_effect->SetDiffuseColor(DirectX::XMVectorSet(1.0f, 1.0f, 0.0f, 1.0f)); // 黄色
-
-        float halfAngle = DirectX::XMConvertToRadians(SIGHT_ANGLE * 0.5f);
-        float leftAngle = m_yaw - halfAngle;
-        float rightAngle = m_yaw + halfAngle;
-
-        for (float d = 2.0f; d <= SIGHT_RANGE; d += 2.0f)
-        {
-            DirectX::XMFLOAT3 leftPos = {m_position.x + sin(leftAngle) * d, m_position.y + 0.5f,
-                                         m_position.z + cos(leftAngle) * d};
-            DirectX::XMMATRIX leftWorld = DirectX::XMMatrixScaling(0.15f, 0.15f, 0.15f) *
-                                          DirectX::XMMatrixTranslation(leftPos.x, leftPos.y, leftPos.z);
-            m_effect->SetWorld(leftWorld);
-            m_shape->Draw(m_effect.get(), m_inputLayout.Get());
-
-            DirectX::XMFLOAT3 rightPos = {m_position.x + sin(rightAngle) * d, m_position.y + 0.5f,
-                                          m_position.z + cos(rightAngle) * d};
-            DirectX::XMMATRIX rightWorld = DirectX::XMMatrixScaling(0.15f, 0.15f, 0.15f) *
-                                           DirectX::XMMatrixTranslation(rightPos.x, rightPos.y, rightPos.z);
-            m_effect->SetWorld(rightWorld);
-            m_shape->Draw(m_effect.get(), m_inputLayout.Get());
-        }
-        for (float a = leftAngle; a <= rightAngle; a += 0.2f)
-        {
-            DirectX::XMFLOAT3 arcPos = {m_position.x + sin(a) * SIGHT_RANGE, m_position.y + 0.5f,
-                                        m_position.z + cos(a) * SIGHT_RANGE};
-            DirectX::XMMATRIX arcWorld = DirectX::XMMatrixScaling(0.15f, 0.15f, 0.15f) *
-                                         DirectX::XMMatrixTranslation(arcPos.x, arcPos.y, arcPos.z);
-            m_effect->SetWorld(arcWorld);
-            m_shape->Draw(m_effect.get(), m_inputLayout.Get());
-        }
-    }
+    m_animator.Render(deviceContext, context.commonStates, view, proj, m_position, m_yaw, m_torchPos, m_torchColor,
+                      m_torchRange);
 }
