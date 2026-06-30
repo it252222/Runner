@@ -74,6 +74,12 @@
     <ClCompile Include="Scene\GameScene\Game\Enemy\EnemyAnimator.cpp">
       <Filter>Scene\GamesScene\Game\Enemy</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\TitleScene\TitleScene.cpp">
+      <Filter>Scene\TitleScene</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\ResultScene\ResulutScene.cpp">
+      <Filter>Scene\ResultScene</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game.h" />
@@ -156,6 +162,12 @@
     <ClInclude Include="Scene\GameScene\Game\Enemy\EnemyAnimator.h">
       <Filter>Scene\GamesScene\Game\Enemy</Filter>
     </ClInclude>
+    <ClInclude Include="Scene\TitleScene\TitleScene.h">
+      <Filter>Scene\TitleScene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\ResultScene\ResulutScene.h">
+      <Filter>Scene\ResultScene</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="resource.rc" />
@@ -211,6 +223,12 @@
     </Filter>
     <Filter Include="Scene\GamesScene\Game\Enemy">
       <UniqueIdentifier>{1ed55ff8-aa9f-425f-9f85-54f013cae149}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\TitleScene">
+      <UniqueIdentifier>{f9987e7c-bc57-497d-8f2c-5dab3f70bf68}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\ResultScene">
+      <UniqueIdentifier>{bcfa8086-7c33-4f84-b032-fe58fff22c44}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

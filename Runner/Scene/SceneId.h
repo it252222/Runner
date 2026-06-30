@@ -12,7 +12,9 @@
 
 enum class SceneId : uint8_t
 {
-	BaseScene,
-    GamesScene,
+    BaseScene, 
+	TitleScene, 
+	GamesScene, 
+	ResultScene,
 	SceneB,
 };

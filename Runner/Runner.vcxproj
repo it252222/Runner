@@ -214,8 +214,10 @@
     <ClInclude Include="Scene\GameScene\Game\UI\InteractUI.h" />
     <ClInclude Include="Scene\GameScene\Game\UI\MinimapUI.h" />
     <ClInclude Include="Scene\GameScene\Game\Wall.h" />
+    <ClInclude Include="Scene\ResultScene\ResulutScene.h" />
     <ClInclude Include="Scene\SceneB\SceneB.h" />
     <ClInclude Include="Scene\SceneId.h" />
+    <ClInclude Include="Scene\TitleScene\TitleScene.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Animation.cpp">
@@ -251,7 +253,9 @@
     <ClCompile Include="Scene\GameScene\Game\UI\InteractUI.cpp" />
     <ClCompile Include="Scene\GameScene\Game\UI\MinimapUI.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Wall.cpp" />
+    <ClCompile Include="Scene\ResultScene\ResulutScene.cpp" />
     <ClCompile Include="Scene\SceneB\SceneB.cpp" />
+    <ClCompile Include="Scene\TitleScene\TitleScene.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="resource.rc" />

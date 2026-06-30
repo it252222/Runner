@@ -6,18 +6,27 @@
 
 using namespace DirectX;
 
-EnemyAnimator::EnemyAnimator() : m_sightRange(7.0f), m_sightAngle(90.0f)
+/**
+ * @brief EnemyAnimatorクラスのコンストラクタ。視界円錐のデフォルトパラメータを設定する
+ */
+EnemyAnimator::EnemyAnimator() 
+    : m_sightRange(7.0f)
+    , m_sightAngle(90.0f)
 {
 }
 
+/**
+ * @brief 敵のアニメーションデータと、視界描画用コーンを初期化する
+ * 
+ * @param device デバイス
+ * @param context デバイスコンテキスト
+ * @param sightRange 敵の視界の距離
+ * @param sightAngle 敵の視界の角度
+ */
 void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, float sightRange, float sightAngle)
 {
     m_sightRange = sightRange;
     m_sightAngle = sightAngle;
-
-    //------------------------------------------------
-    // Model
-    //------------------------------------------------
 
     EffectFactory fx(device);
     fx.SetDirectory(L"Resources/Models");
@@ -27,10 +36,6 @@ void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
 
     if (!m_model)
         return;
-
-    //------------------------------------------------
-    // Animation
-    //------------------------------------------------
 
     m_animation = std::make_unique<DX::AnimationSDKMESH>();
 
@@ -46,17 +51,7 @@ void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
         return;
     }
 
-
-
-    //------------------------------------------------
-    // Skin Matrix Buffer
-    //------------------------------------------------
-
     m_skinTransforms.resize(m_model->bones.size());
-
-    //------------------------------------------------
-    // Search Cone
-    //------------------------------------------------
 
     float diameter = m_sightRange * 2.0f * tanf(XMConvertToRadians(m_sightAngle * 0.5f));
 
@@ -80,31 +75,54 @@ void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
                               m_inputLayout.ReleaseAndGetAddressOf());
 }
 
-void EnemyAnimator::Update(float dt)
+/**
+ * @brief アニメーションの時間を進め、ボーンの変形行列を計算する
+ * 
+ * @param dt デルタタイム
+ * @param forceTPose trueの場合、アニメーションを無効化して強制的にTポーズにする
+ */
+void EnemyAnimator::Update(float dt, bool forceTPose)
 {
     if (!m_animation || !m_model)
         return;
 
-    // アニメーション時間を進める
-    m_animation->Update(dt);
+    // Tポーズ指定時は、全てのアニメーション行列をリセットする
+    if (forceTPose)
+    {
+        for (auto& mat : m_skinTransforms)
+        {
+            mat = XMMatrixIdentity();
+        }
+        return;
+    }
 
-    // Animation.cpp が
-    // invBindPose × AbsoluteBone
-    // まで計算してくれる
+    m_animation->Update(dt);
     m_animation->Apply(*m_model, m_skinTransforms.size(), m_skinTransforms.data());
 }
+
+/**
+ * @brief 敵のスキンメッシュモデルと、視界を表すコーン（サーチライト）を描画する
+ * 
+ * @param context デバイスコンテキスト
+ * @param states 描画ステート
+ * @param view カメラのビュー行列
+ * @param proj カメラのプロジェクション行列
+ * @param position 敵のワールド座標
+ * @param yaw 敵の向いている角度
+ * @param torchPos プレイヤーの松明のワールド座標
+ * 
+ * @param torchColor 松明の光の色
+ * @param torchRange 松明の光が届く範囲
+ */
 void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, CXMMATRIX view, CXMMATRIX proj,
                            XMFLOAT3 position, float yaw, XMFLOAT3 torchPos, XMFLOAT3 torchColor, float torchRange)
 {
     if (!m_model)
         return;
 
-    XMMATRIX world = XMMatrixScaling(0.3f, 0.3f, 0.3f) * XMMatrixRotationY(yaw + XM_PI) *
+    // 定数 MODEL_SCALE を使用
+    XMMATRIX world = XMMatrixScaling(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE) * XMMatrixRotationY(yaw + XM_PI) *
                      XMMatrixTranslation(position.x, position.y, position.z);
-
-    //----------------------------------------
-    // Torch Light
-    //----------------------------------------
 
     XMVECTOR lightPos = XMLoadFloat3(&torchPos);
     XMVECTOR enemyPos = XMLoadFloat3(&position);
@@ -123,14 +141,8 @@ void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, C
     }
 
     float r = std::min(torchColor.x * attenuation + 0.05f, 1.0f);
-
     float g = std::min(torchColor.y * attenuation + 0.05f, 1.0f);
-
     float b = std::min(torchColor.z * attenuation + 0.05f, 1.0f);
-
-    //----------------------------------------
-    // Draw Mesh
-    //----------------------------------------
 
     for (const auto& mesh : m_model->meshes)
     {
@@ -145,17 +157,11 @@ void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, C
                 skinned->SetBoneTransforms(m_skinTransforms.data(), m_skinTransforms.size());
 
                 skinned->SetDiffuseColor(XMVectorSet(r, g, b, 1));
-
                 skinned->SetAlpha(1.0f);
-
                 skinned->SetAmbientLightColor(XMVectorReplicate(1.0f));
-
                 skinned->SetEmissiveColor(XMVectorZero());
-
                 skinned->SetLightDiffuseColor(0, XMVectorZero());
-
                 skinned->SetLightDiffuseColor(1, XMVectorZero());
-
                 skinned->SetLightDiffuseColor(2, XMVectorZero());
             }
             else
@@ -165,13 +171,9 @@ void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, C
                 if (basic)
                 {
                     basic->SetLightingEnabled(false);
-
                     basic->SetDiffuseColor(XMVectorSet(r, g, b, 1.0f));
-
                     basic->SetAlpha(1.0f);
-
                     basic->SetAmbientLightColor(XMVectorReplicate(1.0f));
-
                     basic->SetEmissiveColor(XMVectorZero());
                 }
             }
@@ -180,10 +182,7 @@ void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, C
         mesh->Draw(context, world, view, proj);
     }
 
-    //----------------------------------------
-    // Search Cone
-    //----------------------------------------
-
+    // 三角錐の描画
     if (m_cone)
     {
         m_coneEffect->SetView(view);
@@ -191,19 +190,18 @@ void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, C
 
         float offset = m_sightRange * 0.5f;
 
-        XMMATRIX coneWorld = XMMatrixTranslation(0.0f, -offset, 0.0f) * XMMatrixRotationX(-XM_PIDIV2) *
-                             XMMatrixRotationY(yaw) * XMMatrixTranslation(position.x, position.y + 0.5f, position.z);
+        XMMATRIX coneWorld = XMMatrixScaling(1.0f, 1.0f, 0.01f) * XMMatrixTranslation(0.0f, -offset, 0.0f) *
+                             XMMatrixRotationX(-XM_PIDIV2) * XMMatrixRotationY(yaw) *
+                             XMMatrixTranslation(position.x, position.y + 0.5f, position.z);
 
         m_coneEffect->SetWorld(coneWorld);
 
         context->OMSetBlendState(states.AlphaBlend(), nullptr, 0xffffffff);
-
         context->RSSetState(states.CullNone());
 
         m_cone->Draw(m_coneEffect.get(), m_inputLayout.Get(), true, false);
 
         context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
-
         context->RSSetState(nullptr);
     }
 }

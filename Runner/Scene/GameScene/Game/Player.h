@@ -12,12 +12,23 @@
 
 class Player
 {
-public:
-    Player();
-    void Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos);
-    void Update(GameContext& gameContext, const Stage* stage);
+private:
+    // 定数宣言
+    static constexpr float GRAVITY = 15.0f;                // 重力の強さ
+    static constexpr float JUMP_SPEED = 6.0f;              // ジャンプの初速
+    static constexpr float INTERACT_DISTANCE = 3.0f;       // アイテムを拾える最大距離
+    static constexpr float JUMP_SCARE_DURATION = 1.5f;     // ジャンプスケアの演出時間（秒）
+    static constexpr float JUMP_SCARE_SHAKE_MAX = 0.15f;   // ジャンプスケア時のカメラの最大ブレ幅
+    static constexpr float JUMP_SCARE_PITCH_OFFSET = 1.0f; // ジャンプスケア時に敵の顔を見上げる高さ補正
 
-    // 3D描画用の view と proj を受け取る
+public:
+    // コンストラクタ
+    Player();
+    // 初期化関数
+    void Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos);
+    // 更新関数
+    void Update(GameContext& gameContext, const Stage* stage);
+    // 描画関数
     void Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj);
 
     Inventory& GetInventory()
@@ -44,10 +55,18 @@ public:
 
     bool GetIsDead() const
     {
-        return false;
+        return m_isDead;
     }
 
+    bool GetIsDying() const
+    {
+        return m_isDying;
+    }
+
+    void CatchByEnemy(DirectX::XMFLOAT3 enemyFacePos);
+
 private:
+    // 内部変数
     DirectX::XMFLOAT3 m_position; // プレイヤーの足元の座標
     DirectX::XMFLOAT3 m_velocity; // 速度（落下・ジャンプ用）
     float m_radius;               // 体の太さ（当たり判定の半径）
@@ -66,4 +85,10 @@ private:
     std::unique_ptr<EffectManager> m_effectManager;
     bool m_canInteract = false;
     DirectX::XMFLOAT3 m_interactTargetPos;
+
+    // ジャンプスケア（死亡演出）用変数
+    bool m_isDying = false;
+    bool m_isDead = false;
+    float m_deathTimer = 0.0f;
+    DirectX::XMFLOAT3 m_enemyFacePos = {0, 0, 0};
 };

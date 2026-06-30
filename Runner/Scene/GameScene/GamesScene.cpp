@@ -20,12 +20,12 @@ void GamesScene::Update(Imase::ISceneController<SceneId>& sceneController, GameC
 
     if (m_gameManager->GetIsPlayerDead())
     {
-        sceneController.RequestSwitch(SceneId::SceneB);
+        sceneController.RequestSwitch(SceneId::ResultScene);
     }
 
     if (m_gameManager->GetIsPlayerEscaped())
     {
-        sceneController.RequestSwitch(SceneId::SceneB);
+        sceneController.RequestSwitch(SceneId::ResultScene);
     }
 
     debugRenderer.DrawText({10.0f, 0.0f}, L"SceneA");

@@ -6,7 +6,9 @@
 #include "Game.h"
 
 #include "Scene/BaseScene/BaseScene.h"
+#include "Scene/TitleScene/TitleScene.h"
 #include "Scene/GameScene/GameScene.h"
+#include "Scene/ResultScene/ResulutScene.h"
 #include "Scene/SceneB/SceneB.h"
 
 extern void ExitGame() noexcept;
@@ -48,7 +50,9 @@ void Game::Initialize(HWND window, int width, int height)
 
     // シーンの登録
     m_sceneManager.RegisterScene<BaseScene>(SceneId::BaseScene);
+    m_sceneManager.RegisterScene<TitleScene>(SceneId::TitleScene);
     m_sceneManager.RegisterScene<GamesScene>(SceneId::GamesScene);
+    m_sceneManager.RegisterScene<ResulutScene>(SceneId::ResultScene);
     m_sceneManager.RegisterScene<SceneB>(SceneId::SceneB);
 
     // ゲームコンテキストの設定
@@ -62,7 +66,7 @@ void Game::Initialize(HWND window, int width, int height)
     );
 
     // 起動シーンの設定
-    m_sceneManager.SetFirstScene(SceneId::GamesScene, *m_gameContext);
+    m_sceneManager.SetFirstScene(SceneId::TitleScene, *m_gameContext);
 }
 
 #pragma region Frame Update

@@ -16,6 +16,18 @@ enum class EnemyState
 
 class Enemy
 {
+private:
+    // ==========================================
+    // 定数パラメーター（調整用）
+    // ==========================================
+    static constexpr float SIGHT_RANGE = 7.0f;        // 視界の距離
+    static constexpr float SIGHT_ANGLE = 90.0f;       // 視界の角度
+    static constexpr float FACE_HEIGHT_OFFSET = 1.6f; // 敵の顔の高さ
+    static constexpr float GRAVITY = 15.0f;           // 重力
+    static constexpr float REACH_DISTANCE = 0.5f;     // 目的地に到達したとみなす距離
+    static constexpr float LOOK_AROUND_TIME = 3.0f;   // 周りを見回す時間（秒）
+    static constexpr float LOSE_TARGET_TIME = 3.0f;   // プレイヤーを見失ってから諦めるまでの時間（秒）
+
 public:
     Enemy();
     void Initialize(GameContext& context, DirectX::XMFLOAT3 startPos);
@@ -27,10 +39,15 @@ public:
         return m_position;
     }
 
-private:
-    const float SIGHT_RANGE = 7.0f;
-    const float SIGHT_ANGLE = 90.0f;
+    DirectX::XMFLOAT3 GetFacePosition() const
+    {
+        return DirectX::XMFLOAT3(m_position.x, m_position.y + FACE_HEIGHT_OFFSET, m_position.z);
+    }
 
+private:
+    // ==========================================
+    // 内部変数（ステータス・コンポーネント）
+    // ==========================================
     EnemyState m_state;
     DirectX::XMFLOAT3 m_position;
     float m_velocityY;
