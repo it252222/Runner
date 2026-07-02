@@ -1,7 +1,7 @@
-//--------------------------------------------------------------------------------------
+ï»¿//--------------------------------------------------------------------------------------
 // File: TitleScene.cpp
 //
-// V‹KƒV[ƒ“ì¬‚ÌŒ³‚É‚·‚éƒtƒ@ƒCƒ‹
+// æ–°è¦ã‚·ãƒ¼ãƒ³ä½œæˆæ™‚ã®å…ƒã«ã™ã‚‹ãƒ•ã‚¡ã‚¤ãƒ«
 //
 // Date: 2026.4.13
 // Author: Hideyasu Imase
@@ -11,7 +11,7 @@
 
 using namespace DirectX;
 
-// XV
+// æ›´æ–°
 void TitleScene::Update(Imase::ISceneController<SceneId>& sceneController, GameContext& gameContext)
 {
     sceneController;
@@ -23,18 +23,23 @@ void TitleScene::Update(Imase::ISceneController<SceneId>& sceneController, GameC
         sceneController.RequestSwitch(SceneId::GamesScene);
     }
 
+	if (gameContext.keyboardTracker.IsKeyPressed(DirectX::Keyboard::M))
+    {
+        sceneController.RequestSwitch(SceneId::StageEditorScene);
+    }
+
 	debugRenderer.DrawText({ 600.0f, 400.0f }, L"Press SPACE");
 	
 	debugRenderer.DrawText({ 0.0f, 0.0f }, L"TitleScene");
 }
 
-// •`‰æ
+// æç”»
 void TitleScene::Render(GameContext& gameContext)
 {
 	gameContext;
 }
 
-// ƒV[ƒ“Ø‚è‘Ö‚¦‚ÉŒÄ‚Ño‚³‚ê‚éŠÖ”
+// ã‚·ãƒ¼ãƒ³åˆ‡ã‚Šæ›¿ãˆæ™‚ã«å‘¼ã³å‡ºã•ã‚Œã‚‹é–¢æ•°
 void TitleScene::OnEnter(GameContext& gameContext)
 {
 	gameContext;

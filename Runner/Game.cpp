@@ -9,6 +9,7 @@
 #include "Scene/TitleScene/TitleScene.h"
 #include "Scene/GameScene/GameScene.h"
 #include "Scene/ResultScene/ResulutScene.h"
+#include "Scene/StageEditor/StageEditorScene.h"
 #include "Scene/SceneB/SceneB.h"
 
 extern void ExitGame() noexcept;
@@ -53,6 +54,7 @@ void Game::Initialize(HWND window, int width, int height)
     m_sceneManager.RegisterScene<TitleScene>(SceneId::TitleScene);
     m_sceneManager.RegisterScene<GamesScene>(SceneId::GamesScene);
     m_sceneManager.RegisterScene<ResulutScene>(SceneId::ResultScene);
+    m_sceneManager.RegisterScene<StageEditorScene>(SceneId::StageEditorScene);
     m_sceneManager.RegisterScene<SceneB>(SceneId::SceneB);
 
     // ゲームコンテキストの設定

@@ -1,112 +1,164 @@
 ﻿#include "pch.h"
 #include "GameManager.h"
+#include <fstream>
+#include <nlohmann/json.hpp>
 
 using namespace DirectX;
 
 /**
- * @brief GameManagerクラスのコンストラクタ。カメラ位置やクリアフラグの初期化を行います。
+ * @brief GameManagerクラスのコンストラクタ。
  */
-GameManager::GameManager() : m_cameraPos(0.0f, 0.0f, 0.0f), m_isPlayerEscaped(false)
+GameManager::GameManager() : m_currentMapIndex(0), m_isPlayerEscaped(false)
 {
 }
 
 /**
- * @brief ステージ、プレイヤー、敵、アイテム等のゲームに必要な全オブジェクトを生成・初期化します。
- * @param gameContext ゲーム全体の共有データ（デバイスやタイマー情報）
+ * @brief マップ設定ファイル(JSON)を読み込み、多層ステージとキャラクター群を初期化します。
+ * @param gameContext ゲーム全体の共有データ
  */
 void GameManager::Initialize(GameContext& gameContext)
 {
-    // マップ環境の構築
-    m_stage = std::make_unique<Stage>();
-    m_stage->Initialize(gameContext);
+    LoadMapConfig("Resources/Map/MapConfig.json");
 
-    // 床の初期化
+    if (m_mapDataList.empty())
+        return;
+    const MapData& currentMap = m_mapDataList[m_currentMapIndex];
+
+    m_stage = std::make_unique<Stage>();
+    m_stage->Initialize(gameContext, currentMap.csvPaths);
+
     m_floor = std::make_unique<Floor>();
     m_floor->Initialize(gameContext.deviceResources.GetD3DDevice(), gameContext.deviceResources.GetD3DDeviceContext(),
                         false);
 
-    // 天井の初期化（反射表現や水たまりを除外して生成する）
     m_ceiling = std::make_unique<Floor>();
     m_ceiling->Initialize(gameContext.deviceResources.GetD3DDevice(), gameContext.deviceResources.GetD3DDeviceContext(),
                           true);
 
-    // プレイヤーと所持品の初期化
     m_torch = std::make_unique<Torch>();
     m_torch->Initialize(gameContext);
 
     m_player = std::make_unique<Player>();
-    m_player->Initialize(gameContext, DirectX::XMFLOAT3(4.0f, 0.0f, -4.0f));
-    m_cameraPos = DirectX::XMFLOAT3(0.0f, 0.0f, -6.0f);
+    m_player->Initialize(gameContext, currentMap.playerStart, currentMap.playerStartYaw);
 
-    // 敵の初期化と巡回ルートの設定
-    m_enemy = std::make_unique<Enemy>();
-    m_enemy->Initialize(gameContext, DirectX::XMFLOAT3(40.0f, 0.0f, -24.0f));
+    // リストに登録されたすべての敵を生成し、それぞれのルートを割り当てる
+    m_enemies.clear();
+    for (const auto& enemyData : currentMap.enemies)
+    {
+        auto enemy = std::make_unique<Enemy>();
+        enemy->Initialize(gameContext, enemyData.startPos);
+        enemy->SetCheckpoints(enemyData.checkpoints);
+        m_enemies.push_back(std::move(enemy));
+    }
 
-    std::vector<DirectX::XMFLOAT3> route = {DirectX::XMFLOAT3(4.0f, 0.0f, -4.0f), DirectX::XMFLOAT3(4.0f, 0.0f, -36.0f),
-                                            DirectX::XMFLOAT3(36.0f, 0.0f, -36.0f),
-                                            DirectX::XMFLOAT3(36.0f, 0.0f, -4.0f)};
-    m_enemy->SetCheckpoints(route);
-
-    // UIの初期化
-    m_miniMap = std::make_unique<MinimapUI>();
-    m_miniMap->Initialize(gameContext.deviceResources.GetD3DDevice(), gameContext.deviceResources.GetD3DDeviceContext(),
-                          m_stage.get());
+    m_uiManager = std::make_unique<UIManager>();
+    m_uiManager->Initialize(gameContext, m_stage.get());
 
     m_isPlayerEscaped = false;
 }
 
 /**
- * @brief ゲーム全体の進行を管理し、プレイヤーと敵の更新、接触判定、脱出判定を行います。
+ * @brief 指定されたJSONファイルから、複数の階層と複数の敵を持つマップデータを読み込みます。
+ * @param jsonPath 読み込むJSONファイルのパス
+ */
+void GameManager::LoadMapConfig(const std::string& jsonPath)
+{
+    m_mapDataList.clear();
+    std::ifstream file(jsonPath);
+    if (!file.is_open())
+        return;
+
+    nlohmann::json j;
+    file >> j;
+
+    for (const auto& mapObj : j["maps"])
+    {
+        MapData data;
+        data.name = mapObj["name"];
+
+        for (const auto& path : mapObj["csvPaths"])
+        {
+            data.csvPaths.push_back(path);
+        }
+
+        data.playerStart = {mapObj["playerStart"]["x"], mapObj["playerStart"]["y"], mapObj["playerStart"]["z"]};
+        data.playerStartYaw = mapObj.value("playerStartYaw", 0.0f);
+
+        // 最新の複数敵フォーマットを読み込む
+        if (mapObj.contains("enemies"))
+        {
+            for (const auto& eObj : mapObj["enemies"])
+            {
+                EnemyData eData;
+                eData.startPos = {eObj["start"]["x"], eObj["start"]["y"], eObj["start"]["z"]};
+                for (const auto& cp : eObj["checkpoints"])
+                {
+                    eData.checkpoints.push_back({cp["x"], cp["y"], cp["z"]});
+                }
+                data.enemies.push_back(eData);
+            }
+        }
+        // 古いJSONデータとの後方互換性を保つためのフォールバック処理
+        else if (mapObj.contains("enemyStart"))
+        {
+            EnemyData eData;
+            eData.startPos = {mapObj["enemyStart"]["x"], mapObj["enemyStart"]["y"], mapObj["enemyStart"]["z"]};
+            for (const auto& cp : mapObj["enemyCheckpoints"])
+            {
+                eData.checkpoints.push_back({cp["x"], cp["y"], cp["z"]});
+            }
+            data.enemies.push_back(eData);
+        }
+
+        m_mapDataList.push_back(data);
+    }
+}
+
+/**
+ * @brief ゲーム全体の進行、接触判定、階層移動ギミック、およびUIの更新を行います。
  * @param gameContext ゲーム全体の共有データ
  */
 void GameManager::Update(GameContext& gameContext)
 {
     m_player->Update(gameContext, m_stage.get());
 
-    if (m_enemy)
+    for (auto& enemy : m_enemies)
     {
-        m_enemy->Update(gameContext, m_stage.get(), m_player.get());
+        enemy->Update(gameContext, m_stage.get(), m_player.get());
     }
 
-    // プレイヤーが生存している場合のみ、敵との接触判定を行う
-    if (m_enemy && m_player && !m_player->GetIsDead())
+    if (m_player && !m_player->GetIsDead())
     {
         DirectX::XMFLOAT3 pPos = m_player->GetPosition();
-        DirectX::XMFLOAT3 ePos = m_enemy->GetPosition();
 
-        // 平方根による処理落ちを防ぐため、距離の2乗同士で比較を行う
-        float dx = pPos.x - ePos.x;
-        float dy = pPos.y - ePos.y;
-        float dz = pPos.z - ePos.z;
-        float distSq = dx * dx + dy * dy + dz * dz;
-
-        // 捕獲距離内に到達した場合、プレイヤー側に敵の顔座標を渡して死亡演出へ移行させる
-        float catchDist = 1.5f;
-        if (distSq < catchDist * catchDist)
+        // すべての敵に対して接触判定を行い、一人でも触れたらゲームオーバー処理へ移行する
+        for (auto& enemy : m_enemies)
         {
-            m_player->CatchByEnemy(m_enemy->GetFacePosition());
+            DirectX::XMFLOAT3 ePos = enemy->GetPosition();
+            float dx = pPos.x - ePos.x, dy = pPos.y - ePos.y, dz = pPos.z - ePos.z;
+
+            if (dx * dx + dy * dy + dz * dz < 1.5f * 1.5f)
+            {
+                m_player->CatchByEnemy(enemy->GetFacePosition());
+                break;
+            }
         }
     }
 
-    // プレイヤーと敵の現在位置をミニマップUIに反映させる
     std::vector<DirectX::SimpleMath::Vector3> enemyPositions;
-    if (m_enemy)
+    for (auto& enemy : m_enemies)
     {
-        enemyPositions.push_back(m_enemy->GetPosition());
+        enemyPositions.push_back(enemy->GetPosition());
     }
-    m_miniMap->Update(m_player->GetPosition(), enemyPositions);
+    m_uiManager->Update(gameContext, m_player.get(), enemyPositions);
 
-    // プレイヤーがマップの特定マス（出口）に到達したかどうかの脱出判定
     if (m_player && m_stage)
     {
-        DirectX::XMFLOAT3 playerPos = m_player->GetPosition();
-        int gridX = 0;
-        int gridY = 0;
+        int gridX = 0, gridY = 0;
+        int floorIdx = m_stage->GetFloorIndex(m_player->GetPosition().y);
+        m_stage->WorldToGrid(m_player->GetPosition(), gridX, gridY);
 
-        // プレイヤーのワールド座標をステージのグリッド座標に変換して照合する
-        m_stage->WorldToGrid(playerPos, gridX, gridY);
-
-        if (m_stage->IsExit(gridX, gridY))
+        if (m_stage->GetTile(floorIdx, gridX, gridY) == Stage::TILE_EXIT)
         {
             m_isPlayerEscaped = true;
         }
@@ -114,7 +166,7 @@ void GameManager::Update(GameContext& gameContext)
 }
 
 /**
- * @brief 床の鏡面反射などのレンダリングパスを構築し、ゲーム画面全体を描画します。
+ * @brief 3D空間全体と多層のマップを描画し、最後にUIレイヤーを描画します。
  * @param gameContext ゲーム全体の共有データ
  */
 void GameManager::Render(GameContext& gameContext)
@@ -122,92 +174,63 @@ void GameManager::Render(GameContext& gameContext)
     auto context = gameContext.deviceResources.GetD3DDeviceContext();
     auto size = gameContext.deviceResources.GetOutputSize();
     float aspectRatio = float(size.right) / float(size.bottom);
-
-    // プロジェクション行列（視野角や描画距離）の設定
     XMMATRIX proj = XMMatrixPerspectiveFovLH(XMConvertToRadians(45.0f), aspectRatio, 0.1f, 100.0f);
 
-    // プレイヤーの視点情報と松明の光源情報を取得
-    DirectX::XMFLOAT3 cameraPos = m_player->GetCameraPosition();
-    DirectX::XMFLOAT3 cameraTarget = m_player->GetCameraTarget();
+    DirectX::XMFLOAT3 cameraPos = m_player->GetCamera()->GetPosition();
+    XMMATRIX mainView = m_player->GetCamera()->GetViewMatrix();
     Torch* torch = m_player->GetTorch();
     DirectX::XMFLOAT3 torchPos = torch->GetPosition();
 
-    XMMATRIX mainView =
-        XMMatrixLookAtLH(XMLoadFloat3(&cameraPos), XMLoadFloat3(&cameraTarget), XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f));
-
-    // 床の鏡面反射用キャンバスを取得する
     float floorHeight = -2.0f;
     ID3D11RenderTargetView* reflectionRTV = m_floor->GetReflectionRTV();
     ID3D11DepthStencilView* reflectionDSV = m_floor->GetReflectionDSV();
-
-    // 鏡面反射パスの描画処理
     if (reflectionRTV && reflectionDSV)
     {
         context->OMSetRenderTargets(1, &reflectionRTV, reflectionDSV);
-
-        D3D11_VIEWPORT vp = {};
-        vp.Width = (float)size.right;
-        vp.Height = (float)size.bottom;
-        vp.MinDepth = 0.0f;
-        vp.MaxDepth = 1.0f;
-        vp.TopLeftX = 0;
-        vp.TopLeftY = 0;
+        D3D11_VIEWPORT vp = {0, 0, (float)size.right, (float)size.bottom, 0.0f, 1.0f};
         context->RSSetViewports(1, &vp);
 
         const float clearColor[4] = {0.0f, 0.0f, 0.0f, 1.0f};
         context->ClearRenderTargetView(reflectionRTV, clearColor);
         context->ClearDepthStencilView(reflectionDSV, D3D11_CLEAR_DEPTH, 1.0f, 0);
 
-        // 床の高さを基準に反転させたカメラ行列を作成し、鏡の世界を描画する
-        XMVECTOR mirrorPlane = XMVectorSet(0.0f, 1.0f, 0.0f, -floorHeight);
-        XMMATRIX reflectMatrix = XMMatrixReflect(mirrorPlane);
-        XMMATRIX reflectView = reflectMatrix * mainView;
-
-        // 反転しているため、カリング（背面非表示）の順序を時計回りに逆転させる
+        XMMATRIX reflectView = XMMatrixReflect(XMVectorSet(0.0f, 1.0f, 0.0f, -floorHeight)) * mainView;
         context->RSSetState(gameContext.commonStates.CullClockwise());
         context->OMSetDepthStencilState(gameContext.commonStates.DepthDefault(), 0);
 
         m_stage->RenderWalls(gameContext, torchPos, torch->GetColor(), torch->GetRange(), cameraPos, reflectView, proj);
         m_stage->RenderCeilings(m_ceiling.get(), gameContext, torchPos, cameraPos, reflectView, proj);
-
         torch->DrawDebug(reflectView, proj);
     }
 
-    // メインパス（通常の画面）の描画処理
     ID3D11RenderTargetView* mainRTV = gameContext.deviceResources.GetRenderTargetView();
     ID3D11DepthStencilView* mainDSV = gameContext.deviceResources.GetDepthStencilView();
     context->OMSetRenderTargets(1, &mainRTV, mainDSV);
 
-    D3D11_VIEWPORT mainVp = {};
-    mainVp.Width = (float)size.right;
-    mainVp.Height = (float)size.bottom;
-    mainVp.MinDepth = 0.0f;
-    mainVp.MaxDepth = 1.0f;
-    mainVp.TopLeftX = 0;
-    mainVp.TopLeftY = 0;
+    D3D11_VIEWPORT mainVp = {0, 0, (float)size.right, (float)size.bottom, 0.0f, 1.0f};
     context->RSSetViewports(1, &mainVp);
-
-    // 通常のカリング設定に戻して各オブジェクトを描画
     context->RSSetState(gameContext.commonStates.CullNone());
 
     m_stage->RenderWalls(gameContext, torchPos, torch->GetColor(), torch->GetRange(), cameraPos, mainView, proj);
     torch->DrawDebug(mainView, proj);
-
     m_stage->RenderFloors(m_floor.get(), gameContext, torchPos, cameraPos, mainView, proj);
     m_stage->RenderCeilings(m_ceiling.get(), gameContext, torchPos, cameraPos, mainView, proj);
     m_stage->RenderObjects(gameContext, torchPos, torch->GetColor(), torch->GetRange(), cameraPos, mainView, proj);
 
-    // シェーダーリソースのバインドを解除して安全にリセットする
     ID3D11ShaderResourceView* nullSRV = nullptr;
     context->PSSetShaderResources(4, 1, &nullSRV);
 
-    m_enemy->Render(gameContext, mainView, proj);
+    for (auto& enemy : m_enemies)
+    {
+        enemy->Render(gameContext, mainView, proj);
+    }
+
     m_player->Render(gameContext, mainView, proj);
-    m_miniMap->Render(gameContext);
+    m_uiManager->Render(gameContext, mainView, proj);
 }
 
 /**
- * @brief プレイヤーが死亡（ジャンプスケア演出終了後）したかどうかを取得します。
+ * @brief プレイヤーが死亡したかどうかを取得します。
  * @return プレイヤーが死亡している場合は true を返します。
  */
 bool GameManager::GetIsPlayerDead() const

@@ -1,18 +1,18 @@
 #include "Common.hlsli"
 
 // テクスチャリソース
-Texture2D g_ColorMap : register(t0); // 色画像
-Texture2D g_NormalMap : register(t1); // ノーマルマップ;
-Texture2D g_HeightMap : register(t2); // 高さマップ;
-Texture2D g_AOMap : register(t3); // アンビエントオクルージョンマップ
-Texture2D g_DripMap : register(t4); // 水滴マスク画像
+Texture2D g_ColorMap : register(t0);    // 色画像
+Texture2D g_NormalMap : register(t1);   // ノーマルマップ;
+Texture2D g_HeightMap : register(t2);   // 高さマップ;
+Texture2D g_AOMap : register(t3);       // アンビエントオクルージョンマップ
+Texture2D g_DripMap : register(t4);     // 水滴マスク画像
 
 // 定数
-static const float3 AMBIENT_COLOR = float3(0.05f, 0.05f, 0.05f); // 環境光
-static const float LIGHT_INTENSITY = 2.0f; // 光の強さ
-static const float DRIP_SPEED = 0.5f; // 流れの速度
-static const float SPECULAR_POWER = 32.0f; // 反射の鋭さ
-static const float WET_DARKENING = 0.6f; // 濡れた部分の色沈み込み係数
+static const float3 AMBIENT_COLOR = float3(0.05f, 0.05f, 0.05f);    // 環境光
+static const float LIGHT_INTENSITY = 2.0f;                          // 光の強さ
+static const float DRIP_SPEED = 0.5f;                               // 流れの速度
+static const float SPECULAR_POWER = 32.0f;                          // 反射の鋭さ
+static const float WET_DARKENING = 0.6f;                            // 濡れた部分の色沈み込み係数
 
 float4 PS(VS_OUTPUT input) : SV_TARGET
 {

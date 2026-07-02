@@ -209,12 +209,10 @@ void Enemy::SetCheckpoints(const std::vector<DirectX::XMFLOAT3>& points)
 }
 
 /**
- * @brief A*アルゴリズムを用いて、指定した目的地までの最短経路を計算します
- * 
+ * @brief A*アルゴリズムを用いて、指定した目的地までの最短経路を計算します。
  * @param start 探索の開始座標
  * @param goal 探索の目標座標
  * @param stage グリッド情報を持つステージ情報
- * 
  * @return 目的地に到達するためのワールド座標のリスト。到達不可能な場合は空のリストを返す
  */
 std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, DirectX::XMFLOAT3 goal, const Stage* stage)
@@ -222,12 +220,14 @@ std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, Dir
     std::vector<DirectX::XMFLOAT3> path;
     int startX, startY, goalX, goalY;
 
-    // ワールド座標をグリッド配列のインデックスに変換する
     stage->WorldToGrid(start, startX, startY);
     stage->WorldToGrid(goal, goalX, goalY);
 
-    // 目的地が壁の中であれば経路探索を行わずに終了する
-    if (stage->IsWall(goalX, goalY))
+    // 敵が現在いる階層（フロア）を取得する
+    int floorIdx = stage->GetFloorIndex(start.y);
+
+    // 階層を指定して壁かどうかを判定する
+    if (stage->IsWallForEnemy(floorIdx, goalX, goalY))
         return path;
 
     int width = stage->GetWidth();
@@ -236,14 +236,12 @@ std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, Dir
     int startIndex = GetIndex(startX, startY);
     int goalIndex = GetIndex(goalX, goalY);
 
-    // スタートとゴールが同じマスの場合は移動不要としてゴール地点のみを返す
     if (startIndex == goalIndex)
     {
         path.push_back(goal);
         return path;
     }
 
-    // A*探索用のデータ構造
     std::priority_queue<std::pair<float, int>, std::vector<std::pair<float, int>>, std::greater<std::pair<float, int>>>
         openSet;
     std::unordered_map<int, int> cameFrom;
@@ -252,17 +250,13 @@ std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, Dir
     gScore[startIndex] = 0.0f;
     openSet.push({0.0f, startIndex});
 
-    // 探索方向
     int dx[] = {0, 1, 0, -1};
     int dy[] = {-1, 0, 1, 0};
-
     while (!openSet.empty())
     {
-        // 推定総コストが最も低いノードを取り出す
         int current = openSet.top().second;
         openSet.pop();
 
-        // 目標地点に到達した場合、親ノードを遡って経路を構築する
         if (current == goalIndex)
         {
             int curr = goalIndex;
@@ -273,7 +267,6 @@ std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, Dir
                 path.push_back(stage->GridToWorld(cx, cy));
                 curr = cameFrom[curr];
             }
-            // ゴールからスタートへ逆順に積まれているため、正順に並べ直す
             std::reverse(path.begin(), path.end());
             return path;
         }
@@ -281,30 +274,23 @@ std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, Dir
         int cx = current % width;
         int cy = current / width;
 
-        // 隣接する4マスのコストを評価する
         for (int i = 0; i < 4; ++i)
         {
             int nx = cx + dx[i];
             int ny = cy + dy[i];
 
-            if (stage->IsWall(nx, ny))
+            // 階層を指定して隣接マスの壁判定を行う
+            if (stage->IsWallForEnemy(floorIdx, nx, ny))
                 continue;
 
             int neighbor = GetIndex(nx, ny);
-
-            // 隣接ノードへの実際の移動コスト
             float tentative_g = gScore[current] + 1.0f;
 
-            // 未探索、またはより低コストなルートが見つかった場合に情報を更新する
             if (gScore.find(neighbor) == gScore.end() || tentative_g < gScore[neighbor])
             {
                 cameFrom[neighbor] = current;
                 gScore[neighbor] = tentative_g;
-
-                // マンハッタン距離によるヒューリスティックコスト（推定残り距離）の計算
                 float h = static_cast<float>(std::abs(nx - goalX) + std::abs(ny - goalY));
-
-                // 実コストと推定コストの合計値を優先度としてキューに追加する
                 openSet.push({tentative_g + h, neighbor});
             }
         }
@@ -325,13 +311,18 @@ bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
     if (!player)
         return false;
 
+    // プレイヤーが別の階層にいる場合は、視界判定を無効にする
+    if (stage->GetFloorIndex(m_position.y) != stage->GetFloorIndex(player->GetPosition().y))
+    {
+        return false;
+    }
+
     DirectX::XMFLOAT3 pPos = player->GetPosition();
     float dx = pPos.x - m_position.x;
     float dy = pPos.y - m_position.y;
     float dz = pPos.z - m_position.z;
     float distSq = dx * dx + dy * dy + dz * dz;
 
-    // 定義された視界距離よりも遠ければ見えないものとする
     if (distSq > SIGHT_RANGE * SIGHT_RANGE)
         return false;
 
@@ -339,26 +330,25 @@ bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
     if (dist == 0.0f)
         return true;
 
-    // プレイヤーへの方向ベクトルと、自身の向いている方向ベクトルの内積を計算する
     float dirX = dx / dist;
     float dirZ = dz / dist;
     float forwardX = sin(m_yaw);
     float forwardZ = cos(m_yaw);
     float dotProduct = (dirX * forwardX) + (dirZ * forwardZ);
-
-    // 視界の角度を制限するためのしきい値を計算する
     float halfAngleRad = DirectX::XMConvertToRadians(SIGHT_ANGLE * 0.5f);
     float threshold = cos(halfAngleRad);
 
-    // プレイヤーが視界角の扇形の中に収まっているか判定する
+    // 指定された角度の範囲内にプレイヤーがいるか確認する
     if (dotProduct >= threshold)
     {
-        // レイキャストを用いて、敵の目線からプレイヤーのカメラ位置の間に壁がないかを調べる
         DirectX::XMFLOAT3 eyePos = DirectX::XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z);
-        DirectX::XMFLOAT3 targetPos = player->GetCameraPosition();
-        if (stage->RayCastWall(eyePos, targetPos))
-            return false;
+        DirectX::XMFLOAT3 targetPos = player->GetCamera()->GetPosition();
 
+        // 間に壁がないかレイキャストでチェックする
+        if (stage->RayCastWall(eyePos, targetPos))
+        {
+            return false;
+        }
         return true;
     }
     return false;

@@ -1,7 +1,7 @@
-//--------------------------------------------------------------------------------------
-// File: BaseScene.h
+ï»¿//--------------------------------------------------------------------------------------
+// File: StageEditorScene.h
 //
-// V‹KƒV[ƒ“ì¬‚ÌŒ³‚É‚·‚éƒtƒ@ƒCƒ‹
+// æ–°è¦ã‚·ãƒ¼ãƒ³ä½œæˆæ™‚ã®å…ƒã«ã™ã‚‹ãƒ•ã‚¡ã‚¤ãƒ«
 //
 // Date: 2026.4.13
 // Author: Hideyasu Imase
@@ -12,18 +12,23 @@
 #include "GameContext.h"
 #include "../SceneId.h"
 
-class BaseScene : public Imase::SceneBase<SceneId, GameContext>
+#include "Scene/StageEditor/StageEditor.h"
+
+class StageEditorScene : public Imase::SceneBase<SceneId, GameContext>
 {
 public:
 
-	// XV
+	// æ›´æ–°
 	void Update(Imase::ISceneController<SceneId>& sceneController, GameContext& gameContext) override;
 
-	// •`‰æ
+	// æç”»
 	void Render(GameContext& gameContext) override;
 
-	// ƒV[ƒ“Ø‚è‘Ö‚¦‚ÉŒÄ‚Ño‚³‚ê‚éŠÖ”
+	// ã‚·ãƒ¼ãƒ³åˆ‡ã‚Šæ›¿ãˆæ™‚ã«å‘¼ã³å‡ºã•ã‚Œã‚‹é–¢æ•°
 	void OnEnter(GameContext& gameContext) override;
+
+private:
+	std::unique_ptr<StageEditor> m_stageEditor;
 
 };
 

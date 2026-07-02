@@ -1,0 +1,34 @@
+﻿{
+  "maps": [
+    {
+      "name": "Tower of Despair",
+      "csvPaths": [
+        "Resources/Map/1F.csv",
+        "Resources/Map/2F.csv"
+      ],
+      "playerStart": {
+        "x": 4.0,
+        "y": 0.0,
+        "z": -4.0
+      },
+      "playerStartYaw": 0.0,
+      "enemyStart": {
+        "x": 36.0,
+        "y": 0.0,
+        "z": -4.0
+      },
+      "enemyCheckpoints": [
+        {
+          "x": 4.0,
+          "y": 0.0,
+          "z": -4.0
+        },
+        {
+          "x": 36.0,
+          "y": 0.0,
+          "z": -36.0
+        }
+      ]
+    }
+  ]
+}

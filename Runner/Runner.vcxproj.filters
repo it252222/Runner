@@ -52,9 +52,6 @@
     <ClCompile Include="Scene\GameScene\Game\Inventory.cpp">
       <Filter>Scene\GamesScene\Game</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\GameScene\Game\Player.cpp">
-      <Filter>Scene\GamesScene\Game</Filter>
-    </ClCompile>
     <ClCompile Include="Scene\GameScene\Game\Stage.cpp">
       <Filter>Scene\GamesScene\Game</Filter>
     </ClCompile>
@@ -79,6 +76,24 @@
     </ClCompile>
     <ClCompile Include="Scene\ResultScene\ResulutScene.cpp">
       <Filter>Scene\ResultScene</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\Player\Player.cpp">
+      <Filter>Scene\GamesScene\Game\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\UI\UIManager.cpp">
+      <Filter>Scene\GamesScene\Game\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\UI\StaminaUI.cpp">
+      <Filter>Scene\GamesScene\Game\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\Player\Camera.cpp">
+      <Filter>Scene\GamesScene\Game\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\StageEditor\StageEditorScene.cpp">
+      <Filter>Scene\StageEditor</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\StageEditor\StageEditor.cpp">
+      <Filter>Scene\StageEditor</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -140,9 +155,6 @@
     <ClInclude Include="Scene\GameScene\Game\Inventory.h">
       <Filter>Scene\GamesScene\Game</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\GameScene\Game\Player.h">
-      <Filter>Scene\GamesScene\Game</Filter>
-    </ClInclude>
     <ClInclude Include="Scene\GameScene\Game\Stage.h">
       <Filter>Scene\GamesScene\Game</Filter>
     </ClInclude>
@@ -167,6 +179,27 @@
     </ClInclude>
     <ClInclude Include="Scene\ResultScene\ResulutScene.h">
       <Filter>Scene\ResultScene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\Player\Player.h">
+      <Filter>Scene\GamesScene\Game\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\UI\UIManager.h">
+      <Filter>Scene\GamesScene\Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\UI\StaminaUI.h">
+      <Filter>Scene\GamesScene\Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\Player\Camera.h">
+      <Filter>Scene\GamesScene\Game\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\MapData.h">
+      <Filter>Scene\GamesScene\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\StageEditor\StageEditorScene.h">
+      <Filter>Scene\StageEditor</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\StageEditor\StageEditor.h">
+      <Filter>Scene\StageEditor</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -230,6 +263,12 @@
     <Filter Include="Scene\ResultScene">
       <UniqueIdentifier>{bcfa8086-7c33-4f84-b032-fe58fff22c44}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Scene\GamesScene\Game\Player">
+      <UniqueIdentifier>{6630a533-abf3-4bcc-8915-af3480fb3f86}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\StageEditor">
+      <UniqueIdentifier>{f14a58dc-cb17-4f7d-a060-7b30af2c4bc9}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Shaders\FloorPS.hlsl">
@@ -251,6 +290,12 @@
       <Filter>Shaders</Filter>
     </FxCompile>
     <FxCompile Include="Shaders\ParticlePS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\StaminaVS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\StaminaPS.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
   </ItemGroup>

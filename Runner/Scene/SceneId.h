@@ -16,5 +16,6 @@ enum class SceneId : uint8_t
 	TitleScene, 
 	GamesScene, 
 	ResultScene,
+    StageEditorScene,
 	SceneB,
 };

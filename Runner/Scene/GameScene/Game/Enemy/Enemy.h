@@ -1,6 +1,6 @@
 ﻿#pragma once
 #include "GameContext.h"
-#include "../Player.h"
+#include "../Player/Player.h"
 #include "../Stage.h"
 #include "EnemyAnimator.h"
 #include <vector>
