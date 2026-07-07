@@ -12,6 +12,9 @@
 #include "GameContext.h"
 #include "../SceneId.h"
 
+	#include <SimpleMath.h> // もし無ければ上部に追加してください
+#include "SdkmeshTest.h"
+
 class SceneB : public Imase::SceneBase<SceneId, GameContext>
 {
 public:
@@ -24,6 +27,14 @@ public:
 
 	// シーン切り替え時に呼び出される関数
 	void OnEnter(GameContext& gameContext) override;
+
+
+
+    // （SceneBクラスの中に以下を追加）
+private:
+    DirectX::SimpleMath::Vector3 m_cameraPos = {0.0f, 1.0f, -3.0f};
+    float m_cameraYaw = 0.0f;
+    float m_cameraPitch = 0.0f;
 
 };
 

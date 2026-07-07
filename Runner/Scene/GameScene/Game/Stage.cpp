@@ -10,18 +10,10 @@
 
 using namespace DirectX;
 
-/**
- * @brief Stageクラスのコンストラクタ。内部のサイズ変数を初期化します。
- */
 Stage::Stage()
 {
 }
 
-/**
- * @brief 複数のCSVファイルから多層マップデータを読み込み、壁や斜めの階段などの空間を構築します。
- * @param context ゲーム全体の共有データ
- * @param csvPaths 読み込む各階層のCSVファイルパスのリスト
- */
 void Stage::Initialize(GameContext& context, const std::vector<std::string>& csvPaths)
 {
     auto device = context.deviceResources.GetD3DDevice();
@@ -59,17 +51,17 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
     if (m_grid3D.empty())
         return;
 
-    m_depth = m_grid3D.size();
+    m_depth = static_cast<int>(m_grid3D.size());
     m_height = 0;
     m_width = 0;
     for (const auto& grid : m_grid3D)
     {
-        if (grid.size() > m_height)
-            m_height = grid.size();
+        if (static_cast<int>(grid.size()) > m_height)
+            m_height = static_cast<int>(grid.size());
         for (const auto& row : grid)
         {
-            if (row.size() > m_width)
-                m_width = row.size();
+            if (static_cast<int>(row.size()) > m_width)
+                m_width = static_cast<int>(row.size());
         }
     }
 
@@ -77,9 +69,7 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
     {
         grid.resize(m_height);
         for (auto& row : grid)
-        {
             row.resize(m_width, TILE_NONE);
-        }
     }
 
     float halfSize = WALL_SIZE / 2.0f;
@@ -242,69 +232,66 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
     }
 }
 
-/**
- * @brief マップ全体の壁を描画します。
- * @param gameContext ゲーム全体の共有データ
- * @param torchPos 松明のワールド座標
- * @param torchColor 松明の光の色
- * @param torchRange 松明の光が届く範囲
- * @param cameraPos 現在のカメラのワールド座標
- * @param view カメラのビュー行列
- * @param proj カメラのプロジェクション行列
- */
 void Stage::RenderWalls(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
                         const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
                         DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
 {
+    int playerFloor = GetFloorIndex(cameraPos.y);
     for (const auto& transform : m_wallTransforms)
+    {
+        if (std::abs(GetFloorIndex(transform._42) - playerFloor) > 1)
+            continue;
+        float dx = transform._41 - cameraPos.x, dz = transform._43 - cameraPos.z;
+        if (dx * dx + dz * dz > 40.0f * 40.0f)
+            continue;
         m_wallResource->Render(gameContext, torchPos, torchColor, torchRange, cameraPos, view, proj,
                                XMLoadFloat4x4(&transform));
+    }
 }
 
-/**
- * @brief マップ全体の床および斜めの階段を描画します。
- * @param floor 描画処理を行う床オブジェクト
- * @param gameContext ゲーム全体の共有データ
- * @param torchPos 松明のワールド座標
- * @param cameraPos 現在のカメラのワールド座標
- * @param view カメラのビュー行列
- * @param proj カメラのプロジェクション行列
- */
 void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
-                         const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
+                         const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
+                         ID3D11ShaderResourceView* reflectionSRV)
 {
+    int playerFloor = GetFloorIndex(cameraPos.y);
     for (const auto& transform : m_floorTransforms)
-        floor->Render(gameContext, torchPos, {1, 1, 1}, 10.0f, cameraPos, view, proj, XMLoadFloat4x4(&transform));
+    {
+        if (std::abs(GetFloorIndex(transform._42) - playerFloor) > 1)
+            continue;
+        float dx = transform._41 - cameraPos.x, dz = transform._43 - cameraPos.z;
+        if (dx * dx + dz * dz > 40.0f * 40.0f)
+            continue;
+        floor->Render(gameContext, torchPos, {1, 1, 1}, 10.0f, cameraPos, view, proj, XMLoadFloat4x4(&transform),
+                      reflectionSRV);
+    }
     for (const auto& transform : m_stairTransforms)
-        floor->Render(gameContext, torchPos, {1, 1, 1}, 10.0f, cameraPos, view, proj, XMLoadFloat4x4(&transform));
+    {
+        if (std::abs(GetFloorIndex(transform._42) - playerFloor) > 1)
+            continue;
+        float dx = transform._41 - cameraPos.x, dz = transform._43 - cameraPos.z;
+        if (dx * dx + dz * dz > 40.0f * 40.0f)
+            continue;
+        floor->Render(gameContext, torchPos, {1, 1, 1}, 10.0f, cameraPos, view, proj, XMLoadFloat4x4(&transform),
+                      reflectionSRV);
+    }
 }
 
-/**
- * @brief マップ全体の天井を描画します。
- * @param ceiling 描画処理を行う天井オブジェクト
- * @param gameContext ゲーム全体の共有データ
- * @param torchPos 松明のワールド座標
- * @param cameraPos 現在のカメラのワールド座標
- * @param view カメラのビュー行列
- * @param proj カメラのプロジェクション行列
- */
 void Stage::RenderCeilings(Floor* ceiling, GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
                            const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
 {
+    int playerFloor = GetFloorIndex(cameraPos.y);
     for (const auto& transform : m_ceilingTransforms)
-        ceiling->Render(gameContext, torchPos, {1, 1, 1}, 10.0f, cameraPos, view, proj, XMLoadFloat4x4(&transform));
+    {
+        if (std::abs(GetFloorIndex(transform._42 - CEILING_HEIGHT + FLOOR_HEIGHT) - playerFloor) > 1)
+            continue;
+        float dx = transform._41 - cameraPos.x, dz = transform._43 - cameraPos.z;
+        if (dx * dx + dz * dz > 40.0f * 40.0f)
+            continue;
+        ceiling->Render(gameContext, torchPos, {1, 1, 1}, 10.0f, cameraPos, view, proj, XMLoadFloat4x4(&transform),
+                        nullptr);
+    }
 }
 
-/**
- * @brief マップ上に配置された棚や金塊などのオブジェクトを描画します。
- * @param gameContext ゲーム全体の共有データ
- * @param torchPos 松明のワールド座標
- * @param torchColor 松明の光の色
- * @param torchRange 松明の光が届く範囲
- * @param cameraPos 現在のカメラのワールド座標
- * @param view カメラのビュー行列
- * @param proj カメラのプロジェクション行列
- */
 void Stage::RenderObjects(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
                           const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
                           DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
@@ -317,25 +304,46 @@ void Stage::RenderObjects(GameContext& gameContext, const DirectX::XMFLOAT3& tor
 
 /**
  * @brief プレイヤーや敵が壁と衝突しているかを判定します。
- * @param playerSphere 判定対象の境界球
- * @return 衝突していれば true を返します。
  */
 bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) const
 {
+    float footY = playerSphere.Center.y - playerSphere.Radius;
+    float headY = playerSphere.Center.y + playerSphere.Radius;
+
     for (const auto& box : m_wallColliders)
+    {
         if (box.Intersects(playerSphere))
+        {
+            float wallTopY = box.Center.y + box.Extents.y;
+            float wallBottomY = box.Center.y - box.Extents.y;
+
+            // ★完全修正: 壁の上面が、足元から1.2m以内であれば乗り越える（階段の段差解消）
+            if (wallTopY <= footY + 1.2f)
+                continue;
+
+            // ★完全修正: 壁の底面が、頭より上にあればすり抜ける（上の階の壁との衝突回避）
+            if (wallBottomY >= headY - 0.2f)
+                continue;
+
             return true;
+        }
+    }
+
     for (const auto& shelf : m_shelves)
+    {
         if (shelf->GetCollider().Intersects(playerSphere))
+        {
+            float shelfTopY = shelf->GetCollider().Center.y + shelf->GetCollider().Extents.y;
+            if (shelfTopY <= footY + 1.2f)
+                continue;
             return true;
+        }
+    }
     return false;
 }
 
 /**
- * @brief プレイヤーや敵が床、または階段のスロープと衝突しているかを判定し、その高さを取得します。
- * @param playerSphere 判定対象の境界球
- * @param outGroundY 衝突した床または斜面の最も高いY座標が格納されます
- * @return 衝突していれば true を返します。
+ * @brief プレイヤーや敵が床、または階段のスロープと衝突しているかを判定します。
  */
 bool Stage::CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, float& outGroundY) const
 {
@@ -363,18 +371,14 @@ bool Stage::CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, flo
         {
             for (int xOffset = -1; xOffset <= 1; ++xOffset)
             {
-                int checkX = gridX + xOffset;
-                int checkY = gridY + yOffset;
+                int checkX = gridX + xOffset, checkY = gridY + yOffset;
                 int tile = GetTile(f, checkX, checkY);
 
                 if (tile >= TILE_STAIRS_N && tile <= TILE_STAIRS_W)
                 {
-                    float cx = checkX * WALL_SIZE;
-                    float cz = -(checkY * WALL_SIZE);
+                    float cx = checkX * WALL_SIZE, cz = -(checkY * WALL_SIZE);
                     float baseHeight = FLOOR_HEIGHT + f * FLOOR_SPACING;
-
-                    float localX = playerSphere.Center.x - cx;
-                    float localZ = playerSphere.Center.z - cz;
+                    float localX = playerSphere.Center.x - cx, localZ = playerSphere.Center.z - cz;
 
                     if (std::abs(localX) > 2.6f || std::abs(localZ) > 2.6f)
                         continue;
@@ -395,7 +399,6 @@ bool Stage::CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, flo
                         heightRatio = 1.0f;
 
                     float stairY = baseHeight + heightRatio * FLOOR_SPACING;
-
                     bool isOnStairs = false;
                     if ((tile == TILE_STAIRS_N || tile == TILE_STAIRS_S) && std::abs(localX) < 2.2f)
                         isOnStairs = true;
@@ -405,7 +408,6 @@ bool Stage::CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, flo
                     if (isOnStairs)
                     {
                         float playerFootY = playerSphere.Center.y - playerSphere.Radius;
-
                         if (stairY <= playerFootY + 0.8f && stairY >= playerFootY - 1.5f)
                         {
                             if (stairY > maxY)
@@ -425,12 +427,6 @@ bool Stage::CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, flo
     return hit;
 }
 
-/**
- * @brief 点から点の間に壁が存在するかをレイキャストを用いて判定します。
- * @param start レイの開始座標
- * @param end レイの終了座標
- * @return 途中に壁が存在すれば true を返します。
- */
 bool Stage::RayCastWall(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3& end) const
 {
     DirectX::XMVECTOR vStart = DirectX::XMLoadFloat3(&start);
@@ -439,7 +435,6 @@ bool Stage::RayCastWall(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3&
 
     if (length <= 0.0001f)
         return false;
-
     DirectX::XMVECTOR vDirNorm = DirectX::XMVectorDivide(vDir, DirectX::XMVectorReplicate(length));
 
     for (const auto& box : m_wallColliders)
@@ -451,11 +446,6 @@ bool Stage::RayCastWall(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3&
     return false;
 }
 
-/**
- * @brief 与えられたワールドのY座標から、現在いる階層のインデックスを計算します。
- * @param worldY 判定するワールドのY座標
- * @return 階層のインデックス
- */
 int Stage::GetFloorIndex(float worldY) const
 {
     int f = static_cast<int>(std::round((worldY - FLOOR_HEIGHT) / FLOOR_SPACING));
@@ -466,13 +456,6 @@ int Stage::GetFloorIndex(float worldY) const
     return f;
 }
 
-/**
- * @brief 指定された階層とグリッド座標のタイルIDを取得します。
- * @param floorIdx 階層のインデックス
- * @param x グリッドのX座標
- * @param y グリッドのY座標
- * @return タイルのID。範囲外の場合は-1を返します。
- */
 int Stage::GetTile(int floorIdx, int x, int y) const
 {
     if (floorIdx < 0 || floorIdx >= m_depth || x < 0 || x >= m_width || y < 0 || y >= m_height)
@@ -480,37 +463,18 @@ int Stage::GetTile(int floorIdx, int x, int y) const
     return m_grid3D[floorIdx][y][x];
 }
 
-/**
- * @brief 敵の移動経路探索において、指定されたマスが侵入不可であるかを判定します。
- * @param floorIdx 階層のインデックス
- * @param x グリッドのX座標
- * @param y グリッドのY座標
- * @return 侵入不可であれば true を返します。
- */
 bool Stage::IsWallForEnemy(int floorIdx, int x, int y) const
 {
     int tile = GetTile(floorIdx, x, y);
-    return tile == TILE_WALL || (tile >= TILE_STAIRS_N && tile <= TILE_STAIRS_W) || tile == -1;
+    return tile == TILE_WALL || tile == -1;
 }
 
-/**
- * @brief ワールド座標からステージのグリッド座標へ変換します。
- * @param worldPos 変換元のワールド座標
- * @param gridX 変換結果のグリッドX座標
- * @param gridY 変換結果のグリッドY座標
- */
 void Stage::WorldToGrid(const DirectX::XMFLOAT3& worldPos, int& gridX, int& gridY) const
 {
     gridX = static_cast<int>(std::round(worldPos.x / WALL_SIZE));
     gridY = static_cast<int>(std::round(-worldPos.z / WALL_SIZE));
 }
 
-/**
- * @brief ステージのグリッド座標からワールド空間の中心座標へ変換します。
- * @param gridX 変換元のグリッドX座標
- * @param gridY 変換元のグリッドY座標
- * @return 変換されたワールド座標
- */
 DirectX::XMFLOAT3 Stage::GridToWorld(int gridX, int gridY) const
 {
     return DirectX::XMFLOAT3(gridX * WALL_SIZE, 0.0f, -gridY * WALL_SIZE);

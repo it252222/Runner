@@ -35,6 +35,11 @@ void GameManager::Initialize(GameContext& gameContext)
     m_ceiling->Initialize(gameContext.deviceResources.GetD3DDevice(), gameContext.deviceResources.GetD3DDeviceContext(),
                           true);
 
+    m_reflectionMap = std::make_unique<ReflectionMap>();
+    m_reflectionMap->Initialize(gameContext.deviceResources.GetD3DDevice(),
+                                gameContext.deviceResources.GetOutputSize().right,
+                                gameContext.deviceResources.GetOutputSize().bottom);
+
     m_torch = std::make_unique<Torch>();
     m_torch->Initialize(gameContext);
 
@@ -181,39 +186,31 @@ void GameManager::Render(GameContext& gameContext)
     Torch* torch = m_player->GetTorch();
     DirectX::XMFLOAT3 torchPos = torch->GetPosition();
 
-    float floorHeight = -2.0f;
-    ID3D11RenderTargetView* reflectionRTV = m_floor->GetReflectionRTV();
-    ID3D11DepthStencilView* reflectionDSV = m_floor->GetReflectionDSV();
-    if (reflectionRTV && reflectionDSV)
-    {
-        context->OMSetRenderTargets(1, &reflectionRTV, reflectionDSV);
-        D3D11_VIEWPORT vp = {0, 0, (float)size.right, (float)size.bottom, 0.0f, 1.0f};
-        context->RSSetViewports(1, &vp);
+    // プレイヤーが現在いる階層の床の高さを動的に計算する
+    int floorIdx = m_stage->GetFloorIndex(cameraPos.y);
+    float currentFloorHeight = -2.0f + floorIdx * 4.0f;
 
-        const float clearColor[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-        context->ClearRenderTargetView(reflectionRTV, clearColor);
-        context->ClearDepthStencilView(reflectionDSV, D3D11_CLEAR_DEPTH, 1.0f, 0);
+    // 鏡面反射の世界の描画処理
+    m_reflectionMap->Bind(gameContext);
+    XMMATRIX reflectView = m_reflectionMap->GetReflectionViewMatrix(mainView, currentFloorHeight);
 
-        XMMATRIX reflectView = XMMatrixReflect(XMVectorSet(0.0f, 1.0f, 0.0f, -floorHeight)) * mainView;
-        context->RSSetState(gameContext.commonStates.CullClockwise());
-        context->OMSetDepthStencilState(gameContext.commonStates.DepthDefault(), 0);
+    context->RSSetState(gameContext.commonStates.CullClockwise());
+    context->OMSetDepthStencilState(gameContext.commonStates.DepthDefault(), 0);
 
-        m_stage->RenderWalls(gameContext, torchPos, torch->GetColor(), torch->GetRange(), cameraPos, reflectView, proj);
-        m_stage->RenderCeilings(m_ceiling.get(), gameContext, torchPos, cameraPos, reflectView, proj);
-        torch->DrawDebug(reflectView, proj);
-    }
+    m_stage->RenderWalls(gameContext, torchPos, torch->GetColor(), torch->GetRange(), cameraPos, reflectView, proj);
+    m_stage->RenderCeilings(m_ceiling.get(), gameContext, torchPos, cameraPos, reflectView, proj);
+    torch->DrawDebug(reflectView, proj);
 
-    ID3D11RenderTargetView* mainRTV = gameContext.deviceResources.GetRenderTargetView();
-    ID3D11DepthStencilView* mainDSV = gameContext.deviceResources.GetDepthStencilView();
-    context->OMSetRenderTargets(1, &mainRTV, mainDSV);
+    m_reflectionMap->Unbind(gameContext);
 
-    D3D11_VIEWPORT mainVp = {0, 0, (float)size.right, (float)size.bottom, 0.0f, 1.0f};
-    context->RSSetViewports(1, &mainVp);
+    // 通常の画面の描画処理
     context->RSSetState(gameContext.commonStates.CullNone());
 
     m_stage->RenderWalls(gameContext, torchPos, torch->GetColor(), torch->GetRange(), cameraPos, mainView, proj);
     torch->DrawDebug(mainView, proj);
-    m_stage->RenderFloors(m_floor.get(), gameContext, torchPos, cameraPos, mainView, proj);
+
+    // 生成した反射テクスチャを床に渡して描画する
+    m_stage->RenderFloors(m_floor.get(), gameContext, torchPos, cameraPos, mainView, proj, m_reflectionMap->GetSRV());
     m_stage->RenderCeilings(m_ceiling.get(), gameContext, torchPos, cameraPos, mainView, proj);
     m_stage->RenderObjects(gameContext, torchPos, torch->GetColor(), torch->GetRange(), cameraPos, mainView, proj);
 

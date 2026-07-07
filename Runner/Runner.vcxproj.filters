@@ -95,6 +95,19 @@
     <ClCompile Include="Scene\StageEditor\StageEditor.cpp">
       <Filter>Scene\StageEditor</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\Stage\ReflectionMap.cpp">
+      <Filter>Scene\GamesScene\Game\Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="TextRenderer.cpp" />
+    <ClCompile Include="Scene\TitleScene\Button.cpp">
+      <Filter>Scene\TitleScene</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\TitleScene\Title.cpp">
+      <Filter>Scene\TitleScene</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\SceneB\SdkmeshTest.cpp">
+      <Filter>Scene\SceneB</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game.h" />
@@ -201,6 +214,19 @@
     <ClInclude Include="Scene\StageEditor\StageEditor.h">
       <Filter>Scene\StageEditor</Filter>
     </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\Stage\ReflectionMap.h">
+      <Filter>Scene\GamesScene\Game\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="TextRenderer.h" />
+    <ClInclude Include="Scene\TitleScene\Button.h">
+      <Filter>Scene\TitleScene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\TitleScene\Title.h">
+      <Filter>Scene\TitleScene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\SceneB\SdkmeshTest.h">
+      <Filter>Scene\SceneB</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="resource.rc" />
@@ -268,6 +294,9 @@
     </Filter>
     <Filter Include="Scene\StageEditor">
       <UniqueIdentifier>{f14a58dc-cb17-4f7d-a060-7b30af2c4bc9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\GamesScene\Game\Stage">
+      <UniqueIdentifier>{4c64c149-8482-41e9-8e53-ab83789f44f5}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

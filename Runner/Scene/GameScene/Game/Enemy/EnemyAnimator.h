@@ -38,7 +38,9 @@ private:
     std::unique_ptr<DirectX::Model> m_model;
     std::unique_ptr<DX::AnimationSDKMESH> m_animation;
 
-    // Animation::Apply() が生成するSkinMatrix
+    // 計算用行列バッファ群
+    std::vector<DirectX::XMMATRIX> m_localBones;
+    std::vector<DirectX::XMMATRIX> m_absoluteBones;
     std::vector<DirectX::XMMATRIX> m_skinTransforms;
 
     //----------------------------------------
@@ -49,9 +51,6 @@ private:
 
     Microsoft::WRL::ComPtr<ID3D11InputLayout> m_inputLayout;
 
-    //----------------------------------------
-    // Parameters
-    //----------------------------------------
-    float m_sightRange = 7.0f;
-    float m_sightAngle = 90.0f;
+    float m_sightRange;
+    float m_sightAngle;
 };

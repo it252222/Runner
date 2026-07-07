@@ -13,7 +13,10 @@ using namespace DirectX::SimpleMath;
 /**
  * @brief StageEditorクラスのコンストラクタ。内部のカメラ座標を初期化します。
  */
-StageEditor::StageEditor() : m_cameraPos(0.0f, 0.0f)
+StageEditor::StageEditor() 
+    : m_cameraPos(0.0f, 0.0f)
+    , m_font(nullptr)
+    , m_blankTexture(nullptr)
 {
 }
 
@@ -29,30 +32,21 @@ void StageEditor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 
     CreateBlankTexture(device);
 
-    // ==========================================
-    // ★修正：事前チェックを廃止し、try-catchで直接ロードを試みる最も確実な方法に変更
-    // ==========================================
-    const wchar_t* fontPaths[] = {L"Resources/Fonts/SegoeUI_18.spritefont",
+    const wchar_t* fontPaths[] = {L"Resources/font/SegoeUI_18.spritefont",
                                   L"Resources/SegoeUI_18.spritefont",
                                   L"SegoeUI_18.spritefont",
-                                  L"Resources/Fonts/meiryo.spritefont",
-                                  L"Resources/Fonts/consolas.spritefont",
-                                  L"Resources/Fonts/arial.spritefont",
+                                  L"Resources/font/meiryo.spritefont",
+                                  L"Resources/font/consolas.spritefont",
+                                  L"Resources/font/arial.spritefont",
                                   L"Resources/meiryo.spritefont",
                                   L"meiryo.spritefont"};
 
-    m_font.reset();
     for (const auto& path : fontPaths)
     {
-        try
+        if (std::filesystem::exists(path))
         {
-            // 読み込みに成功したらループを抜ける
             m_font = std::make_unique<SpriteFont>(device, path);
             break;
-        }
-        catch (...)
-        {
-            // 読み込みに失敗したらエラーを握り潰し、次のパスを試す
         }
     }
 
@@ -320,7 +314,7 @@ void StageEditor::ResizeMap()
 }
 
 /**
- * @brief マウス操作やサイドバーのUI入力、カメラ移動、敵の配置などを更新します。
+ * @brief マウス操作やサイドバーのUI入力、カメラ移動、敵の配置と削除などを更新します。
  * @param context ゲーム全体の共有データ
  */
 void StageEditor::Update(GameContext& context)
@@ -403,6 +397,17 @@ void StageEditor::Update(GameContext& context)
             {
                 m_editorEnemies.push_back(EditorEnemyData());
                 m_currentEnemyIdx = static_cast<int>(m_editorEnemies.size()) - 1;
+            }
+            if (my >= ey + 60 && my <= ey + 85)
+            {
+                if (!m_editorEnemies.empty())
+                {
+                    m_editorEnemies.erase(m_editorEnemies.begin() + m_currentEnemyIdx);
+                    if (m_editorEnemies.empty())
+                        m_editorEnemies.push_back(EditorEnemyData());
+                    if (m_currentEnemyIdx >= static_cast<int>(m_editorEnemies.size()))
+                        m_currentEnemyIdx = static_cast<int>(m_editorEnemies.size()) - 1;
+                }
             }
         }
     }
@@ -552,8 +557,9 @@ void StageEditor::Render(GameContext& context)
     for (size_t i = 0; i < m_editorEnemies.size(); ++i)
     {
         const auto& e = m_editorEnemies[i];
-        Color eColor =
-            (static_cast<int>(i) == m_currentEnemyIdx) ? Color(1.0f, 0.0f, 0.0f, 1.0f) : Color(0.5f, 0.0f, 0.0f, 0.5f);
+        bool isSelected = (static_cast<int>(i) == m_currentEnemyIdx);
+
+        Color eColor = isSelected ? Color(1.0f, 0.0f, 0.0f, 1.0f) : Color(0.3f, 0.0f, 0.0f, 0.3f);
 
         if (e.hasStart)
         {
@@ -563,6 +569,12 @@ void StageEditor::Render(GameContext& context)
                 float gridX = e.startPos.x / 4.0f;
                 float gridY = -e.startPos.z / 4.0f;
                 Vector2 pos = Vector2(gridX * m_zoom, gridY * m_zoom) - m_cameraPos + screenCenter;
+
+                if (isSelected)
+                {
+                    m_spriteBatch->Draw(m_blankTexture.Get(), pos - Vector2(2, 2), nullptr, Colors::White, 0.0f,
+                                        Vector2::Zero, innerScale + Vector2(4, 4));
+                }
 
                 m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, eColor, 0.0f, Vector2::Zero, innerScale);
                 if (m_font)
@@ -580,8 +592,14 @@ void StageEditor::Render(GameContext& context)
                 float gridY = -cp.z / 4.0f;
                 Vector2 pos = Vector2(gridX * m_zoom, gridY * m_zoom) - m_cameraPos + screenCenter;
 
-                Color cpColor = (static_cast<int>(i) == m_currentEnemyIdx) ? Color(1.0f, 0.0f, 1.0f, 1.0f)
-                                                                           : Color(0.5f, 0.0f, 0.5f, 0.5f);
+                Color cpColor = isSelected ? Color(1.0f, 0.0f, 1.0f, 1.0f) : Color(0.3f, 0.0f, 0.3f, 0.3f);
+
+                if (isSelected)
+                {
+                    m_spriteBatch->Draw(m_blankTexture.Get(), pos - Vector2(2, 2), nullptr, Colors::White, 0.0f,
+                                        Vector2::Zero, innerScale + Vector2(4, 4));
+                }
+
                 m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, cpColor, 0.0f, Vector2::Zero, innerScale);
                 if (m_font)
                     m_font->DrawString(m_spriteBatch.get(), std::to_wstring(cpNum).c_str(), pos + Vector2(2, 2),
@@ -596,15 +614,16 @@ void StageEditor::Render(GameContext& context)
     m_spriteBatch->Draw(m_blankTexture.Get(), Vector2(sidebarX, 0), nullptr, Color(0.1f, 0.1f, 0.1f, 0.95f), 0.0f,
                         Vector2::Zero, Vector2(sidebarWidth, screenH));
 
-    auto DrawButton = [&](float y, const wchar_t* text, bool highlight = false, float textOffsetX = 20.0f)
+// Render 関数の修正例
+auto DrawButton = [&](float y, const wchar_t* text, bool highlight = false, float textOffsetX = 20.0f) 
     {
-        Color bgColor = highlight ? Color(0.3f, 0.5f, 0.8f, 1.0f) : Color(0.3f, 0.3f, 0.3f, 1.0f);
-        m_spriteBatch->Draw(m_blankTexture.Get(), Vector2(sidebarX + 10, y), nullptr, bgColor, 0.0f, Vector2::Zero,
-                            Vector2(sidebarWidth - 20, 25));
-        if (m_font)
-            m_font->DrawString(m_spriteBatch.get(), text, Vector2(sidebarX + textOffsetX, y + 4), Colors::White);
-    };
-
+    Color bgColor = highlight ? Color(0.3f, 0.5f, 0.8f, 1.0f) : Color(0.3f, 0.3f, 0.3f, 1.0f);
+    m_spriteBatch->Draw(m_blankTexture.Get(), Vector2(sidebarX + 10, y), nullptr, bgColor, 0.0f, Vector2::Zero, Vector2(sidebarWidth - 20, 25));
+    
+    // ★ ここでチェックを追加！
+    if (m_font) 
+        m_font->DrawString(m_spriteBatch.get(), text, Vector2(sidebarX + textOffsetX, y + 4), Colors::White);
+};
     DrawButton(20, L"[S] Save to JSON & CSV", false);
     DrawButton(55, L"[N] Add New Floor", false);
 
@@ -659,6 +678,7 @@ void StageEditor::Render(GameContext& context)
     std::wstring eText = L"[<] Enemy " + std::to_wstring(m_currentEnemyIdx + 1) + L" [>]";
     DrawButton(ey, eText.c_str(), false);
     DrawButton(ey + 30, L"[+] Add New Enemy", false);
+    DrawButton(ey + 60, L"[-] Delete Enemy", false);
 
     m_spriteBatch->End();
 }

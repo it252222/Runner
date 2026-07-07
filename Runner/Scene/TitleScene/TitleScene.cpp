@@ -16,20 +16,25 @@ void TitleScene::Update(Imase::ISceneController<SceneId>& sceneController, GameC
 {
     sceneController;
 
+    m_title.Update(gameContext);
+
 	Imase::DebugRenderer& debugRenderer = gameContext.debugRenderer;
 
-	if (gameContext.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Space))
+	if (m_title.IsStartClicked())
     {
         sceneController.RequestSwitch(SceneId::GamesScene);
     }
 
-	if (gameContext.keyboardTracker.IsKeyPressed(DirectX::Keyboard::M))
+	else if (m_title.IsEditClicked())
     {
         sceneController.RequestSwitch(SceneId::StageEditorScene);
     }
 
-	debugRenderer.DrawText({ 600.0f, 400.0f }, L"Press SPACE");
-	
+    else if (m_title.IsExitClicked())
+    {
+        PostQuitMessage(0);
+    }
+
 	debugRenderer.DrawText({ 0.0f, 0.0f }, L"TitleScene");
 }
 
@@ -37,10 +42,26 @@ void TitleScene::Update(Imase::ISceneController<SceneId>& sceneController, GameC
 void TitleScene::Render(GameContext& gameContext)
 {
 	gameContext;
+    auto context3D = gameContext.deviceResources.GetD3DDeviceContext();
+    auto rtv = gameContext.deviceResources.GetRenderTargetView();
+    auto dsv = gameContext.deviceResources.GetDepthStencilView();
+
+    // タイトル画面用の背景色（黒）でクリア
+    const float clearColor[4] = {0.02f, 0.02f, 0.02f, 1.0f};
+    context3D->ClearRenderTargetView(rtv, clearColor);
+    context3D->ClearDepthStencilView(dsv, D3D11_CLEAR_DEPTH, 1.0f, 0);
+
+    // メイン描画
+    m_title.Render(gameContext, m_textRenderer.get());
 }
 
 // シーン切り替え時に呼び出される関数
 void TitleScene::OnEnter(GameContext& gameContext)
 {
-	gameContext;
+    m_textRenderer = std::make_unique<TextRenderer>();
+
+    // プロジェクトに存在するフォントファイルを指定
+    m_textRenderer->Initialize(gameContext.deviceResources.GetD3DDevice(), L"Resources/font/SegoeUI_18.spritefont");
+
+    m_title.Initialize(gameContext, m_textRenderer.get());
 }
