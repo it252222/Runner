@@ -52,16 +52,17 @@ void TitleScene::Render(GameContext& gameContext)
     context3D->ClearDepthStencilView(dsv, D3D11_CLEAR_DEPTH, 1.0f, 0);
 
     // メイン描画
-    m_title.Render(gameContext, m_textRenderer.get());
+    m_title.Render(gameContext, m_textRenderer.get(), m_titleTextRenderer.get());
 }
 
 // シーン切り替え時に呼び出される関数
 void TitleScene::OnEnter(GameContext& gameContext)
 {
     m_textRenderer = std::make_unique<TextRenderer>();
+    m_titleTextRenderer = std::make_unique<TextRenderer>();
 
-    // プロジェクトに存在するフォントファイルを指定
-    m_textRenderer->Initialize(gameContext.deviceResources.GetD3DDevice(), L"Resources/font/SegoeUI_18.spritefont");
+    m_textRenderer->Initialize(gameContext.deviceResources.GetD3DDevice(), L"Resources/font/Lubrifont_18.spritefont");
+    m_titleTextRenderer->Initialize(gameContext.deviceResources.GetD3DDevice(), L"Resources/font/Lubrifont_54.spritefont");
 
     m_title.Initialize(gameContext, m_textRenderer.get());
 }

@@ -1,27 +1,20 @@
-// Inventory.cpp
-#include "pch.h"
+ï»¿#include "pch.h"
 #include "Inventory.h"
 #include <Mouse.h>
 
 using namespace DirectX;
 
-/* 
-* @details ƒCƒ“ƒxƒ“ƒgƒŠ‚ÌƒRƒ“ƒXƒgƒ‰ƒNƒ^BƒAƒCƒeƒ€‚Ì”z’u‚ğ‰Šú‰»‚·‚éB
-* 
-* @return ‚È‚µ
+/**
+ * @brief ã‚¤ãƒ³ãƒ™ãƒ³ãƒˆãƒªã®ã‚³ãƒ³ã‚¹ãƒˆãƒ©ã‚¯ã‚¿ã€‚ã‚¢ã‚¤ãƒ†ãƒ ã®é…ç½®ã‚’åˆæœŸåŒ–ã—ã¾ã™ã€‚
  */
 Inventory::Inventory()
 {
     Clear();
 }
 
-/*
-* @details ƒCƒ“ƒxƒ“ƒgƒŠ‚Ì‰Šú‰»ŠÖ”
-* 
- * @param context
- * 
-* @return ‚È‚µ
-*/
+/**
+ * @brief ã‚¤ãƒ³ãƒ™ãƒ³ãƒˆãƒªã®åˆæœŸåŒ–é–¢æ•°ã€‚ã‚¹ãƒ—ãƒ©ã‚¤ãƒˆãƒãƒƒãƒã‚„å˜è‰²ãƒ†ã‚¯ã‚¹ãƒãƒ£ã‚’ç”Ÿæˆã—ã¾ã™ã€‚
+ */
 void Inventory::Initialize(GameContext& context)
 {
     auto device = context.deviceResources.GetD3DDevice();
@@ -29,7 +22,6 @@ void Inventory::Initialize(GameContext& context)
 
     m_spriteBatch = std::make_unique<SpriteBatch>(deviceContext);
 
-    // 1x1ƒsƒNƒZƒ‹‚Ìƒ”’ƒeƒNƒXƒ`ƒƒ‚ğ¶¬
     D3D11_TEXTURE2D_DESC desc = {};
     desc.Width = 1;
     desc.Height = 1;
@@ -47,20 +39,14 @@ void Inventory::Initialize(GameContext& context)
     device->CreateShaderResourceView(texture.Get(), nullptr, m_whiteTexture.GetAddressOf());
 }
 
-/*
- * @details ƒCƒ“ƒxƒ“ƒgƒŠ‚ÌXVŠÖ”
- * 
- * @param context
- * 
- * @return ‚È‚µ
+/**
+ * @brief ã‚¤ãƒ³ãƒ™ãƒ³ãƒˆãƒªã®æ›´æ–°é–¢æ•°ã€‚ãƒã‚¦ã‚¹æ“ä½œã«ã‚ˆã‚‹ã‚¢ã‚¤ãƒ†ãƒ ã®ç§»å‹•ãƒ»å›è»¢ã‚’å‡¦ç†ã—ã¾ã™ã€‚
  */
 void Inventory::Update(GameContext& context)
 {
-    context;
-
+    (void)context;
     auto mouseState = Mouse::Get().GetState();
     bool isLeftPressed = mouseState.leftButton;
-
     auto kbState = DirectX::Keyboard::Get().GetState();
 
     float mouseX = float(mouseState.x);
@@ -69,7 +55,6 @@ void Inventory::Update(GameContext& context)
     int hoverGridX = static_cast<int>((mouseX - m_uiOrigin.x) / (m_slotSize + m_padding));
     int hoverGridY = static_cast<int>((mouseY - m_uiOrigin.y) / (m_slotSize + m_padding));
 
-    // ƒNƒŠƒbƒN‚³‚ê‚½uŠÔ
     if (isLeftPressed && !m_prevLeftButtonState)
     {
         if (!m_draggingItem)
@@ -78,7 +63,6 @@ void Inventory::Update(GameContext& context)
             {
                 int itemStartX, itemStartY;
                 m_draggingItem = TakeItem(hoverGridX, hoverGridY, itemStartX, itemStartY);
-
                 if (m_draggingItem)
                 {
                     m_dragOffsetGridX = hoverGridX - itemStartX;
@@ -89,7 +73,6 @@ void Inventory::Update(GameContext& context)
             }
         }
     }
-    // ƒNƒŠƒbƒN‚ª—£‚³‚ê‚½uŠÔ
     else if (!isLeftPressed && m_prevLeftButtonState)
     {
         if (m_draggingItem)
@@ -98,9 +81,7 @@ void Inventory::Update(GameContext& context)
             int targetStartY = hoverGridY - m_dragOffsetGridY;
 
             if (PlaceItem(m_draggingItem, targetStartX, targetStartY))
-            {
                 m_draggingItem = nullptr;
-            }
             else
             {
                 PlaceItem(m_draggingItem, m_originalStartX, m_originalStartY);
@@ -109,109 +90,127 @@ void Inventory::Update(GameContext& context)
         }
     }
 
-    // ‰ñ“]ˆ—
-    if (m_draggingItem)
+    if (m_draggingItem && kbState.R && !m_prevRKeyState)
     {
-        // RƒL[‚ª‰Ÿ‚³‚ê‚½uŠÔ‚¾‚¯”½‰‚·‚é
-        if (kbState.R && !m_prevRKeyState)
-        {
-            int oldHeight = m_draggingItem->GetHeight();
-
-            // ƒAƒCƒeƒ€‚ÌŒ`‚ğ90“x‰ñ“]
-            m_draggingItem->Rotate();
-
-            // V‚µ‚¢Œ`‚É‡‚í‚¹‚Äƒ}ƒEƒX‚ÌƒIƒtƒZƒbƒgÀ•W‚à‰ñ“]‚³‚¹‚Ä•â³
-            int newOffsetX = oldHeight - 1 - m_dragOffsetGridY;
-            int newOffsetY = m_dragOffsetGridX;
-            m_dragOffsetGridX = newOffsetX;
-            m_dragOffsetGridY = newOffsetY;
-        }
+        int oldHeight = m_draggingItem->GetHeight();
+        m_draggingItem->Rotate();
+        int newOffsetX = oldHeight - 1 - m_dragOffsetGridY;
+        int newOffsetY = m_dragOffsetGridX;
+        m_dragOffsetGridX = newOffsetX;
+        m_dragOffsetGridY = newOffsetY;
     }
 
     m_prevLeftButtonState = isLeftPressed;
     m_prevRKeyState = kbState.R;
 }
 
-/*
- * @details ƒCƒ“ƒxƒ“ƒgƒŠ‚Ì•`‰æŠÖ”
- * 
- * @param context
- * 
- * @return ‚È‚µ
+/**
+ * @brief ã‚¤ãƒ³ãƒ™ãƒ³ãƒˆãƒªã®æç”»é–¢æ•°ã€‚ã‚¹ãƒ—ãƒ©ã‚¤ãƒˆã«ã‚ˆã‚‹èƒŒæ™¯æ ã¨ã€3Dãƒ¢ãƒ‡ãƒ«ã«ã‚ˆã‚‹ã‚¢ã‚¤ãƒ†ãƒ ã‚¢ã‚¤ã‚³ãƒ³ã‚’æç”»ã—ã¾ã™ã€‚
  */
 void Inventory::Draw(GameContext& context)
 {
-    context;
-
+    // =========================================
+    // 1. é€šå¸¸ã®2D UIæç”» (èƒŒæ™¯ã¨ãƒã‚¹ç›®)
+    // =========================================
     m_spriteBatch->Begin();
 
-    // 1. ƒoƒbƒNƒOƒ‰ƒEƒ“ƒhi”¼“§–¾‚Ì•j
     float bgWidth = INVENTORY_WIDTH * (m_slotSize + m_padding) + m_padding;
     float bgHeight = INVENTORY_HEIGHT * (m_slotSize + m_padding) + m_padding;
     DrawRect(m_uiOrigin.x - m_padding, m_uiOrigin.y - m_padding, bgWidth, bgHeight, Colors::DarkSlateGray * 0.8f);
 
-    // 2. ƒOƒŠƒbƒh‚Ì˜g‚Æ”z’uÏ‚İƒAƒCƒeƒ€‚ğ•`‰æ
     for (int y = 0; y < INVENTORY_HEIGHT; ++y)
     {
         for (int x = 0; x < INVENTORY_WIDTH; ++x)
         {
             float posX = m_uiOrigin.x + x * (m_slotSize + m_padding);
             float posY = m_uiOrigin.y + y * (m_slotSize + m_padding);
-
             auto item = GetItemAt(x, y);
             if (item)
-            {
-                // ƒAƒCƒeƒ€‚ª‚ ‚éƒ}ƒX‚ÍÂ—ÎF
-                DrawRect(posX, posY, m_slotSize, m_slotSize, Colors::Teal * 0.6f);
-            }
+                DrawRect(posX, posY, m_slotSize, m_slotSize, Colors::Teal * 0.3f); // é€æ˜åº¦ã‚’ä¸‹ã’ã¦3Dã‚’è¦‹ã‚„ã™ã
             else
-            {
-                // ‹ó‚Ìƒ}ƒX‚ÍƒOƒŒ[
                 DrawRect(posX, posY, m_slotSize, m_slotSize, Colors::Gray * 0.3f);
-            }
         }
     }
 
-    // 3. ƒhƒ‰ƒbƒO’†‚ÌƒAƒCƒeƒ€‚ğ•`‰æ
+    // ãƒ‰ãƒ©ãƒƒã‚°ä¸­ã®ã‚¢ã‚¤ãƒ†ãƒ ã®ã€Œã‚·ãƒ«ã‚¨ãƒƒãƒˆï¼ˆæ ï¼‰ã€ã ã‘ã‚¹ãƒ—ãƒ©ã‚¤ãƒˆã§æç”»
     if (m_draggingItem)
     {
         auto mouseState = Mouse::Get().GetState();
         const auto& shape = m_draggingItem->GetShape();
-
         float mouseX = float(mouseState.x);
         float mouseY = float(mouseState.y);
         float itemTopLeftX = mouseX - (m_dragOffsetGridX * (m_slotSize + m_padding)) - (m_slotSize / 2.0f);
         float itemTopLeftY = mouseY - (m_dragOffsetGridY * (m_slotSize + m_padding)) - (m_slotSize / 2.0f);
 
         for (int y = 0; y < m_draggingItem->GetHeight(); ++y)
-        {
             for (int x = 0; x < m_draggingItem->GetWidth(); ++x)
-            {
                 if (shape[y][x])
-                {
-                    float pX = itemTopLeftX + x * (m_slotSize + m_padding);
-                    float pY = itemTopLeftY + y * (m_slotSize + m_padding);
-                    DrawRect(pX, pY, m_slotSize, m_slotSize, Colors::Orange * 0.7f);
-                }
-            }
+                    DrawRect(itemTopLeftX + x * (m_slotSize + m_padding), itemTopLeftY + y * (m_slotSize + m_padding),
+                             m_slotSize, m_slotSize, Colors::Orange * 0.4f);
+    }
+    m_spriteBatch->End();
+
+// =========================================
+    // 2. 3Dãƒ¢ãƒ‡ãƒ«ã‚’2Dã®UIã®ã‚ˆã†ã«ä¸Šã‹ã‚‰æç”»
+    // =========================================
+    auto deviceContext = context.deviceResources.GetD3DDeviceContext();
+    auto size = context.deviceResources.GetOutputSize();
+    float screenW = float(size.right - size.left);
+    float screenH = float(size.bottom - size.top);
+
+    // â˜…ä¿®æ­£: 3Dãƒ¢ãƒ‡ãƒ«ãŒãŠã‹ã—ããªã‚‹ã®ã‚’é˜²ããŸã‚ã€æ·±åº¦ãƒãƒƒãƒ•ã‚¡ã‚’ã‚¯ãƒªã‚¢ã—ã¦æœ‰åŠ¹åŒ–ã™ã‚‹
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> dsv;
+    deviceContext->OMGetRenderTargets(0, nullptr, dsv.GetAddressOf());
+    if (dsv)
+    {
+        // ã“ã‚Œã‚’è¡Œã†ã“ã¨ã§ã€2Dã®UIã®ä¸Šã«ã€Œå…¨ãæ–°ã—ã„3Dç©ºé–“ã€ã¨ã—ã¦ç¶ºéº—ã«ä¹—ã›ã‚‹ã“ã¨ãŒã§ãã¾ã™
+        deviceContext->ClearDepthStencilView(dsv.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
+    }
+
+    // æ·±åº¦ãƒ†ã‚¹ãƒˆã‚’æœ‰åŠ¹åŒ–ï¼ˆå¥¥ã®ãƒãƒªã‚´ãƒ³ã‚’éš ã™ï¼‰ã—ã€ã‚«ãƒªãƒ³ã‚°ã‚’é€šå¸¸ã«æˆ»ã™
+    deviceContext->OMSetDepthStencilState(context.commonStates.DepthDefault(), 0);
+    deviceContext->RSSetState(context.commonStates.CullCounterClockwise());
+
+    // â˜…ä¿®æ­£: ã©ã‚“ãªå¤§ãã•ã®ãƒ¢ãƒ‡ãƒ«ã§ã‚‚ã‚¯ãƒªãƒƒãƒ”ãƒ³ã‚°ã•ã‚Œãªã„ã‚ˆã†ã«ã€Zã®ç¯„å›²ã‚’ -1000 ï½ 1000 ã¨åºƒå¤§ã«å–ã‚‹
+    SimpleMath::Matrix proj =
+        SimpleMath::Matrix::CreateOrthographicOffCenter(0.0f, screenW, screenH, 0.0f, -1000.0f, 1000.0f);
+    SimpleMath::Matrix view = SimpleMath::Matrix::Identity;
+
+    for (auto& placedItem : m_items)
+    {
+        int startX = -1, startY = -1;
+        if (FindItemPosition(placedItem, startX, startY))
+        {
+            float posX =
+                m_uiOrigin.x + startX * (m_slotSize + m_padding) + (placedItem->GetWidth() * m_slotSize) / 2.0f;
+            float posY =
+                m_uiOrigin.y + startY * (m_slotSize + m_padding) + (placedItem->GetHeight() * m_slotSize) / 1.5f;
+
+            // Zã¯0.0fã§å®‰å…¨ã«æç”»ã•ã‚Œã‚‹
+            placedItem->DrawIcon(deviceContext, context.commonStates, view, proj,
+                                 SimpleMath::Vector3(posX, posY, 0.0f));
         }
     }
 
-    m_spriteBatch->End();
+    if (m_draggingItem)
+    {
+        auto mouseState = Mouse::Get().GetState();
+        float itemCenterX = float(mouseState.x) +
+                            ((m_draggingItem->GetWidth() / 2.0f) - m_dragOffsetGridX - 0.5f) * (m_slotSize + m_padding);
+        float itemCenterY = float(mouseState.y) + ((m_draggingItem->GetHeight() / 2.0f) - m_dragOffsetGridY - 0.5f) *
+                                                      (m_slotSize + m_padding);
+
+        m_draggingItem->DrawIcon(deviceContext, context.commonStates, view, proj,
+                                 SimpleMath::Vector3(itemCenterX, itemCenterY, 0.0f));
+    }
+
+    // æç”»ã‚¹ãƒ†ãƒ¼ãƒˆã‚’å…ƒã«æˆ»ã™
+    deviceContext->OMSetDepthStencilState(context.commonStates.DepthDefault(), 0);
 }
 
-/*
- * @details lŠpŒ`‚ğ•`‰æ‚·‚éŠÖ”
- * 
- * @param x •`‰æ‚·‚élŠpŒ`‚Ì¶ã‚ÌXÀ•W
- * @param y •`‰æ‚·‚élŠpŒ`‚Ì¶ã‚ÌYÀ•W
- * @param width •`‰æ‚·‚élŠpŒ`‚Ì•
- * @param height •`‰æ‚·‚élŠpŒ`‚Ì‚‚³
- * @param color •`‰æ‚·‚élŠpŒ`‚ÌF
- * 
- * @return ‚È‚µ
+/**
+ * @brief å››è§’å½¢ã‚’æç”»ã™ã‚‹é–¢æ•°
  */
-
 void Inventory::DrawRect(float x, float y, float width, float height, FXMVECTOR color)
 {
     RECT rect;
@@ -222,10 +221,8 @@ void Inventory::DrawRect(float x, float y, float width, float height, FXMVECTOR 
     m_spriteBatch->Draw(m_whiteTexture.Get(), rect, color);
 }
 
-/*
- * @details ƒCƒ“ƒxƒ“ƒgƒŠ‚ğ‰Šúó‘Ô‚É–ß‚·ŠÖ”
- * 
- * @return ‚È‚µ
+/**
+ * @brief ã‚¤ãƒ³ãƒ™ãƒ³ãƒˆãƒªã‚’åˆæœŸçŠ¶æ…‹ã«æˆ»ã™é–¢æ•°
  */
 void Inventory::Clear()
 {
@@ -235,21 +232,28 @@ void Inventory::Clear()
     m_items.clear();
 }
 
-/*
- * @details ƒAƒCƒeƒ€‚ğw’è‚µ‚½ˆÊ’u‚É”z’u‚Å‚«‚é‚©‚ğ”»’è‚·‚éŠÖ”
- * 
- * @param item ”z’u‚·‚éƒAƒCƒeƒ€
- * @param startX ”z’u‚·‚éˆÊ’u‚ÌXÀ•W
- * @param startY ”z’u‚·‚éˆÊ’u‚ÌYÀ•W
- * 
- * @return ”z’u‚Å‚«‚éê‡‚ÍtrueA‚»‚¤‚Å‚È‚¢ê‡‚Ífalse
+/**
+ * @brief ã‚¤ãƒ³ãƒ™ãƒ³ãƒˆãƒªå†…ã®å…¨ã‚¢ã‚¤ãƒ†ãƒ ã®åˆè¨ˆä¾¡å€¤ï¼ˆã‚¹ã‚³ã‚¢ï¼‰ã‚’è¨ˆç®—ã™ã‚‹
+ * @return ã‚¹ã‚³ã‚¢
+ */
+int Inventory::GetTotalValue() const
+{
+    int total = 0;
+    for (const auto& item : m_items)
+    {
+        total += item->GetValue();
+    }
+    return total;
+}
+
+/**
+ * @brief ã‚¢ã‚¤ãƒ†ãƒ ã‚’æŒ‡å®šã—ãŸä½ç½®ã«é…ç½®ã§ãã‚‹ã‹ã‚’åˆ¤å®šã™ã‚‹é–¢æ•°
  */
 bool Inventory::CanPlaceItem(const Item* item, int startX, int startY) const
 {
     if (!item)
         return false;
     const auto& shape = item->GetShape();
-
     for (int y = 0; y < item->GetHeight(); ++y)
     {
         for (int x = 0; x < item->GetWidth(); ++x)
@@ -268,61 +272,36 @@ bool Inventory::CanPlaceItem(const Item* item, int startX, int startY) const
     return true;
 }
 
-/*
- * @details ƒAƒCƒeƒ€‚ğw’è‚µ‚½ˆÊ’u‚É”z’u‚·‚éŠÖ”
- * 
- * @param item ”z’u‚·‚éƒAƒCƒeƒ€
- * @param startX ”z’u‚·‚éˆÊ’u‚ÌXÀ•W
- * @param startY ”z’u‚·‚éˆÊ’u‚ÌYÀ•W
- * 
- * @return ”z’u‚É¬Œ÷‚µ‚½ê‡‚ÍtrueA‚»‚¤‚Å‚È‚¢ê‡‚Ífalse
+/**
+ * @brief ã‚¢ã‚¤ãƒ†ãƒ ã‚’æŒ‡å®šã—ãŸä½ç½®ã«é…ç½®ã™ã‚‹é–¢æ•°
  */
 bool Inventory::PlaceItem(std::shared_ptr<Item> item, int startX, int startY)
 {
     if (!CanPlaceItem(item.get(), startX, startY))
         return false;
     const auto& shape = item->GetShape();
-
     for (int y = 0; y < item->GetHeight(); ++y)
         for (int x = 0; x < item->GetWidth(); ++x)
             if (shape[y][x])
                 m_grid[startY + y][startX + x] = item;
-
     m_items.push_back(item);
     return true;
 }
 
-/*
- * @details ƒAƒCƒeƒ€‚ğ©“®‚Å”z’u‚·‚éŠÖ”BƒOƒŠƒbƒh‚ğã‚©‚ç‡‚ÉƒXƒLƒƒƒ“‚µ‚ÄAÅ‰‚É”z’u‚Å‚«‚éêŠ‚ÉƒAƒCƒeƒ€‚ğ’u‚­B
- *
- * @param item ”z’u‚·‚éƒAƒCƒeƒ€
- *
- * @return ”z’u‚É¬Œ÷‚µ‚½ê‡‚ÍtrueA‚»‚¤‚Å‚È‚¢ê‡‚Ífalse
+/**
+ * @brief ã‚¢ã‚¤ãƒ†ãƒ ã‚’è‡ªå‹•ã§é…ç½®ã™ã‚‹é–¢æ•°ã€‚
  */
 bool Inventory::AutoAddItem(std::shared_ptr<Item> item)
 {
-    // ƒOƒŠƒbƒh‚ğã‚©‚ç‡‚ÉƒXƒLƒƒƒ“‚µ‚ÄAÅ‰‚É”z’u‚Å‚«‚éêŠ‚ÉƒAƒCƒeƒ€‚ğ’u‚­
     for (int y = 0; y < INVENTORY_HEIGHT; ++y)
-        {
         for (int x = 0; x < INVENTORY_WIDTH; ++x)
-            {
             if (PlaceItem(item, x, y))
                 return true;
-        }
-    }
     return false;
 }
 
-/*
- * @details
- * ƒAƒCƒeƒ€‚ğƒOƒŠƒbƒh‚©‚çæ‚èo‚·ŠÖ”Bw’è‚µ‚½ƒOƒŠƒbƒhˆÊ’u‚ÉƒAƒCƒeƒ€‚ª‚ ‚ê‚ÎA‚»‚ê‚ğƒOƒŠƒbƒh‚©‚çŠO‚µ‚Ä•Ô‚·BƒAƒCƒeƒ€‚ÌŠJnˆÊ’u‚ÍoutStartXAoutStartY‚ÉŠi”[‚³‚ê‚éB
- * 
- * @param gridX æ‚èo‚·ƒAƒCƒeƒ€‚ª‚ ‚éƒOƒŠƒbƒh‚ÌXÀ•W
- * @param gridY æ‚èo‚·ƒAƒCƒeƒ€‚ª‚ ‚éƒOƒŠƒbƒh‚ÌYÀ•W
- * @param outStartX æ‚èo‚·ƒAƒCƒeƒ€‚ÌƒOƒŠƒbƒhã‚ÌŠJnXÀ•W‚ğŠi”[‚·‚éQÆ
- * @param outStartY æ‚èo‚·ƒAƒCƒeƒ€‚ÌƒOƒŠƒbƒhã‚ÌŠJnYÀ•W‚ğŠi”[‚·‚éQÆ
- * 
- * @return æ‚èo‚µ‚½ƒAƒCƒeƒ€‚Ì‹¤—Lƒ|ƒCƒ“ƒ^Bw’èˆÊ’u‚ÉƒAƒCƒeƒ€‚ª‚È‚¢ê‡‚Ínullptr
+/**
+ * @brief ã‚¢ã‚¤ãƒ†ãƒ ã‚’ã‚°ãƒªãƒƒãƒ‰ã‹ã‚‰å–ã‚Šå‡ºã™é–¢æ•°ã€‚
  */
 std::shared_ptr<Item> Inventory::TakeItem(int gridX, int gridY, int& outStartX, int& outStartY)
 {
@@ -332,39 +311,41 @@ std::shared_ptr<Item> Inventory::TakeItem(int gridX, int gridY, int& outStartX, 
     if (!targetItem)
         return nullptr;
 
-    bool found = false;
-    // ƒOƒŠƒbƒh‚ğƒXƒLƒƒƒ“‚µ‚ÄAtargetItem‚ª”z’u‚³‚ê‚Ä‚¢‚éÅ‰‚ÌˆÊ’u‚ğŒ©‚Â‚¯‚é
-    for (int y = 0; y < INVENTORY_HEIGHT && !found; ++y)
+    if (FindItemPosition(targetItem, outStartX, outStartY))
     {
-        for (int x = 0; x < INVENTORY_WIDTH; ++x)
+        for (int y = 0; y < INVENTORY_HEIGHT; ++y)
+            for (int x = 0; x < INVENTORY_WIDTH; ++x)
+                if (m_grid[y][x] == targetItem)
+                    m_grid[y][x] = nullptr;
+
+        for (auto it = m_items.begin(); it != m_items.end(); ++it)
         {
-            // Å‰‚ÉŒ©‚Â‚©‚Á‚½ˆÊ’u‚ğƒAƒCƒeƒ€‚ÌŠJnˆÊ’u‚Æ‚·‚é
-            if (m_grid[y][x] == targetItem)
+            if (*it == targetItem)
             {
-                outStartX = x;
-                outStartY = y;
-                found = true;
+                m_items.erase(it);
                 break;
             }
         }
     }
+    return targetItem;
+}
 
-    // ƒAƒCƒeƒ€‚ğƒOƒŠƒbƒh‚©‚çŠO‚·
+/**
+ * @brief æŒ‡å®šã—ãŸã‚¢ã‚¤ãƒ†ãƒ ãŒã‚°ãƒªãƒƒãƒ‰ä¸Šã®ã©ã“ã«ã‚ã‚‹ã‹ï¼ˆå·¦ä¸Šã®åº§æ¨™ï¼‰ã‚’æ¤œç´¢ã™ã‚‹ãƒ˜ãƒ«ãƒ‘ãƒ¼é–¢æ•°
+ */
+bool Inventory::FindItemPosition(std::shared_ptr<Item> item, int& outX, int& outY) const
+{
     for (int y = 0; y < INVENTORY_HEIGHT; ++y)
-        for (int x = 0; x < INVENTORY_WIDTH; ++x)
-            // targetItem‚Æ“¯‚¶ƒAƒCƒeƒ€‚ª”z’u‚³‚ê‚Ä‚¢‚éƒ}ƒX‚ğ‚·‚×‚Änullptr‚É‚·‚é
-            if (m_grid[y][x] == targetItem)
-                m_grid[y][x] = nullptr;
-
-    // m_items‚©‚çtargetItem‚ğíœ‚·‚é
-    for (auto it = m_items.begin(); it != m_items.end(); ++it)
     {
-        // targetItem‚Æ“¯‚¶ƒAƒCƒeƒ€‚ğŒ©‚Â‚¯‚½‚çíœ‚µ‚Äƒ‹[ƒv‚ğ”²‚¯‚é
-        if (*it == targetItem)
+        for (int x = 0; x < INVENTORY_WIDTH; ++x)
         {
-            m_items.erase(it);
-            break;
+            if (m_grid[y][x] == item)
+            {
+                outX = x;
+                outY = y;
+                return true;
+            }
         }
     }
-    return targetItem;
+    return false;
 }

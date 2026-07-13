@@ -1,18 +1,26 @@
 ﻿#include "pch.h"
 #include "Wall.h"
+#include "ResourceManager.h" // ★追加
 #include <d3dcompiler.h>
-#include <WICTextureLoader.h>
+
 #pragma comment(lib, "d3dcompiler.lib")
 
+/**
+ * @brief Wallクラスのコンストラクタ。視差マッピングのスケール等の初期値を設定します。
+ */
 Wall::Wall() : m_parallaxScale(0.03f)
 {
 }
 
+/**
+ * @brief 壁のモデルデータ、シェーダー、テクスチャを初期化します。テクスチャは共有マネージャーから取得します。
+ * @param device リソースを生成するためのDirect3Dデバイス
+ * @param context 描画命令を発行するためのデバイスコンテキスト
+ */
 void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 {
-    (void)context; // 未使用パラメータの警告を回避
+    (void)context;
 
-    // 1. 頂点データ (コンストラクタを明示して、波括弧の初期化エラーを完全に防ぐ)
     Vertex vertices[] = {
         {DirectX::XMFLOAT3(-2.0f, 2.0f, 0.0f), DirectX::XMFLOAT2(0.0f, 0.0f), DirectX::XMFLOAT3(0.0f, 0.0f, -1.0f),
          DirectX::XMFLOAT3(1.0f, 0.0f, 0.0f)},
@@ -28,7 +36,6 @@ void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
          DirectX::XMFLOAT3(1.0f, 0.0f, 0.0f)},
     };
 
-    // サイズ指定に static_cast<UINT> を使い、変換エラーを完全に防ぐ
     D3D11_BUFFER_DESC vbd = {};
     vbd.Usage = D3D11_USAGE_DEFAULT;
     vbd.ByteWidth = static_cast<UINT>(sizeof(vertices));
@@ -39,7 +46,6 @@ void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 
     device->CreateBuffer(&vbd, &vinit, m_vertexBuffer.GetAddressOf());
 
-    // 2. 定数バッファ
     D3D11_BUFFER_DESC cbd = {};
     cbd.Usage = D3D11_USAGE_DYNAMIC;
     cbd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
@@ -51,7 +57,6 @@ void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
     cbd.ByteWidth = static_cast<UINT>(sizeof(LightConstantBuffer));
     device->CreateBuffer(&cbd, nullptr, m_lightCB.GetAddressOf());
 
-    // 3. シェーダー読み込み
     Microsoft::WRL::ComPtr<ID3DBlob> vsBlob, psBlob;
 
     if (FAILED(D3DReadFileToBlob(L"Resources/Shaders/ObjectVS.cso", vsBlob.GetAddressOf())))
@@ -68,7 +73,6 @@ void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
         {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 20, D3D11_INPUT_PER_VERTEX_DATA, 0},
         {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 32, D3D11_INPUT_PER_VERTEX_DATA, 0},
     };
-    // ARRAYSIZEの結果も明示的にキャスト
     device->CreateInputLayout(layout, static_cast<UINT>(ARRAYSIZE(layout)), vsBlob->GetBufferPointer(),
                               vsBlob->GetBufferSize(), m_inputLayout.GetAddressOf());
 
@@ -80,18 +84,26 @@ void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
     device->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr,
                               m_pixelShader.GetAddressOf());
 
-    // 4. テクスチャ
-    DirectX::CreateWICTextureFromFile(device, L"Resources/Textures/wall_diffuse.png", nullptr,
-                                      m_colorSRV.GetAddressOf());
-    DirectX::CreateWICTextureFromFile(device, L"Resources/Textures/wall_normal.png", nullptr,
-                                      m_normalSRV.GetAddressOf());
-    DirectX::CreateWICTextureFromFile(device, L"Resources/Textures/DisplacementMap.png", nullptr,
-                                      m_heightSRV.GetAddressOf());
-    DirectX::CreateWICTextureFromFile(device, L"Resources/Textures/AmbientOcclusionMap.png", nullptr,
-                                      m_aoSRV.GetAddressOf());
-    DirectX::CreateWICTextureFromFile(device, L"Resources/Textures/drip_mask.png", nullptr, m_dripSRV.GetAddressOf());
+    // ★修正: テクスチャの読み込みを全て ResourceManager 経由に変更
+    auto& rm = ResourceManager::GetInstance();
+    m_colorSRV = rm.GetTexture(device, L"Resources/Textures/wall_diffuse.png");
+    m_normalSRV = rm.GetTexture(device, L"Resources/Textures/wall_normal.png");
+    m_heightSRV = rm.GetTexture(device, L"Resources/Textures/DisplacementMap.png");
+    m_aoSRV = rm.GetTexture(device, L"Resources/Textures/AmbientOcclusionMap.png");
+    m_dripSRV = rm.GetTexture(device, L"Resources/Textures/drip_mask.png");
 }
 
+/**
+ * @brief 壁を3D空間に描画します。
+ * @param gameContext ゲーム全体の共有データ
+ * @param torchPos 松明のワールド座標
+ * @param torchColor 松明の光の色
+ * @param torchRange 松明の光の届く距離
+ * @param cameraPos カメラのワールド座標
+ * @param view ビュー行列
+ * @param proj プロジェクション行列
+ * @param world ワールド行列
+ */
 void Wall::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                   float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
                   DirectX::CXMMATRIX proj, DirectX::CXMMATRIX world)
@@ -126,7 +138,6 @@ void Wall::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, c
     UINT stride = sizeof(Vertex);
     UINT offset = 0;
 
-    // GetAddressOf()の渡し方も安全な配列形式に変更
     ID3D11Buffer* vbs[] = {m_vertexBuffer.Get()};
     context->IASetVertexBuffers(0, 1, vbs, &stride, &offset);
 

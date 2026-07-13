@@ -1,21 +1,15 @@
 ﻿#include "pch.h"
 #include "EnemyAnimator.h"
-
+#include "../ResourceManager.h"
 #include <algorithm>
 #include <cmath>
 
-using namespace DirectX;
+    using namespace DirectX;
 
-/**
- * @brief EnemyAnimatorクラスのコンストラクタ。視界円錐のデフォルトパラメータを設定する
- */
 EnemyAnimator::EnemyAnimator() : m_sightRange(7.0f), m_sightAngle(90.0f)
 {
 }
 
-/**
- * @brief 敵のアニメーションデータと、視界描画用コーンを初期化する
- */
 void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, float sightRange, float sightAngle)
 {
     m_sightRange = sightRange;
@@ -24,33 +18,47 @@ void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
     EffectFactory fx(device);
     fx.SetDirectory(L"Resources/Models");
 
+    // 1. モデルの読み込み (SdkmeshTest準拠のフラグ設定)
+    auto& rm = ResourceManager::GetInstance();
     m_model = Model::CreateFromSDKMESH(device, L"Resources/Models/Walking.sdkmesh", fx,
                                        ModelLoader_CounterClockwise | ModelLoader_IncludeBones);
 
     if (!m_model)
         return;
 
+    // 2. スケルトン行列の初期化
+    size_t nbones = m_model->bones.size();
+    m_animBone = ModelBone::MakeArray(nbones);
+    m_model->CopyBoneTransformsTo(nbones, m_animBone.get());
+
+    m_bone = ModelBone::MakeArray(nbones);
+    m_model->CopyAbsoluteBoneTransforms(nbones, m_animBone.get(), m_bone.get());
+
+    for (size_t j = 0; j < nbones; ++j)
+    {
+        m_bone[j] = XMMatrixMultiply(m_model->invBindPoseMatrices[j], m_bone[j]);
+    }
+
+    // 3. アニメーションの読み込みとバインド
     m_animation = std::make_unique<DX::AnimationSDKMESH>();
-
-    if (FAILED(m_animation->Load(L"Resources/Models/Walking.sdkmesh_anim")))
+    if (SUCCEEDED(m_animation->Load(L"Resources/Models/Walking.sdkmesh_anim")))
     {
-        m_animation.reset();
-        return;
+        m_animation->Bind(*m_model);
     }
 
-    if (!m_animation->Bind(*m_model))
-    {
-        m_animation.reset();
-        return;
-    }
+    // エフェクト設定
+    m_model->UpdateEffects(
+        [&](IEffect* effect)
+        {
+            auto skin = dynamic_cast<SkinnedEffect*>(effect);
+            if (skin)
+            {
+                skin->SetPerPixelLighting(true);
+            }
+        });
 
-    // ★修正: 暴走を防ぐため、バッファを安全な単位行列で初期化して確保
-    m_localBones.resize(m_model->bones.size(), XMMatrixIdentity());
-    m_absoluteBones.resize(m_model->bones.size(), XMMatrixIdentity());
-    m_skinTransforms.resize(m_model->bones.size(), XMMatrixIdentity());
-
+    // 視界コーンの初期化
     float diameter = m_sightRange * 2.0f * tanf(XMConvertToRadians(m_sightAngle * 0.5f));
-
     m_cone = GeometricPrimitive::CreateCone(context, diameter, m_sightRange, 32);
 
     m_coneEffect = std::make_unique<BasicEffect>(device);
@@ -60,52 +68,37 @@ void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
 
     const void* shaderCode = nullptr;
     size_t shaderLength = 0;
-
     m_coneEffect->GetVertexShaderBytecode(&shaderCode, &shaderLength);
-
     device->CreateInputLayout(GeometricPrimitive::VertexType::InputElements,
                               GeometricPrimitive::VertexType::InputElementCount, shaderCode, shaderLength,
                               m_inputLayout.ReleaseAndGetAddressOf());
 }
 
-/**
- * @brief アニメーションの時間を進め、ボーンの変形行列を計算する
- */
 void EnemyAnimator::Update(float dt, bool forceTPose)
 {
-    if (!m_animation || !m_model)
+    if (!m_model || !m_animation)
         return;
 
-    if (forceTPose)
+    if (!forceTPose)
     {
-        for (auto& mat : m_skinTransforms)
-            mat = XMMatrixIdentity();
-        return;
+        m_animation->Update(dt);
     }
 
-    m_animation->Update(dt);
-
-    // ========================================================
-    // ★究極修正: ボーンの暴走と埋まりを防ぐ、純粋で完璧な3ステップ
-    // ========================================================
-
-    // 1. アニメーションデータから「関節単体の動き（ローカル行列）」を取得する
-    m_animation->Apply(*m_model, m_localBones.size(), m_localBones.data());
-
-    // 2. 「肩→腕→手」のように親の動きを子に引き継がせ、「全身の絶対行列」を作成する
-    // （これがないと上半身が地面にめり込みます）
-    m_model->CopyAbsoluteBoneTransforms(m_model->bones.size(), m_localBones.data(), m_absoluteBones.data());
-
-    // 3. 最後に「Tポーズを打ち消すための逆行列(invBindPose)」を掛け合わせる
-    // （これがないとTポーズのまま固まります）
-    for (size_t i = 0; i < m_model->bones.size(); ++i)
-    {
-        m_skinTransforms[i] = XMMatrixMultiply(m_model->invBindPoseMatrices[i], m_absoluteBones[i]);
-    }
+    size_t nbones = m_model->bones.size();
+    m_animation->Apply(*m_model, nbones, m_bone.get());
 }
 
 /**
- * @brief 敵のスキンメッシュモデルと、視界を表すコーンを描画する
+ * @brief 敵のスキンメッシュモデルと、視界を表すコーンを描画します。
+ * @param context デバイスコンテキスト
+ * @param states 共通ステート
+ * @param view ビュー行列
+ * @param proj プロジェクション行列
+ * @param position キャラクターのワールド座標
+ * @param yaw キャラクターのY軸回転
+ * @param torchPos 松明の位置
+ * @param torchColor 松明の色
+ * @param torchRange 松明の光が届く範囲
  */
 void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, CXMMATRIX view, CXMMATRIX proj,
                            XMFLOAT3 position, float yaw, XMFLOAT3 torchPos, XMFLOAT3 torchColor, float torchRange)
@@ -118,9 +111,7 @@ void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, C
 
     XMVECTOR lightPos = XMLoadFloat3(&torchPos);
     XMVECTOR enemyPos = XMLoadFloat3(&position);
-
     XMVECTOR lightDir = XMVectorSubtract(enemyPos, lightPos);
-
     float dist = XMVectorGetX(XMVector3Length(lightDir));
     float attenuation = 0.0f;
 
@@ -136,17 +127,11 @@ void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, C
 
     for (const auto& mesh : m_model->meshes)
     {
-        mesh->PrepareForRendering(context, states);
-
         for (const auto& part : mesh->meshParts)
         {
             auto skinned = dynamic_cast<SkinnedEffect*>(part->effect.get());
-
             if (skinned)
             {
-                // Updateで完璧に計算された行列配列を渡す
-                skinned->SetBoneTransforms(m_skinTransforms.data(), m_skinTransforms.size());
-
                 skinned->SetDiffuseColor(XMVectorSet(r, g, b, 1));
                 skinned->SetAlpha(1.0f);
                 skinned->SetAmbientLightColor(XMVectorReplicate(1.0f));
@@ -158,7 +143,6 @@ void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, C
             else
             {
                 auto basic = dynamic_cast<BasicEffect*>(part->effect.get());
-
                 if (basic)
                 {
                     basic->SetLightingEnabled(false);
@@ -169,18 +153,17 @@ void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, C
                 }
             }
         }
-
-        mesh->Draw(context, world, view, proj);
     }
 
-    // 視界コーンの描画
+    size_t nbones = m_model->bones.size();
+    m_model->DrawSkinned(context, states, nbones, m_bone.get(), world, view, proj);
+
     if (m_cone)
     {
         m_coneEffect->SetView(view);
         m_coneEffect->SetProjection(proj);
 
         float offset = m_sightRange * 0.5f;
-
         XMMATRIX coneWorld = XMMatrixScaling(1.0f, 1.0f, 0.01f) * XMMatrixTranslation(0.0f, -offset, 0.0f) *
                              XMMatrixRotationX(-XM_PIDIV2) * XMMatrixRotationY(yaw) *
                              XMMatrixTranslation(position.x, position.y + 0.5f, position.z);

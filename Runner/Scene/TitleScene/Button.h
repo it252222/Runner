@@ -5,27 +5,52 @@
 #include <SpriteBatch.h>
 #include <string>
 
+// アニメーション付きのUIボタンクラス
 class Button
 {
-public:
-    Button();
-    void Initialize(const RECT& rect, const std::wstring& text);
-    void Update(GameContext& context);
-    void Render(DirectX::SpriteBatch* spriteBatch, TextRenderer* textRenderer, ID3D11ShaderResourceView* blankTexture);
+private:
+    // アニメーション・UI用の定数
+    static constexpr float ANIMATION_SPEED = 10.0f;
+    static constexpr int TEXT_PADDING_LEFT = 30;
 
-    bool IsClicked() const
+public:
+    // コンストラクタ
+    Button();
+
+    // 初期化処理
+    void Initialize(const RECT& rect, const std::wstring& text);
+
+    // 更新処理
+    void Update(GameContext& context);
+
+    // ベース背景の描画（レイヤー1）
+    void RenderBase(DirectX::SpriteBatch* spriteBatch, ID3D11ShaderResourceView* blankTexture);
+
+    // ハイライトの描画（レイヤー3）
+    void RenderHighlight(DirectX::SpriteBatch* spriteBatch, ID3D11ShaderResourceView* blankTexture);
+
+    // テキストの描画（レイヤー4）
+    void RenderText(DirectX::SpriteBatch* spriteBatch, TextRenderer* textRenderer);
+
+    // 選択状態のセット
+    void SetSelected(bool selected)
     {
-        return m_isClicked;
+        m_isSelected = selected;
     }
-    void SetText(const std::wstring& text)
+
+    // 選択状態の取得
+    bool IsSelected() const
     {
-        m_text = text;
+        return m_isSelected;
     }
+
+    // マウスカーソルがボタン内にあるか判定
+    bool Contains(int x, int y) const;
 
 private:
-    RECT m_rect;
-    std::wstring m_text;
-    bool m_isHovered;
-    bool m_isClicked;
-    bool m_prevLeftButton;
+    RECT m_rect;         // ボタンの矩形領域
+    std::wstring m_text; // ボタンに表示する文字
+
+    bool m_isSelected;    // 選択状態フラグ
+    float m_animProgress; // アニメーション進行度（0.0f ～ 1.0f）
 };

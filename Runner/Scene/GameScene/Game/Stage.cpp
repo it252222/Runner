@@ -239,7 +239,8 @@ void Stage::RenderWalls(GameContext& gameContext, const DirectX::XMFLOAT3& torch
     int playerFloor = GetFloorIndex(cameraPos.y);
     for (const auto& transform : m_wallTransforms)
     {
-        if (std::abs(GetFloorIndex(transform._42) - playerFloor) > 1)
+        // ★ 1 から 2 に変更（上下に1ユニット分描画範囲を拡大）
+        if (std::abs(GetFloorIndex(transform._42) - playerFloor) > 2)
             continue;
         float dx = transform._41 - cameraPos.x, dz = transform._43 - cameraPos.z;
         if (dx * dx + dz * dz > 40.0f * 40.0f)
@@ -256,7 +257,8 @@ void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::
     int playerFloor = GetFloorIndex(cameraPos.y);
     for (const auto& transform : m_floorTransforms)
     {
-        if (std::abs(GetFloorIndex(transform._42) - playerFloor) > 1)
+        // ★ 1 から 2 に変更
+        if (std::abs(GetFloorIndex(transform._42) - playerFloor) > 2)
             continue;
         float dx = transform._41 - cameraPos.x, dz = transform._43 - cameraPos.z;
         if (dx * dx + dz * dz > 40.0f * 40.0f)
@@ -266,7 +268,8 @@ void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::
     }
     for (const auto& transform : m_stairTransforms)
     {
-        if (std::abs(GetFloorIndex(transform._42) - playerFloor) > 1)
+        // ★ 1 から 2 に変更
+        if (std::abs(GetFloorIndex(transform._42) - playerFloor) > 2)
             continue;
         float dx = transform._41 - cameraPos.x, dz = transform._43 - cameraPos.z;
         if (dx * dx + dz * dz > 40.0f * 40.0f)
@@ -282,7 +285,8 @@ void Stage::RenderCeilings(Floor* ceiling, GameContext& gameContext, const Direc
     int playerFloor = GetFloorIndex(cameraPos.y);
     for (const auto& transform : m_ceilingTransforms)
     {
-        if (std::abs(GetFloorIndex(transform._42 - CEILING_HEIGHT + FLOOR_HEIGHT) - playerFloor) > 1)
+        // ★ 1 から 2 に変更
+        if (std::abs(GetFloorIndex(transform._42 - CEILING_HEIGHT + FLOOR_HEIGHT) - playerFloor) > 2)
             continue;
         float dx = transform._41 - cameraPos.x, dz = transform._43 - cameraPos.z;
         if (dx * dx + dz * dz > 40.0f * 40.0f)
@@ -317,11 +321,9 @@ bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) cons
             float wallTopY = box.Center.y + box.Extents.y;
             float wallBottomY = box.Center.y - box.Extents.y;
 
-            // ★完全修正: 壁の上面が、足元から1.2m以内であれば乗り越える（階段の段差解消）
             if (wallTopY <= footY + 1.2f)
                 continue;
 
-            // ★完全修正: 壁の底面が、頭より上にあればすり抜ける（上の階の壁との衝突回避）
             if (wallBottomY >= headY - 0.2f)
                 continue;
 

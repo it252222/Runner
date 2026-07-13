@@ -1,7 +1,7 @@
-//--------------------------------------------------------------------------------------
+ï»¿//--------------------------------------------------------------------------------------
 // File: ResuluScene.cpp
 //
-// V‹KƒV[ƒ“ì¬‚ÌŒ³‚É‚·‚éƒtƒ@ƒCƒ‹
+// æ–°è¦ã‚·ãƒ¼ãƒ³ä½œæˆæ™‚ã®å…ƒã«ã™ã‚‹ãƒ•ã‚¡ã‚¤ãƒ«
 //
 // Date: 2026.4.13
 // Author: Hideyasu Imase
@@ -11,7 +11,7 @@
 
 using namespace DirectX;
 
-// XV
+// æ›´æ–°
 void ResulutScene::Update(Imase::ISceneController<SceneId>& sceneController, GameContext& gameContext)
 {
     sceneController;
@@ -25,18 +25,25 @@ void ResulutScene::Update(Imase::ISceneController<SceneId>& sceneController, Gam
 
 	debugRenderer.DrawText({600.0f, 400.0f}, L"Press SPACE to Title");
 
+	m_result.Update(gameContext);
+
 
 	debugRenderer.DrawText({ 0.0f, 0.0f }, L"ResulutScene");
 }
 
-// •`‰æ
+// æç”»
 void ResulutScene::Render(GameContext& gameContext)
 {
 	gameContext;
+
+	m_result.Render(gameContext);
 }
 
-// ƒV[ƒ“Ø‚è‘Ö‚¦‚ÉŒÄ‚Ño‚³‚ê‚éŠÖ”
+// ã‚·ãƒ¼ãƒ³åˆ‡ã‚Šæ›¿ãˆæ™‚ã«å‘¼ã³å‡ºã•ã‚Œã‚‹é–¢æ•°
 void ResulutScene::OnEnter(GameContext& gameContext)
 {
 	gameContext;
+
+	m_result.Initialize(gameContext);
+    m_result.Show(GameManager::s_carriedItems);
 }

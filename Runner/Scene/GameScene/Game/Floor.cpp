@@ -1,7 +1,8 @@
 ﻿#include "pch.h"
 #include "Floor.h"
+#include "ResourceManager.h" // ★追加
 #include <d3dcompiler.h>
-#include <WICTextureLoader.h>
+
 #pragma comment(lib, "d3dcompiler.lib")
 
 using namespace DirectX::SimpleMath;
@@ -14,7 +15,7 @@ Floor::Floor() : m_parallaxScale(0.03f), m_isCeiling(false)
 }
 
 /**
- * @brief 床または天井のモデルデータ、シェーダー、テクスチャを初期化します。
+ * @brief 床または天井のモデルデータ、シェーダー、テクスチャを初期化します。テクスチャは共有マネージャーから取得します。
  * @param device リソースを生成するためのDirect3Dデバイス
  * @param context 描画命令を発行するためのデバイスコンテキスト
  * @param isCeiling trueの場合は天井モードとして初期化し、水たまりの表現を無効化します。
@@ -106,25 +107,29 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
     device->CreateInputLayout(layout, ARRAYSIZE(layout), vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
                               m_inputLayout.GetAddressOf());
 
-    DirectX::CreateWICTextureFromFile(device, L"Resources/Textures/wall_diffuse.png", nullptr,
-                                      m_colorSRV.GetAddressOf());
-    DirectX::CreateWICTextureFromFile(device, L"Resources/Textures/wall_normal.png", nullptr,
-                                      m_normalSRV.GetAddressOf());
-    DirectX::CreateWICTextureFromFile(device, L"Resources/Textures/DisplacementMap.png", nullptr,
-                                      m_heightSRV.GetAddressOf());
-    DirectX::CreateWICTextureFromFile(device, L"Resources/Textures/AmbientOcclusionMap.png", nullptr,
-                                      m_aoSRV.GetAddressOf());
+    // ★修正: テクスチャの読み込みを全て ResourceManager 経由に変更
+    auto& rm = ResourceManager::GetInstance();
+    m_colorSRV = rm.GetTexture(device, L"Resources/Textures/wall_diffuse.png");
+    m_normalSRV = rm.GetTexture(device, L"Resources/Textures/wall_normal.png");
+    m_heightSRV = rm.GetTexture(device, L"Resources/Textures/DisplacementMap.png");
+    m_aoSRV = rm.GetTexture(device, L"Resources/Textures/AmbientOcclusionMap.png");
 
     if (!m_isCeiling)
     {
-        DirectX::CreateWICTextureFromFile(device, L"Resources/Textures/puddle_mask (2).png", nullptr,
-                                          m_puddleMaskSRV.GetAddressOf());
+        m_puddleMaskSRV = rm.GetTexture(device, L"Resources/Textures/puddle_mask (2).png");
     }
 }
 
 /**
  * @brief 床または天井を3D空間に描画します。
  * @param gameContext ゲーム全体の共有データ
+ * @param torchPos 松明のワールド座標
+ * @param torchColor 松明の光の色
+ * @param torchRange 松明の光の届く距離
+ * @param cameraPos カメラのワールド座標
+ * @param view ビュー行列
+ * @param proj プロジェクション行列
+ * @param world ワールド行列
  * @param reflectionSRV 動的に生成された反射テクスチャへのポインタ（天井の場合は不要）
  */
 void Floor::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
@@ -184,6 +189,5 @@ void Floor::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, 
     auto sampler = gameContext.commonStates.LinearWrap();
     context->PSSetSamplers(0, 1, &sampler);
 
-    // 厚みを持たせたため、描画する頂点数を 6 から 30 に変更
     context->Draw(30, 0);
 }

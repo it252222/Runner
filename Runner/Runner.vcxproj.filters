@@ -108,6 +108,12 @@
     <ClCompile Include="Scene\SceneB\SdkmeshTest.cpp">
       <Filter>Scene\SceneB</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\ResourceManager.cpp">
+      <Filter>Scene\GamesScene\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\ResultScene\Result.cpp">
+      <Filter>Scene\ResultScene</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game.h" />
@@ -226,6 +232,12 @@
     </ClInclude>
     <ClInclude Include="Scene\SceneB\SdkmeshTest.h">
       <Filter>Scene\SceneB</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\ResourceManager.h">
+      <Filter>Scene\GamesScene\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\ResultScene\Result.h">
+      <Filter>Scene\ResultScene</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

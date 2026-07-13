@@ -11,7 +11,7 @@
 #include "Enemy/Enemy.h"
 #include "UI/UIManager.h"
 #include "MapData.h"
-#include "Stage/ReflectionMap.h" // 新規追加
+#include "Stage/ReflectionMap.h"
 
 class GameManager
 {
@@ -22,6 +22,9 @@ public:
     void Render(GameContext& gameContext);
     bool GetIsPlayerDead() const;
     bool GetIsPlayerEscaped() const;
+
+    static std::vector<std::shared_ptr<Item>> s_carriedItems;
+    void PrepareResultData();
 
 private:
     void LoadMapConfig(const std::string& jsonPath);

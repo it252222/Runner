@@ -7,7 +7,7 @@
 using namespace DirectX;
 
 /**
- * @brief Enemyクラスのコンストラクタ。AIステートや移動速度の初期化を行う
+ * @brief Enemyクラスのコンストラクタ。AIステートや移動速度などの初期化を行います。
  */
 Enemy::Enemy()
     : m_state(EnemyState::Patrol), m_position(0, 0, 0), m_velocityY(0.0f), m_yaw(0.0f), m_patrolSpeed(2.0f),
@@ -16,6 +16,11 @@ Enemy::Enemy()
 {
 }
 
+/**
+ * @brief エネミーの初期座標を設定し、アニメーターなど内部コンポーネントを初期化します。
+ * @param context ゲーム全体の共有データ
+ * @param startPos エネミーのスポーン座標
+ */
 void Enemy::Initialize(GameContext& context, XMFLOAT3 startPos)
 {
     m_position = startPos;
@@ -25,13 +30,22 @@ void Enemy::Initialize(GameContext& context, XMFLOAT3 startPos)
 
     auto device = context.deviceResources.GetD3DDevice();
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
+
+    // アニメーターの初期化（視界範囲と視野角を渡す）
     m_animator.Initialize(device, deviceContext, SIGHT_RANGE, SIGHT_ANGLE);
 }
 
+/**
+ * @brief エネミーのAI（巡回、索敵、追跡）の更新、移動処理、およびアニメーションの更新を行います。
+ * @param context ゲーム全体の共有データ
+ * @param stage 現在のマップステージ情報（当たり判定や経路探索に使用）
+ * @param player プレイヤー情報（視界判定や追跡ターゲットとして使用）
+ */
 void Enemy::Update(GameContext& context, const Stage* stage, const Player* player)
 {
     float dt = float(context.timer.GetElapsedSeconds());
 
+    // プレイヤーの松明情報を取得（描画時に使用）
     if (player && player->GetTorch())
     {
         m_torchPos = player->GetTorch()->GetPosition();
@@ -39,12 +53,14 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
         m_torchRange = player->GetTorch()->GetRange();
     }
 
+    // プレイヤー死亡時は専用のアニメーション更新のみ行う
     if (player && player->GetIsDying())
     {
         m_animator.Update(dt, true);
         return;
     }
 
+    // 視界判定
     bool canSee = CanSeePlayer(player, stage);
     if (canSee && m_state != EnemyState::Chase)
     {
@@ -54,6 +70,7 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
         m_currentPath.clear();
     }
 
+    // ステートマシンの処理
     switch (m_state)
     {
         case EnemyState::Patrol:
@@ -75,6 +92,7 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
             float dx = targetPos.x - m_position.x;
             float dz = targetPos.z - m_position.z;
 
+            // 目的地に到達したか判定
             if (sqrt(dx * dx + dz * dz) < REACH_DISTANCE)
             {
                 m_currentPath.erase(m_currentPath.begin());
@@ -94,6 +112,7 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
         case EnemyState::LookAround:
         {
             m_lookTimer += dt;
+            // 周囲を見渡すような首振り運動
             m_yaw = m_baseYaw + sin(m_lookTimer * 2.0f) * 0.8f;
 
             if (m_lookTimer > LOOK_AROUND_TIME)
@@ -118,6 +137,7 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
                 }
                 stage->WorldToGrid(player->GetPosition(), newGoalX, newGoalY);
 
+                // プレイヤーの居るグリッドが変わったら経路を再計算
                 if (m_currentPath.empty() || currentGoalX != newGoalX || currentGoalY != newGoalY)
                 {
                     m_lastKnownPlayerPos = player->GetPosition();
@@ -130,6 +150,7 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
             }
             else
             {
+                // 見失った場合の処理
                 m_loseTimer += dt;
                 if (m_currentPath.empty())
                 {
@@ -158,6 +179,7 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
                 MoveTowards(m_lastKnownPlayerPos, m_chaseSpeed, dt, stage);
             }
 
+            // 一定時間見失ったら巡回モードへ戻る
             if (m_loseTimer > LOSE_TARGET_TIME)
             {
                 FindNearestCheckpoint(stage);
@@ -167,9 +189,16 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
         }
     }
 
+    // アニメーターの更新
     m_animator.Update(dt, false);
 }
 
+/**
+ * @brief エネミーの3Dモデルを描画します。
+ * @param context ゲーム全体の共有データ
+ * @param view ビュー行列
+ * @param proj プロジェクション行列
+ */
 void Enemy::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
 {
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
@@ -177,6 +206,10 @@ void Enemy::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMA
                       m_torchRange);
 }
 
+/**
+ * @brief エネミーが巡回するチェックポイントのリストを設定します。
+ * @param points チェックポイントのワールド座標リスト
+ */
 void Enemy::SetCheckpoints(const std::vector<DirectX::XMFLOAT3>& points)
 {
     m_checkpoints = points;
@@ -184,7 +217,11 @@ void Enemy::SetCheckpoints(const std::vector<DirectX::XMFLOAT3>& points)
 }
 
 /**
- * @brief 斜め移動（8方向）と階層移動を含めた、柔軟な3D経路探索を行います。
+ * @brief A*アルゴリズムを用いて、斜め移動（8方向）と階層移動を含めた柔軟な3D経路探索を行います。
+ * @param start 探索の開始座標
+ * @param goal 探索の目標座標
+ * @param stage マップステージ情報
+ * @return 目的地までのワールド座標のリスト（パスが見つからない場合は空のリスト）
  */
 std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, DirectX::XMFLOAT3 goal, const Stage* stage)
 {
@@ -197,6 +234,7 @@ std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, Dir
     int startF = stage->GetFloorIndex(start.y);
     int goalF = stage->GetFloorIndex(goal.y);
 
+    // スタートやゴールが壁の中にある場合、最寄りの歩行可能マスを探すラムダ関数
     auto findWalkable = [&](int f, int x, int y) -> std::tuple<int, int, int>
     {
         if (!stage->IsWallForEnemy(f, x, y))
@@ -242,7 +280,7 @@ std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, Dir
     gScore[startIndex] = 0.0f;
     openSet.push({0.0f, startIndex});
 
-    // ★修正: 斜め移動を含めた8方向の探索配列
+    // 斜め移動を含めた8方向の探索配列
     int dx[] = {0, 1, 0, -1, 1, -1, -1, 1};
     int dy[] = {-1, 0, 1, 0, -1, -1, 1, 1};
 
@@ -251,6 +289,7 @@ std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, Dir
         int current = openSet.top().second;
         openSet.pop();
 
+        // ゴール到達時の経路復元処理
         if (current == goalIndex)
         {
             int curr = goalIndex;
@@ -309,7 +348,7 @@ std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, Dir
             }
             else
             {
-                // ★修正: 斜め移動時、壁にめり込みながら角を曲がらないようにする安全処理
+                // 斜め移動時、壁にめり込みながら角を曲がらないようにする安全処理
                 if (stage->IsWallForEnemy(cf, cx, ny) || stage->IsWallForEnemy(cf, nx, cy))
                 {
                     continue;
@@ -342,11 +381,18 @@ std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, Dir
     return path;
 }
 
+/**
+ * @brief プレイヤーがエネミーの視界範囲および視野角内に存在し、かつ遮蔽物がないかを判定します。
+ * @param player プレイヤー情報
+ * @param stage マップステージ情報（レイキャスト用）
+ * @return プレイヤーを視認できている場合は true を返します。
+ */
 bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
 {
     if (!player)
         return false;
 
+    // 異なる階層にいる場合は見えない
     if (stage->GetFloorIndex(m_position.y) != stage->GetFloorIndex(player->GetPosition().y))
         return false;
 
@@ -354,6 +400,7 @@ bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
     float dx = pPos.x - m_position.x, dy = pPos.y - m_position.y, dz = pPos.z - m_position.z;
     float distSq = dx * dx + dy * dy + dz * dz;
 
+    // 視界距離外
     if (distSq > SIGHT_RANGE * SIGHT_RANGE)
         return false;
 
@@ -361,6 +408,7 @@ bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
     if (dist == 0.0f)
         return true;
 
+    // 視野角の計算
     float dirX = dx / dist, dirZ = dz / dist;
     float forwardX = sin(m_yaw), forwardZ = cos(m_yaw);
     float dotProduct = (dirX * forwardX) + (dirZ * forwardZ);
@@ -372,6 +420,7 @@ bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
         DirectX::XMFLOAT3 eyePos = DirectX::XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z);
         DirectX::XMFLOAT3 targetPos = player->GetCamera()->GetPosition();
 
+        // 間に壁があるかレイキャストで判定
         if (stage->RayCastWall(eyePos, targetPos))
             return false;
         return true;
@@ -379,6 +428,13 @@ bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
     return false;
 }
 
+/**
+ * @brief 目標座標に向かって移動し、壁や床との当たり判定を行います。
+ * @param targetPos 目標となるワールド座標
+ * @param speed 移動速度
+ * @param dt デルタタイム
+ * @param stage マップステージ情報
+ */
 void Enemy::MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, const Stage* stage)
 {
     float dx = targetPos.x - m_position.x;
@@ -391,12 +447,14 @@ void Enemy::MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, cons
         float moveX = (dx / dist) * speed * dt;
         float moveZ = (dz / dist) * speed * dt;
 
+        // X軸の移動と当たり判定
         m_position.x += moveX;
         DirectX::BoundingSphere sphereX(DirectX::XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z),
                                         m_radius);
         if (stage->CheckWallCollision(sphereX))
             m_position.x -= moveX;
 
+        // Z軸の移動と当たり判定
         m_position.z += moveZ;
         DirectX::BoundingSphere sphereZ(DirectX::XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z),
                                         m_radius);
@@ -404,6 +462,7 @@ void Enemy::MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, cons
             m_position.z -= moveZ;
     }
 
+    // 重力適用と床との当たり判定
     m_velocityY -= GRAVITY * dt;
     m_position.y += m_velocityY * dt;
     DirectX::BoundingSphere sphereY(DirectX::XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z), m_radius);
@@ -419,13 +478,19 @@ void Enemy::MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, cons
     }
 }
 
+/**
+ * @brief 現在位置から最も近いチェックポイントを検索し、次の目標に設定します。
+ * @param stage マップステージ情報（現在は使用していませんが将来の拡張用）
+ */
 void Enemy::FindNearestCheckpoint(const Stage* stage)
 {
     (void)stage;
     if (m_checkpoints.empty())
         return;
+
     float minDistSq = FLT_MAX;
     int nearestIdx = 0;
+
     for (int i = 0; i < m_checkpoints.size(); ++i)
     {
         float dx = m_checkpoints[i].x - m_position.x, dz = m_checkpoints[i].z - m_position.z;
@@ -436,6 +501,7 @@ void Enemy::FindNearestCheckpoint(const Stage* stage)
             nearestIdx = i;
         }
     }
+
     m_currentCheckpointIndex = nearestIdx;
     m_currentPath.clear();
 }

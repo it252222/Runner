@@ -5,18 +5,21 @@
 #include <DirectXMath.h>
 #include <DirectXCollision.h>
 
+// 壁の描画とパララックスマッピング・ライティングを管理するクラス
 class Wall
 {
 public:
     Wall();
+
+    // 初期化処理
     void Initialize(ID3D11Device* device, ID3D11DeviceContext* context);
+
+    // 描画処理
     void Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                 float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
                 DirectX::CXMMATRIX world);
 
 private:
-    // シェーダーへ送るデータ構造体
-    // 頂点データ
     struct Vertex
     {
         DirectX::XMFLOAT3 pos;
@@ -25,7 +28,6 @@ private:
         DirectX::XMFLOAT3 tangent;
     };
 
-    // 座標変換用の定数バッファ
     struct TransformConstantBuffer
     {
         DirectX::XMFLOAT4X4 world;
@@ -33,7 +35,6 @@ private:
         DirectX::XMFLOAT4X4 projection;
     };
 
-    // ライティング用の定数バッファ
     struct LightConstantBuffer
     {
         DirectX::XMFLOAT3 cameraPos;
@@ -52,12 +53,11 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_transformCB;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_lightCB;
 
-    // 壁の画像達
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_colorSRV;  // 元画像
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_normalSRV; // ノーマルマップ
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_heightSRV; // 深度マップ
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_aoSRV;     // アンビエントオクルージョン
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_dripSRV;   // 下たる水の画像
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_colorSRV;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_normalSRV;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_heightSRV;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_aoSRV;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_dripSRV;
 
     float m_parallaxScale;
 };

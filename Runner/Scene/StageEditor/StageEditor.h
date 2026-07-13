@@ -106,4 +106,10 @@ private:
     bool m_prevE = false;
     bool m_prevS = false;
     bool m_prevN = false;
+
+    // ==========================================
+    // デバッグメッセージ表示用
+    // ==========================================
+    std::wstring m_debugMessage;
+    float m_debugTimer;
 };

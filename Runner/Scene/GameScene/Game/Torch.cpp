@@ -1,24 +1,24 @@
-// Torch.cpp
-#include "pch.h"
+ï»¿#include "pch.h"
 #include "Torch.h"
 #include <cstdlib>
 
-Torch::Torch() 
-    : m_position(0.0f, 0.0f, 2.0f)
-    , m_color(1.0f, 0.6f, 0.2f)
-    , m_range(10.0f)
+/**
+ * @brief Torchã‚¯ãƒ©ã‚¹ã®ã‚³ãƒ³ã‚¹ãƒˆãƒ©ã‚¯ã‚¿ã€‚å…‰æºã®ä½ç½®ã€è‰²ã€å½±éŸ¿ç¯„å›²ã‚’åˆæœŸåŒ–ã—ã¾ã™ã€‚
+ */
+Torch::Torch() : m_position(0.0f, 0.0f, 2.0f), m_color(1.0f, 0.6f, 0.2f), m_range(10.0f)
 {
 }
 
+/**
+ * @brief æ¾æ˜æœ¬ä½“ã¨ç‚ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ã®æç”»ç”¨ãƒ¢ãƒ‡ãƒ«ãƒ»ã‚·ã‚§ãƒ¼ãƒ€ãƒ¼ã‚’åˆæœŸåŒ–ã—ã¾ã™ã€‚
+ * @param context ã‚²ãƒ¼ãƒ å…¨ä½“ã®å…±æœ‰ãƒ‡ãƒ¼ã‚¿
+ */
 void Torch::Initialize(GameContext& context)
 {
     auto device = context.deviceResources.GetD3DDevice();
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
 
-    // ¼–¾–{‘Ì‚Ì‹…‘Ìƒ‚ƒfƒ‹
     m_shape = DirectX::GeometricPrimitive::CreateSphere(deviceContext, 0.2f);
-
-    // ‰Š—p‚Ì•½–Êƒ‚ƒfƒ‹
     m_flameShape = DirectX::GeometricPrimitive::CreateBox(deviceContext, DirectX::XMFLOAT3(0.2f, 0.2f, 0.001f));
 
     m_effect = std::make_unique<DirectX::BasicEffect>(device);
@@ -33,62 +33,65 @@ void Torch::Initialize(GameContext& context)
                               byteCodeLength, m_inputLayout.GetAddressOf());
 }
 
+/**
+ * @brief ç‚ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ã®ç™ºç”Ÿã€ç§»å‹•ã€å›è»¢ã€ãŠã‚ˆã³å¯¿å‘½ã«ã‚ˆã‚‹æ¶ˆæ»…å‡¦ç†ã‚’è¡Œã„ã¾ã™ã€‚
+ * @param context ã‚²ãƒ¼ãƒ å…¨ä½“ã®å…±æœ‰ãƒ‡ãƒ¼ã‚¿
+ */
 void Torch::Update(GameContext& context)
 {
     float elapsedTime = float(context.timer.GetElapsedSeconds());
-    // ‰Šƒp[ƒeƒBƒNƒ‹‚Ì”­¶
+
     m_emitTimer += elapsedTime;
-    if (m_emitTimer > 0.1f) // 0.1•b‚²‚Æ‚É”­¶
+    if (m_emitTimer > 0.1f)
     {
         m_emitTimer = 0.0f;
         FlameParticle p;
-        p.position = m_position; // ¼–¾‚Ì’†S‚©‚ç”­¶
+        p.position = m_position;
 
-        // ã•ûŒü‚ğƒx[ƒX‚ÉAX‚ÆZ‚É­‚µƒ‰ƒ“ƒ_ƒ€‚È‘¬“x‚ğ‰Á‚¦‚ÄU‚ç‚·
         float vx = ((rand() % 100) / 100.0f - 0.5f) * 1.5f;
         float vy = ((rand() % 100) / 100.0f) * 1.0f + 1.0f;
         float vz = ((rand() % 100) / 100.0f - 0.5f) * 1.5f;
         p.velocity = {vx, vy, vz};
 
-        p.angle = ((rand() % 360) * 3.14159f) / 180.0f;         // ƒ‰ƒ“ƒ_ƒ€‚È‰ŠúŠp“x
-        p.angleSpeed = ((rand() % 100) / 100.0f - 0.5f) * 5.0f; // ‰ñ“]‘¬“x
+        p.angle = ((rand() % 360) * 3.14159f) / 180.0f;
+        p.angleSpeed = ((rand() % 100) / 100.0f - 0.5f) * 5.0f;
 
-        p.maxLife = ((rand() % 100) / 100.0f) * 0.5f + 0.3f; // õ–½
+        p.maxLife = ((rand() % 100) / 100.0f) * 0.5f + 0.3f;
         p.life = p.maxLife;
         p.scale = 1.0f;
 
         m_particles.push_back(p);
     }
 
-    // --- ‰Šƒp[ƒeƒBƒNƒ‹‚ÌXV‚ÆÁ–Å ---
     for (auto it = m_particles.begin(); it != m_particles.end();)
     {
         it->life -= elapsedTime;
         if (it->life <= 0.0f)
         {
-            // õ–½‚ªs‚«‚½‚çíœ
             it = m_particles.erase(it);
         }
         else
         {
-            // ˆÚ“®‚Æ‰ñ“]
             it->position.x += it->velocity.x * elapsedTime;
             it->position.y += it->velocity.y * elapsedTime;
             it->position.z += it->velocity.z * elapsedTime;
             it->angle += it->angleSpeed * elapsedTime;
 
-            // õ–½‚ªŒ¸‚é‚É‚Â‚ê‚ÄƒXƒP[ƒ‹‚ğ¬‚³‚­‚µAƒtƒF[ƒhƒAƒEƒgŠ´‚ğo‚·
             it->scale = it->life / it->maxLife;
             ++it;
         }
     }
 }
 
+/**
+ * @brief æ¾æ˜æœ¬ä½“ã¨ã€ãƒ“ãƒ«ãƒœãƒ¼ãƒ‰å‡¦ç†ã‚’é©ç”¨ã—ãŸç‚ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ã‚’æç”»ã—ã¾ã™ã€‚
+ * @param view ãƒ“ãƒ¥ãƒ¼è¡Œåˆ—
+ * @param proj ãƒ—ãƒ­ã‚¸ã‚§ã‚¯ã‚·ãƒ§ãƒ³è¡Œåˆ—
+ */
 void Torch::DrawDebug(DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
 {
     if (m_shape && m_effect)
     {
-        // 1. ¼–¾–{‘Ìi‹…‘Ìj‚Ì•`‰æ
         DirectX::XMMATRIX world = DirectX::XMMatrixTranslation(m_position.x, m_position.y, m_position.z);
         m_effect->SetDiffuseColor(DirectX::XMVectorSet(m_color.x, m_color.y, m_color.z, 1.0f));
         m_effect->SetWorld(world);
@@ -96,27 +99,22 @@ void Torch::DrawDebug(DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
         m_effect->SetProjection(proj);
         m_shape->Draw(m_effect.get(), m_inputLayout.Get());
 
-        // ‰Šƒp[ƒeƒBƒNƒ‹‚Ì•`‰æ
         if (m_flameShape)
         {
-            // ƒrƒ‹ƒ{[ƒhˆ—FƒJƒƒ‰‚Ì‹ts—ñ‚ğŒvZ‚µA‰ñ“]¬•ª‚¾‚¯’Šo‚·‚é
             DirectX::XMVECTOR det;
             DirectX::XMMATRIX invView = DirectX::XMMatrixInverse(&det, view);
-            invView.r[3] = DirectX::XMVectorSet(0, 0, 0, 1); // •½sˆÚ“®¬•ª‚ğƒŠƒZƒbƒg
+            invView.r[3] = DirectX::XMVectorSet(0, 0, 0, 1);
 
             for (const auto& p : m_particles)
             {
-                // ƒp[ƒeƒBƒNƒ‹—p‚Ì•ÏŠ·s—ñ‚ğì¬
                 DirectX::XMMATRIX scaleObj = DirectX::XMMatrixScaling(p.scale, p.scale, p.scale);
                 DirectX::XMMATRIX rotZObj = DirectX::XMMatrixRotationZ(p.angle);
                 DirectX::XMMATRIX transObj = DirectX::XMMatrixTranslation(p.position.x, p.position.y, p.position.z);
 
-                // s—ñ‚Ì‡¬‡˜: ƒXƒP[ƒ‹ -> ©g‚Ì‰ñ“] -> ƒJƒƒ‰‚ÖŒü‚­‰ñ“](ƒrƒ‹ƒ{[ƒh) -> ˆÚ“®
                 DirectX::XMMATRIX particleWorld = scaleObj * rotZObj * invView * transObj;
 
-                // ‰Š‚ÌFFõ–½‚É‰‚¶‚ÄƒIƒŒƒ“ƒW‚©‚çÔ‚Á‚Û‚­•Ï‰»‚³‚¹‚é
                 float red = 1.0f;
-                float green = 0.6f * (p.life / p.maxLife); // ‚¾‚ñ‚¾‚ñ—Î¬•ª‚ªŒ¸‚Á‚ÄÔ‚­‚È‚é
+                float green = 0.6f * (p.life / p.maxLife);
                 float blue = 0.0f;
                 m_effect->SetDiffuseColor(DirectX::XMVectorSet(red, green, blue, 1.0f));
 
@@ -131,12 +129,10 @@ DirectX::XMFLOAT3 Torch::GetPosition() const
 {
     return m_position;
 }
-
 DirectX::XMFLOAT3 Torch::GetColor() const
 {
     return m_color;
 }
-
 float Torch::GetRange() const
 {
     return m_range;

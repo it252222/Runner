@@ -5,6 +5,8 @@
 
 using namespace DirectX;
 
+std::vector<std::shared_ptr<Item>> GameManager::s_carriedItems;
+
 /**
  * @brief GameManagerクラスのコンストラクタ。
  */
@@ -142,7 +144,7 @@ void GameManager::Update(GameContext& gameContext)
             DirectX::XMFLOAT3 ePos = enemy->GetPosition();
             float dx = pPos.x - ePos.x, dy = pPos.y - ePos.y, dz = pPos.z - ePos.z;
 
-            if (dx * dx + dy * dy + dz * dz < 1.5f * 1.5f)
+            if (dx * dx + dy * dy + dz * dz < 2.0f * 2.0f)
             {
                 m_player->CatchByEnemy(enemy->GetFacePosition());
                 break;
@@ -242,4 +244,16 @@ bool GameManager::GetIsPlayerDead() const
 bool GameManager::GetIsPlayerEscaped() const
 {
     return m_isPlayerEscaped;
+}
+
+/**
+ * @brief プレイヤーが脱出した際、インベントリの中身をリザルト用の静的変数に保存します。
+ */
+void GameManager::PrepareResultData()
+{
+    if (m_player)
+    {
+        // プレイヤーのインベントリからアイテムリストをもらって、静的変数に保管する
+        s_carriedItems = m_player->GetInventory().GetItems();
+    }
 }

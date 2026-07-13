@@ -5,6 +5,7 @@
 #include <DirectXMath.h>
 #include <SimpleMath.h>
 
+// 床や天井の描画と反射マッピングを管理するクラス
 class Floor
 {
 private:
@@ -36,8 +37,10 @@ private:
 public:
     Floor();
 
+    // 初期化処理
     void Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool isCeiling = false);
 
+    // 描画処理
     void Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                 float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
                 DirectX::CXMMATRIX world, ID3D11ShaderResourceView* reflectionSRV = nullptr);

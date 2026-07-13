@@ -31,5 +31,6 @@ public:
 private:
     Title m_title;
     std::unique_ptr<TextRenderer> m_textRenderer;
+    std::unique_ptr<TextRenderer> m_titleTextRenderer;
 };
 

@@ -211,6 +211,7 @@
     <ClInclude Include="Scene\GameScene\Game\Models\Shelf.h" />
     <ClInclude Include="Scene\GameScene\Game\Player\Camera.h" />
     <ClInclude Include="Scene\GameScene\Game\Player\Player.h" />
+    <ClInclude Include="Scene\GameScene\Game\ResourceManager.h" />
     <ClInclude Include="Scene\GameScene\Game\Stage.h" />
     <ClInclude Include="Scene\GameScene\Game\Stage\ReflectionMap.h" />
     <ClInclude Include="Scene\GameScene\Game\Torch.h" />
@@ -219,6 +220,7 @@
     <ClInclude Include="Scene\GameScene\Game\UI\StaminaUI.h" />
     <ClInclude Include="Scene\GameScene\Game\UI\UIManager.h" />
     <ClInclude Include="Scene\GameScene\Game\Wall.h" />
+    <ClInclude Include="Scene\ResultScene\Result.h" />
     <ClInclude Include="Scene\ResultScene\ResulutScene.h" />
     <ClInclude Include="Scene\SceneB\SceneB.h" />
     <ClInclude Include="Scene\SceneB\SdkmeshTest.h" />
@@ -260,6 +262,7 @@
     <ClCompile Include="Scene\GameScene\Game\Models\Shelf.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Player\Camera.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Player\Player.cpp" />
+    <ClCompile Include="Scene\GameScene\Game\ResourceManager.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Stage.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Stage\ReflectionMap.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Torch.cpp" />
@@ -268,6 +271,7 @@
     <ClCompile Include="Scene\GameScene\Game\UI\StaminaUI.cpp" />
     <ClCompile Include="Scene\GameScene\Game\UI\UIManager.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Wall.cpp" />
+    <ClCompile Include="Scene\ResultScene\Result.cpp" />
     <ClCompile Include="Scene\ResultScene\ResulutScene.cpp" />
     <ClCompile Include="Scene\SceneB\SceneB.cpp" />
     <ClCompile Include="Scene\SceneB\SdkmeshTest.cpp" />

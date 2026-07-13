@@ -1,5 +1,4 @@
-// Torch.h
-#pragma once
+ï»¿#pragma once
 #include "GameContext.h"
 #include <DirectXMath.h>
 #include <GeometricPrimitive.h>
@@ -7,24 +6,31 @@
 #include <memory>
 #include <vector>
 
-// ‰Š‚Ì1—±‚ğ•\‚·\‘¢‘Ì
+// ç‚ã®1ç²’ã‚’è¡¨ã™æ§‹é€ ä½“
 struct FlameParticle
 {
-    DirectX::XMFLOAT3 position; // Œ»İ’n
-    DirectX::XMFLOAT3 velocity; // ˆÚ“®‘¬“x
-    float angle;                // Z²‚Ì‰ñ“]Šp“x
-    float angleSpeed;           // ‰ñ“]‚·‚éƒXƒs[ƒh
-    float life;                 // c‚èõ–½
-    float maxLife;              // ‰Šúõ–½
-    float scale;                // ‘å‚«‚³
+    DirectX::XMFLOAT3 position; // ç¾åœ¨åœ°
+    DirectX::XMFLOAT3 velocity; // ç§»å‹•é€Ÿåº¦
+    float angle;                // Zè»¸ã®å›è»¢è§’åº¦
+    float angleSpeed;           // å›è»¢ã™ã‚‹ã‚¹ãƒ”ãƒ¼ãƒ‰
+    float life;                 // æ®‹ã‚Šå¯¿å‘½
+    float maxLife;              // åˆæœŸå¯¿å‘½
+    float scale;                // å¤§ãã•
 };
 
+// æ¾æ˜ã®å…‰æºã¨ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ã‚¨ãƒ•ã‚§ã‚¯ãƒˆã‚’ç®¡ç†ã™ã‚‹ã‚¯ãƒ©ã‚¹
 class Torch
 {
 public:
     Torch();
+
+    // åˆæœŸåŒ–å‡¦ç†
     void Initialize(GameContext& context);
+
+    // æ›´æ–°å‡¦ç†
     void Update(GameContext& context);
+
+    // æç”»å‡¦ç†
     void DrawDebug(DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj);
 
     void SetPosition(const DirectX::XMFLOAT3& pos)
@@ -42,11 +48,10 @@ private:
     float m_range;
     std::unique_ptr<DirectX::GeometricPrimitive> m_shape;
 
-    // ‰A‰e‚È‚µ‚É‚·‚é‚½‚ß‚ÌƒJƒXƒ^ƒ€ƒGƒtƒFƒNƒg‚ÆƒŒƒCƒAƒEƒg
     std::unique_ptr<DirectX::BasicEffect> m_effect;
     Microsoft::WRL::ComPtr<ID3D11InputLayout> m_inputLayout;
 
-    std::unique_ptr<DirectX::GeometricPrimitive> m_flameShape; // ‰Š—p‚Ì•½–Êƒ‚ƒfƒ‹
-    std::vector<FlameParticle> m_particles;                    // ”­¶‚µ‚½‰Š‚ÌƒŠƒXƒg
-    float m_emitTimer = 0.0f;                                  // ”­¶ƒ^ƒCƒ~ƒ“ƒO—pƒ^ƒCƒ}[
+    std::unique_ptr<DirectX::GeometricPrimitive> m_flameShape;
+    std::vector<FlameParticle> m_particles;
+    float m_emitTimer = 0.0f;
 };

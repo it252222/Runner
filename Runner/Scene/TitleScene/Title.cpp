@@ -1,9 +1,17 @@
 ﻿#include "pch.h"
 #include "Title.h"
+#include <Keyboard.h>
+#include <Mouse.h>
+#include <cmath>
 
 using namespace DirectX;
 using namespace DirectX::SimpleMath;
 
+/**
+ * @brief タイトル画面の初期化、ボタンの配置計算などを行います。
+ * @param context ゲーム全体の共有データ
+ * @param textRenderer テキスト描画クラスへのポインタ
+ */
 void Title::Initialize(GameContext& context, TextRenderer* textRenderer)
 {
     auto device = context.deviceResources.GetD3DDevice();
@@ -18,76 +26,180 @@ void Title::Initialize(GameContext& context, TextRenderer* textRenderer)
     int screenW = outputSize.right - outputSize.left;
     int screenH = outputSize.bottom - outputSize.top;
 
-    int btnWidth = 300;
-    int btnHeight = 60;
+    // 配置の開始位置
     int startY = screenH / 2;
 
-    // ボタンの作成と配置
-    Button btnStart, btnEdit, btnExit;
+    // 斜めの帯の角度から傾き率を計算
+    float rotRad = XMConvertToRadians(BAND_ANGLE_DEG);
+    float tanRot = tan(rotRad);
 
-    RECT rectStart = {screenW / 2 - btnWidth / 2, startY, screenW / 2 + btnWidth / 2, startY + btnHeight};
-    btnStart.Initialize(rectStart, L"Start Game");
-    m_buttons.push_back(btnStart);
+    const wchar_t* btnNames[] = {L"スタート", L"EDITOR", L"EXIT"};
 
-    startY += btnHeight + 20;
-    RECT rectEdit = {screenW / 2 - btnWidth / 2, startY, screenW / 2 + btnWidth / 2, startY + btnHeight};
-    btnEdit.Initialize(rectEdit, L"Stage Editor");
-    m_buttons.push_back(btnEdit);
+    // 3つのボタンを生成し、帯にぴったり重なるように階段状に配置する
+    for (int i = 0; i < 3; ++i)
+    {
+        // ボタンの中心Y座標と、画面中央Y座標との差分を計算
+        float btnCenterY = startY + BUTTON_HEIGHT / 2.0f;
+        float dy = btnCenterY - (screenH * 0.5f);
 
-    startY += btnHeight + 20;
-    RECT rectExit = {screenW / 2 - btnWidth / 2, startY, screenW / 2 + btnWidth / 2, startY + btnHeight};
-    btnExit.Initialize(rectExit, L"Exit");
-    m_buttons.push_back(btnExit);
+        // 帯の中心線のX座標を、Yの差分と傾きを用いて逆算する
+        float bandX = (screenW * 0.75f) - (dy * tanRot);
+
+        // ボタンの右端を帯の中心に合わせ、そこから固定幅を引いて左端を求める
+        int rightEdge = static_cast<int>(bandX);
+        int startX = rightEdge - BUTTON_WIDTH;
+
+        RECT rect = {startX, startY, rightEdge, startY + BUTTON_HEIGHT};
+
+        Button btn;
+        btn.Initialize(rect, btnNames[i]);
+        m_buttons.push_back(btn);
+
+        // 次のボタンのY座標へ
+        startY += BUTTON_HEIGHT + BUTTON_MARGIN_Y;
+    }
+
+    // 初期状態は一番上の「START」を選択状態にする
+    m_selectedIndex = 0;
 }
 
+/**
+ * @brief キーボード・マウス入力を受け取り、UIの選択状態を更新します。
+ * @param context ゲーム全体の共有データ
+ */
 void Title::Update(GameContext& context)
 {
-    for (auto& btn : m_buttons)
+    auto kb = Keyboard::Get().GetState();
+    auto mouse = Mouse::Get().GetState();
+
+    // キーボードによる上下選択処理
+    bool upPressed = (kb.Up || kb.W);
+    bool downPressed = (kb.Down || kb.S);
+    bool enterPressed = (kb.Enter || kb.Space);
+
+    if (upPressed && !m_prevUp)
     {
-        btn.Update(context);
+        m_selectedIndex--;
+        if (m_selectedIndex < 0)
+            m_selectedIndex = static_cast<int>(m_buttons.size()) - 1; // 上端を超えたら下端へループ
     }
+    if (downPressed && !m_prevDown)
+    {
+        m_selectedIndex++;
+        if (m_selectedIndex >= static_cast<int>(m_buttons.size()))
+            m_selectedIndex = 0; // 下端を超えたら上端へループ
+    }
+
+    // マウスによるホバー選択
+    if (mouse.y != m_prevMouseY)
+    {
+        for (int i = 0; i < static_cast<int>(m_buttons.size()); ++i)
+        {
+            if (m_buttons[i].Contains(mouse.x, mouse.y))
+            {
+                m_selectedIndex = i;
+                break;
+            }
+        }
+    }
+
+    // 確定した選択状態を各ボタンに通知し、アニメーションを進行させる
+    for (int i = 0; i < static_cast<int>(m_buttons.size()); ++i)
+    {
+        m_buttons[i].SetSelected(i == m_selectedIndex);
+        m_buttons[i].Update(context);
+    }
+
+    // 決定処理
+    bool leftClick = mouse.leftButton && !m_prevLeftClick;
+
+    if ((enterPressed && !m_prevEnter) || leftClick)
+    {
+        bool isClickValid = true;
+
+        // 左クリックの場合は、カーソルが本当にボタン上にあるか再確認
+        if (leftClick && !m_buttons[m_selectedIndex].Contains(mouse.x, mouse.y))
+        {
+            isClickValid = false;
+        }
+
+        // 有効な決定操作であれば、対応するフラグを立てる
+        if (isClickValid)
+        {
+            if (m_selectedIndex == 0)
+                m_startClicked = true;
+            if (m_selectedIndex == 1)
+                m_editClicked = true;
+            if (m_selectedIndex == 2)
+                m_exitClicked = true;
+        }
+    }
+
+    // トリガー判定用に現在の状態を保存
+    m_prevUp = upPressed;
+    m_prevDown = downPressed;
+    m_prevEnter = enterPressed;
+    m_prevLeftClick = mouse.leftButton;
+    m_prevMouseY = mouse.y;
 }
 
-void Title::Render(GameContext& context, TextRenderer* textRenderer)
+/**
+ * @brief 背景、斜め帯、ボタンを適切なレイヤー順で描画します。
+ * @param context ゲーム全体の共有データ
+ * @param textRenderer テキスト描画クラスへのポインタ
+ * @param titleTextRenderer タイトルテキスト描画クラスへのポインタ
+ */
+void Title::Render(GameContext& context, TextRenderer* textRenderer, TextRenderer* titleTextRenderer)
 {
     auto outputSize = context.deviceResources.GetOutputSize();
     int screenW = outputSize.right - outputSize.left;
+    int screenH = outputSize.bottom - outputSize.top;
 
     m_spriteBatch->Begin(SpriteSortMode_Deferred, m_states->NonPremultiplied());
 
-    if (textRenderer)
-    {
-        // タイトルロゴの描画 (DarkRed相当)
-        textRenderer->DrawString(m_spriteBatch.get(), L"ESCAPE THE MAZE", Vector2(screenW / 2.0f, 150.0f),
-                                 Color(0.55f, 0.0f, 0.0f, 1.0f), TextAlignment::Center);
-
-        // 【テスト】%d 等を用いたフォーマット文字列の描画 (Gray相当)
-        textRenderer->DrawFormatString(m_spriteBatch.get(), Vector2(screenW - 20.0f, outputSize.bottom - 30.0f),
-                                       Color(0.5f, 0.5f, 0.5f, 1.0f), TextAlignment::Right, L"Version %d.%d", 1, 0);
-    }
-
-    // 各ボタンの描画
+    // ボタンのベース背景を描画
     for (auto& btn : m_buttons)
     {
-        btn.Render(m_spriteBatch.get(), textRenderer, m_blankTexture.Get());
+        btn.RenderBase(m_spriteBatch.get(), m_blankTexture.Get());
+    }
+
+    // 斜めの帯を描画
+    // グレーのボタンの上に被せることで、ボタンの右端が斜めに切り取られたように見える
+    Vector2 bandPos(screenW * 0.75f, screenH * 0.5f);
+    Vector2 bandOrigin(0.5f, 0.5f);
+    Vector2 bandScale(BAND_WIDTH, screenH * 2.0f); // 画面端が切れないよう高さを2倍にする
+    Color bandColor(0.0f, 0.85f, 1.0f, 1.0f);
+    float rotation = XMConvertToRadians(BAND_ANGLE_DEG);
+
+    m_spriteBatch->Draw(m_blankTexture.Get(), bandPos, nullptr, bandColor, rotation, bandOrigin, bandScale);
+
+    // ボタンのハイライトを描画
+    for (auto& btn : m_buttons)
+    {
+        btn.RenderHighlight(m_spriteBatch.get(), m_blankTexture.Get());
+    }
+
+    // テキストを描画
+    if (textRenderer)
+    {
+        // メインロゴの描画
+        titleTextRenderer->DrawString(m_spriteBatch.get(), L"GREEDY ESCAPE", Vector2(100.0f, 150.0f),
+                                 Color(0.80f, 0.0f, 0.0f, 1.0f), TextAlignment::Left);
+    }
+
+    // ボタンのテキストを描画
+    for (auto& btn : m_buttons)
+    {
+        btn.RenderText(m_spriteBatch.get(), textRenderer);
     }
 
     m_spriteBatch->End();
 }
 
-bool Title::IsStartClicked() const
-{
-    return m_buttons.size() > 0 && m_buttons[0].IsClicked();
-}
-bool Title::IsEditClicked() const
-{
-    return m_buttons.size() > 1 && m_buttons[1].IsClicked();
-}
-bool Title::IsExitClicked() const
-{
-    return m_buttons.size() > 2 && m_buttons[2].IsClicked();
-}
-
+/**
+ * @brief 単色描画用の1x1ピクセルの白テクスチャを生成する
+ * @param device Direct3Dデバイス
+ */
 void Title::CreateBlankTexture(ID3D11Device* device)
 {
     uint32_t pixel = 0xFFFFFFFF;
@@ -100,8 +212,10 @@ void Title::CreateBlankTexture(ID3D11Device* device)
     desc.SampleDesc.Count = 1;
     desc.Usage = D3D11_USAGE_DEFAULT;
     desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+
     D3D11_SUBRESOURCE_DATA initData = {&pixel, sizeof(uint32_t), 0};
     Microsoft::WRL::ComPtr<ID3D11Texture2D> tex;
+
     device->CreateTexture2D(&desc, &initData, tex.GetAddressOf());
     device->CreateShaderResourceView(tex.Get(), nullptr, m_blankTexture.ReleaseAndGetAddressOf());
 }

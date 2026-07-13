@@ -97,6 +97,11 @@ public:
         return m_isExhausted;
     }
 
+    const Inventory& GetInventory() const
+    {
+        return m_inventory;
+    }
+
 private:
     // ==========================================
     // 内部変数（ステータス・コンポーネント）

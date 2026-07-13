@@ -13,10 +13,8 @@ using namespace DirectX::SimpleMath;
 /**
  * @brief StageEditorクラスのコンストラクタ。内部のカメラ座標を初期化します。
  */
-StageEditor::StageEditor() 
-    : m_cameraPos(0.0f, 0.0f)
-    , m_font(nullptr)
-    , m_blankTexture(nullptr)
+StageEditor::StageEditor()
+    : m_cameraPos(0.0f, 0.0f), m_font(nullptr), m_blankTexture(nullptr), m_debugMessage(L""), m_debugTimer(0.0f)
 {
 }
 
@@ -218,6 +216,10 @@ void StageEditor::SaveMapData(const std::string& jsonPath, int mapIndex)
     std::ofstream outFile(jsonPath);
     if (outFile.is_open())
         outFile << j.dump(4);
+
+    // ★セーブ完了のメッセージをセット
+    m_debugMessage = L"Save Completed !";
+    m_debugTimer = 3.0f; // 3秒間表示する
 }
 
 /**
@@ -322,9 +324,42 @@ void StageEditor::Update(GameContext& context)
     if (m_grid3D.empty())
         return;
 
+    // ★デバッグメッセージ用のタイマー更新
+    float dt = static_cast<float>(context.timer.GetElapsedSeconds());
+    if (m_debugTimer > 0.0f)
+    {
+        m_debugTimer -= dt;
+    }
+
     auto mouseState = Mouse::Get().GetState();
+    auto kbState = Keyboard::Get().GetState();
+
     bool clicked = mouseState.leftButton && !m_prevLeftButton;
     bool rClicked = mouseState.rightButton && !m_prevRightButton;
+
+    if (kbState.S && !m_prevS)
+    {
+        SaveMapData("Resources/Map/MapConfig.json", 0);
+    }
+    if (kbState.N && !m_prevN)
+    {
+        AddNewFloor();
+    }
+    if (kbState.Q && !m_prevQ)
+    {
+        if (m_currentFloorIdx > 0)
+            m_currentFloorIdx--; // 下の階層へ
+    }
+    if (kbState.E && !m_prevE)
+    {
+        if (m_currentFloorIdx < static_cast<int>(m_grid3D.size()) - 1)
+            m_currentFloorIdx++; // 上の階層へ
+    }
+
+    m_prevS = kbState.S;
+    m_prevN = kbState.N;
+    m_prevQ = kbState.Q;
+    m_prevE = kbState.E;
 
     m_prevLeftButton = mouseState.leftButton;
     m_prevRightButton = mouseState.rightButton;
@@ -551,6 +586,139 @@ void StageEditor::Render(GameContext& context)
                 continue;
 
             m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, color, 0.0f, Vector2::Zero, innerScale);
+
+            if (m_currentFloorIdx > 0)
+            {
+                int lowerTile = m_grid3D[m_currentFloorIdx - 1][y][x];
+                if (lowerTile >= TILE_STAIRS_N && lowerTile <= TILE_STAIRS_W)
+                {
+                    Color lowerColor = GetTileColor(lowerTile);
+                    lowerColor.w = 0.5f;
+
+                    Vector2 onionScale = innerScale - Vector2(4, 4);
+                    if (onionScale.x > 0 && onionScale.y > 0)
+                    {
+                        m_spriteBatch->Draw(m_blankTexture.Get(), pos + Vector2(2, 2), nullptr, lowerColor, 0.0f,
+                                            Vector2::Zero, onionScale);
+
+                        float thick = m_zoom * 0.2f;
+                        if (thick < 2.0f)
+                            thick = 2.0f;
+                        Vector2 barPos = pos + Vector2(2, 2);
+                        Vector2 barScale = onionScale;
+                        if (lowerTile == TILE_STAIRS_N)
+                        {
+                            barScale.y = thick;
+                        }
+                        if (lowerTile == TILE_STAIRS_S)
+                        {
+                            barPos.y += onionScale.y - thick;
+                            barScale.y = thick;
+                        }
+                        if (lowerTile == TILE_STAIRS_E)
+                        {
+                            barPos.x += onionScale.x - thick;
+                            barScale.x = thick;
+                        }
+                        if (lowerTile == TILE_STAIRS_W)
+                        {
+                            barScale.x = thick;
+                        }
+                        m_spriteBatch->Draw(m_blankTexture.Get(), barPos, nullptr, Color(0.0f, 1.0f, 1.0f, 0.6f), 0.0f,
+                                            Vector2::Zero, barScale);
+                    }
+
+                    if (tile == TILE_WALL)
+                        m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, Color(1.0f, 0.0f, 0.0f, 0.6f), 0.0f,
+                                            Vector2::Zero, innerScale);
+
+                    if (m_font && m_zoom >= 30.0f)
+                        m_font->DrawString(m_spriteBatch.get(), L"DOWN", pos + Vector2(2, 2),
+                                           Color(1.0f, 1.0f, 1.0f, 1.0f));
+                }
+            }
+
+            if (m_currentFloorIdx < static_cast<int>(m_grid3D.size()) - 1)
+            {
+                int upperTile = m_grid3D[m_currentFloorIdx + 1][y][x];
+                if (upperTile >= TILE_STAIRS_N && upperTile <= TILE_STAIRS_W)
+                {
+                    Color upperColor = GetTileColor(upperTile);
+                    upperColor.w = 0.5f;
+
+                    Vector2 onionScale = innerScale - Vector2(4, 4);
+                    if (onionScale.x > 0 && onionScale.y > 0)
+                    {
+                        m_spriteBatch->Draw(m_blankTexture.Get(), pos + Vector2(2, 2), nullptr, upperColor, 0.0f,
+                                            Vector2::Zero, onionScale);
+
+                        float thick = m_zoom * 0.2f;
+                        if (thick < 2.0f)
+                            thick = 2.0f;
+                        Vector2 barPos = pos + Vector2(2, 2);
+                        Vector2 barScale = onionScale;
+                        if (upperTile == TILE_STAIRS_N)
+                        {
+                            barScale.y = thick;
+                        }
+                        if (upperTile == TILE_STAIRS_S)
+                        {
+                            barPos.y += onionScale.y - thick;
+                            barScale.y = thick;
+                        }
+                        if (upperTile == TILE_STAIRS_E)
+                        {
+                            barPos.x += onionScale.x - thick;
+                            barScale.x = thick;
+                        }
+                        if (upperTile == TILE_STAIRS_W)
+                        {
+                            barScale.x = thick;
+                        }
+                        m_spriteBatch->Draw(m_blankTexture.Get(), barPos, nullptr, Color(0.0f, 1.0f, 1.0f, 0.6f), 0.0f,
+                                            Vector2::Zero, barScale);
+                    }
+
+                    if (tile == TILE_WALL)
+                        m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, Color(1.0f, 0.0f, 0.0f, 0.6f), 0.0f,
+                                            Vector2::Zero, innerScale);
+
+                    if (m_font && m_zoom >= 30.0f)
+                        m_font->DrawString(m_spriteBatch.get(), L"UP", pos + Vector2(2, m_zoom - 20.0f),
+                                           Color(1.0f, 1.0f, 1.0f, 1.0f));
+                }
+            }
+
+            if (tile >= TILE_STAIRS_N && tile <= TILE_STAIRS_W)
+            {
+                float thick = m_zoom * 0.2f;
+                if (thick < 2.0f)
+                    thick = 2.0f;
+
+                Vector2 barPos = pos;
+                Vector2 barScale = innerScale;
+
+                if (tile == TILE_STAIRS_N)
+                {
+                    barScale.y = thick;
+                }
+                if (tile == TILE_STAIRS_S)
+                {
+                    barPos.y += innerScale.y - thick;
+                    barScale.y = thick;
+                }
+                if (tile == TILE_STAIRS_E)
+                {
+                    barPos.x += innerScale.x - thick;
+                    barScale.x = thick;
+                }
+                if (tile == TILE_STAIRS_W)
+                {
+                    barScale.x = thick;
+                }
+
+                m_spriteBatch->Draw(m_blankTexture.Get(), barPos, nullptr, Colors::Cyan, 0.0f, Vector2::Zero, barScale);
+            }
         }
     }
 
@@ -614,21 +782,22 @@ void StageEditor::Render(GameContext& context)
     m_spriteBatch->Draw(m_blankTexture.Get(), Vector2(sidebarX, 0), nullptr, Color(0.1f, 0.1f, 0.1f, 0.95f), 0.0f,
                         Vector2::Zero, Vector2(sidebarWidth, screenH));
 
-// Render 関数の修正例
-auto DrawButton = [&](float y, const wchar_t* text, bool highlight = false, float textOffsetX = 20.0f) 
+    auto DrawButton = [&](float y, const wchar_t* text, bool highlight = false, float textOffsetX = 20.0f)
     {
-    Color bgColor = highlight ? Color(0.3f, 0.5f, 0.8f, 1.0f) : Color(0.3f, 0.3f, 0.3f, 1.0f);
-    m_spriteBatch->Draw(m_blankTexture.Get(), Vector2(sidebarX + 10, y), nullptr, bgColor, 0.0f, Vector2::Zero, Vector2(sidebarWidth - 20, 25));
-    
-    // ★ ここでチェックを追加！
-    if (m_font) 
-        m_font->DrawString(m_spriteBatch.get(), text, Vector2(sidebarX + textOffsetX, y + 4), Colors::White);
-};
+        Color bgColor = highlight ? Color(0.3f, 0.5f, 0.8f, 1.0f) : Color(0.3f, 0.3f, 0.3f, 1.0f);
+        m_spriteBatch->Draw(m_blankTexture.Get(), Vector2(sidebarX + 10, y), nullptr, bgColor, 0.0f, Vector2::Zero,
+                            Vector2(sidebarWidth - 20, 25));
+
+        if (m_font)
+            m_font->DrawString(m_spriteBatch.get(), text, Vector2(sidebarX + textOffsetX, y + 4), Colors::White);
+    };
+
     DrawButton(20, L"[S] Save to JSON & CSV", false);
     DrawButton(55, L"[N] Add New Floor", false);
 
     if (m_font)
         m_font->DrawString(m_spriteBatch.get(), L"--- Select Floor ---", Vector2(sidebarX + 10, 90), Colors::Yellow);
+
     float fy = 110;
     for (int i = 0; i < static_cast<int>(m_grid3D.size()); ++i)
     {
@@ -639,8 +808,8 @@ auto DrawButton = [&](float y, const wchar_t* text, bool highlight = false, floa
 
     if (m_font)
         m_font->DrawString(m_spriteBatch.get(), L"--- Tools ---", Vector2(sidebarX + 10, fy + 5), Colors::Yellow);
-    float ty = fy + 25;
 
+    float ty = fy + 25;
     struct Tool
     {
         int id;
@@ -666,6 +835,7 @@ auto DrawButton = [&](float y, const wchar_t* text, bool highlight = false, floa
 
     if (m_font)
         m_font->DrawString(m_spriteBatch.get(), L"--- Map Size ---", Vector2(sidebarX + 10, ty + 5), Colors::Yellow);
+
     float sy = ty + 25;
     std::wstring wText = L"[+] Width: " + std::to_wstring(m_mapWidth) + L"  [-]";
     DrawButton(sy, wText.c_str(), false);
@@ -674,11 +844,19 @@ auto DrawButton = [&](float y, const wchar_t* text, bool highlight = false, floa
 
     if (m_font)
         m_font->DrawString(m_spriteBatch.get(), L"--- Enemies ---", Vector2(sidebarX + 10, sy + 60), Colors::Yellow);
+
     float ey = sy + 80;
     std::wstring eText = L"[<] Enemy " + std::to_wstring(m_currentEnemyIdx + 1) + L" [>]";
     DrawButton(ey, eText.c_str(), false);
     DrawButton(ey + 30, L"[+] Add New Enemy", false);
     DrawButton(ey + 60, L"[-] Delete Enemy", false);
+
+    if (m_debugTimer > 0.0f && m_font)
+    {
+        float alpha = std::min(m_debugTimer, 1.0f);
+        m_font->DrawString(m_spriteBatch.get(), m_debugMessage.c_str(), Vector2(20.0f, screenH - 40.0f),
+                           Color(0.2f, 1.0f, 0.2f, alpha));
+    }
 
     m_spriteBatch->End();
 }

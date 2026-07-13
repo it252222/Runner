@@ -1,4 +1,4 @@
-// Inventory.h
+ï»¿// Inventory.h
 #pragma once
 #include "LootObject/Item.h"
 #include "GameContext.h"
@@ -6,64 +6,55 @@
 #include <vector>
 #include <SpriteBatch.h>
 
-// ƒOƒŠƒbƒhƒTƒCƒY
 constexpr int INVENTORY_WIDTH = 10;
 constexpr int INVENTORY_HEIGHT = 10;
 
+// ã‚¤ãƒ³ãƒ™ãƒ³ãƒˆãƒªã®UIç®¡ç†ã¨ã‚¢ã‚¤ãƒ†ãƒ ã®é…ç½®åˆ¤å®šã‚’è¡Œã†ã‚¯ãƒ©ã‚¹
 class Inventory
 {
 public:
-    // ƒRƒ“ƒXƒgƒ‰ƒNƒ^
     Inventory();
-
-    // ‰Šú‰»ŠÖ”
     void Initialize(GameContext& context);
-    // XVŠÖ”
     void Update(GameContext& context);
-    // •`‰æŠÖ”
-    void Draw(GameContext& context);
+    void Draw(GameContext& context); // ã“ã“ã§3Dã‚¢ã‚¤ã‚³ãƒ³ã‚‚æç”»ã—ã¾ã™
 
-    // ƒAƒCƒeƒ€ŠÇ—‚ÌƒƒWƒbƒNŠÖ”
     bool CanPlaceItem(const Item* item, int startX, int startY) const;
-    // ƒAƒCƒeƒ€‚ğ”z’u‚·‚éŠÖ”
     bool PlaceItem(std::shared_ptr<Item> item, int startX, int startY);
-    // ƒAƒCƒeƒ€‚ğ©“®‚Å”z’u‚·‚éŠÖ”
     bool AutoAddItem(std::shared_ptr<Item> item);
-    // ƒAƒCƒeƒ€‚ğƒOƒŠƒbƒh‚©‚çæ‚èo‚·ŠÖ”
     std::shared_ptr<Item> TakeItem(int gridX, int gridY, int& outStartX, int& outStartY);
-    // w’è‚µ‚½ƒOƒŠƒbƒhˆÊ’u‚É‚ ‚éƒAƒCƒeƒ€‚ğæ“¾‚·‚éŠÖ”
     std::shared_ptr<Item> GetItemAt(int x, int y) const
     {
         return m_grid[y][x];
     }
-    // ƒAƒCƒeƒ€‚ğ‰ñ“]‚³‚¹‚éŠÖ”
     void Clear();
 
+    // ãƒªã‚¶ãƒ«ãƒˆç”»é¢è¨ˆç®—ç”¨
+    int GetTotalValue() const;
+    const std::vector<std::shared_ptr<Item>>& GetItems() const
+    {
+        return m_items;
+    }
+
 private:
-    // ƒf[ƒ^ŠÇ—
-    std::shared_ptr<Item> m_grid[INVENTORY_HEIGHT]
-                                [INVENTORY_WIDTH]; // ƒOƒŠƒbƒhã‚ÌƒAƒCƒeƒ€”z’u
-    std::vector<std::shared_ptr<Item>> m_items; // ”z’u‚³‚ê‚Ä‚¢‚éƒAƒCƒeƒ€‚ÌƒŠƒXƒg
+    std::shared_ptr<Item> m_grid[INVENTORY_HEIGHT][INVENTORY_WIDTH];
+    std::vector<std::shared_ptr<Item>> m_items;
 
-    // UIE•`‰æŠÇ—
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_whiteTexture; // ’PFƒeƒNƒXƒ`ƒƒi”’j
-    std::unique_ptr<DirectX::SpriteBatch> m_spriteBatch;             // ƒAƒCƒeƒ€‚Ì•`‰æ‚Ég—p
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_whiteTexture;
+    std::unique_ptr<DirectX::SpriteBatch> m_spriteBatch;
 
-    // UI‚Ì”z’uİ’è
-    const float m_slotSize = 45.0f; // ƒXƒƒbƒg‚ÌƒTƒCƒYiƒsƒNƒZƒ‹j
-    const float m_padding = 2.0f;   // ƒXƒƒbƒgŠÔ‚Ì—]”’iƒsƒNƒZƒ‹j
-    DirectX::XMFLOAT2 m_uiOrigin = {100.0f, 100.0f}; // UI‚Ì¶ã‚ÌˆÊ’u
+    const float m_slotSize = 45.0f;
+    const float m_padding = 2.0f;
+    DirectX::XMFLOAT2 m_uiOrigin = {100.0f, 100.0f};
 
-    // ƒhƒ‰ƒbƒO’†‚Ìó‘Ô
-    std::shared_ptr<Item> m_draggingItem = nullptr; // ƒhƒ‰ƒbƒO’†‚ÌƒAƒCƒeƒ€
-    int m_dragOffsetGridX = 0;                      // ƒhƒ‰ƒbƒOŠJn‚ÌƒOƒŠƒbƒh“à‚ÌƒIƒtƒZƒbƒgX
-    int m_dragOffsetGridY = 0;                      // ƒhƒ‰ƒbƒOŠJn‚ÌƒOƒŠƒbƒh“à‚ÌƒIƒtƒZƒbƒgY
-    int m_originalStartX = 0;                       // ƒhƒ‰ƒbƒOŠJn‚ÌƒAƒCƒeƒ€‚ÌƒOƒŠƒbƒhã‚ÌŠJnXˆÊ’u
-    int m_originalStartY = 0;                       // ƒhƒ‰ƒbƒOŠJn‚ÌƒAƒCƒeƒ€‚ÌƒOƒŠƒbƒhã‚ÌŠJnYˆÊ’u
+    std::shared_ptr<Item> m_draggingItem = nullptr;
+    int m_dragOffsetGridX = 0;
+    int m_dragOffsetGridY = 0;
+    int m_originalStartX = 0;
+    int m_originalStartY = 0;
 
-    bool m_prevLeftButtonState = false; // ‘OƒtƒŒ[ƒ€‚Ì¶ƒNƒŠƒbƒNó‘Ô
-    bool m_prevRKeyState = false;       // ‘OƒtƒŒ[ƒ€‚ÌRƒL[‚Ìó‘Ô
+    bool m_prevLeftButtonState = false;
+    bool m_prevRKeyState = false;
 
-    // lŠpŒ`‚ğ•`‰æ‚·‚é
     void DrawRect(float x, float y, float width, float height, DirectX::FXMVECTOR color);
+    bool FindItemPosition(std::shared_ptr<Item> item, int& outX, int& outY) const; // â˜…ã‚¢ã‚¤ãƒ†ãƒ ã®åº§æ¨™æ¤œç´¢ãƒ˜ãƒ«ãƒ‘ãƒ¼
 };
