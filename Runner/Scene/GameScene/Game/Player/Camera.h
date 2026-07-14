@@ -9,7 +9,7 @@ private:
     // ==========================================
     // 定数パラメーター（調整用）
     // ==========================================
-    static constexpr float CAMERA_SMOOTHING_SPEED = 10.0f;
+    static constexpr float CAMERA_SMOOTHING_SPEED = 15.0f;
     static constexpr float HEADBOB_WALK_FREQ = 12.0f;
     static constexpr float HEADBOB_DASH_FREQ = 18.0f;
     static constexpr float HEADBOB_WALK_AMP = 0.06f;

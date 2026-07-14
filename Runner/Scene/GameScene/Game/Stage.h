@@ -4,6 +4,7 @@
 #include "Floor.h"
 #include "Models/Shelf.h"
 #include "LootObject/GoldenBarObject.h"
+#include "LootObject/UtahTeapotObject.h" // 追加
 #include <vector>
 #include <string>
 #include <memory>
@@ -21,9 +22,9 @@ private:
     static constexpr float FLOOR_SPACING = 4.0f;
 
     static constexpr float SHELF_OFFSET = 1.5f;
-    static constexpr float GOLDEN_BAR_Y_OFFSET = 1.0f;
+    static constexpr float ITEM_Y_OFFSET = 1.0f; 
     static constexpr int MAX_SHELVES = 10;
-    static constexpr int GOLDEN_BAR_CHANCE = 60;
+    static constexpr int ITEM_SPAWN_CHANCE = 60; 
 
 public:
     // ==========================================
@@ -38,6 +39,7 @@ public:
     static constexpr int TILE_STAIRS_W = 6;
 
     std::vector<std::unique_ptr<GoldenBarObject>> m_goldenBars;
+    std::vector<std::unique_ptr<UtahTeapotObject>> m_utahTeapots; // 追加
 
     // ==========================================
     // 公開関数

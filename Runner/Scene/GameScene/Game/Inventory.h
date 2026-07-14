@@ -56,5 +56,5 @@ private:
     bool m_prevRKeyState = false;
 
     void DrawRect(float x, float y, float width, float height, DirectX::FXMVECTOR color);
-    bool FindItemPosition(std::shared_ptr<Item> item, int& outX, int& outY) const; // ★アイテムの座標検索ヘルパー
+    bool FindItemPosition(std::shared_ptr<Item> item, int& outX, int& outY) const;
 };

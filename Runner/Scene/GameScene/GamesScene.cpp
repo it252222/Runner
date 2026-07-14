@@ -29,6 +29,8 @@ void GamesScene::Update(Imase::ISceneController<SceneId>& sceneController, GameC
         sceneController.RequestSwitch(SceneId::ResultScene);
     }
 
+    AudioManager::GetInstance().Update();
+
     debugRenderer.DrawText({10.0f, 0.0f}, L"SceneA");
     debugRenderer.DrawText({10.0f, 25.0f}, L"W,A,S,D : Move Player  /  SPACE : Jump");
 }

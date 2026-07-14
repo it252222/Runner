@@ -14,6 +14,7 @@
 
 #include "Result.h"
 #include "../GameScene/Game/GameManager.h"
+#include "AudioManager.h"
 
 class ResulutScene : public Imase::SceneBase<SceneId, GameContext>
 {

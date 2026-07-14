@@ -114,6 +114,10 @@
     <ClCompile Include="Scene\ResultScene\Result.cpp">
       <Filter>Scene\ResultScene</Filter>
     </ClCompile>
+    <ClCompile Include="AudioManager.cpp" />
+    <ClCompile Include="Scene\GameScene\Game\LootObject\UtahTeapotObject.cpp">
+      <Filter>Scene\GamesScene\Game\LootObject</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game.h" />
@@ -238,6 +242,10 @@
     </ClInclude>
     <ClInclude Include="Scene\ResultScene\Result.h">
       <Filter>Scene\ResultScene</Filter>
+    </ClInclude>
+    <ClInclude Include="AudioManager.h" />
+    <ClInclude Include="Scene\GameScene\Game\LootObject\UtahTeapotObject.h">
+      <Filter>Scene\GamesScene\Game\LootObject</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

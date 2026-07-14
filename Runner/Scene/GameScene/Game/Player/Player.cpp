@@ -47,7 +47,7 @@ void Player::Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos, fl
     m_effectManager = std::make_unique<EffectManager>();
     m_effectManager->Initialize(gameContext.deviceResources.GetD3DDevice(),
                                 gameContext.deviceResources.GetD3DDeviceContext());
-} 
+}
 
 /**
  * @brief プレイヤーの移動、ダッシュ、視点操作、当たり判定、アイテム取得処理を更新します。
@@ -227,6 +227,9 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     if (m_effectManager)
         m_effectManager->Update(gameContext);
 
+    // ==========================================
+    // アイテムのインタラクト（取得）判定
+    // ==========================================
     m_canInteract = false;
     DirectX::XMFLOAT3 camPos = m_camera->GetPosition();
     DirectX::XMVECTOR camPosVec = DirectX::XMLoadFloat3(&camPos);
@@ -234,8 +237,12 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     DirectX::XMVECTOR fwdVec = DirectX::XMLoadFloat3(&fwd);
     float minDistance = INTERACT_DISTANCE;
     Stage* mutableStage = const_cast<Stage*>(stage);
-    auto targetIt = mutableStage->m_goldenBars.end();
 
+    auto targetGoldenBarIt = mutableStage->m_goldenBars.end();
+    auto targetTeapotIt = mutableStage->m_utahTeapots.end();
+    int targetType = -1; // 0: 金塊, 1: ティーポット
+
+    // 1. 金塊との当たり判定
     for (auto it = mutableStage->m_goldenBars.begin(); it != mutableStage->m_goldenBars.end(); ++it)
     {
         float dist = 0.0f;
@@ -246,24 +253,66 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
                 minDistance = dist;
                 m_canInteract = true;
                 m_interactTargetPos = (*it)->GetCollider().Center;
-                targetIt = it;
+                targetGoldenBarIt = it;
+                targetType = 0;
             }
         }
     }
 
-    if (state.F && m_canInteract && targetIt != mutableStage->m_goldenBars.end())
+    // 2. ティーポットとの当たり判定
+    for (auto it = mutableStage->m_utahTeapots.begin(); it != mutableStage->m_utahTeapots.end(); ++it)
     {
-        bool added = m_inventory.AutoAddItem(std::make_shared<GoldenBarItem>());
+        float dist = 0.0f;
+        if ((*it)->GetCollider().Intersects(camPosVec, fwdVec, dist))
+        {
+            if (dist < minDistance) // より近いアイテムがあれば上書きする
+            {
+                minDistance = dist;
+                m_canInteract = true;
+                m_interactTargetPos = (*it)->GetCollider().Center;
+                targetTeapotIt = it;
+                targetType = 1;
+            }
+        }
+    }
+
+    // 3. 取得処理（Fキー入力時）
+    if (state.F && m_canInteract)
+    {
+        bool added = false;
+
+        // 金塊を拾う場合
+        if (targetType == 0 && targetGoldenBarIt != mutableStage->m_goldenBars.end())
+        {
+            added = m_inventory.AutoAddItem(std::make_shared<GoldenBarItem>());
+            if (added)
+            {
+                mutableStage->m_goldenBars.erase(targetGoldenBarIt);
+            }
+        }
+        // ティーポットを拾う場合
+        else if (targetType == 1 && targetTeapotIt != mutableStage->m_utahTeapots.end())
+        {
+            // ★ クラス名（UtahTeapotItem）が環境と異なる場合は修正してください
+            added = m_inventory.AutoAddItem(std::make_shared<UtahTeapotItem>());
+            if (added)
+            {
+                mutableStage->m_utahTeapots.erase(targetTeapotIt);
+            }
+        }
+
+        // アイテムの取得に成功した場合（インベントリに空きがあった場合）
         if (added)
         {
             if (m_effectManager)
+            {
                 m_effectManager->PlayEffect(m_interactTargetPos, EffectPresets::Fountain,
                                             DirectX::SimpleMath::Color(DirectX::Colors::Aqua));
-            mutableStage->m_goldenBars.erase(targetIt);
+            }
             m_canInteract = false;
         }
     }
-} 
+}
 
 /**
  * @brief プレイヤー固有のエフェクトやインベントリを描画します。

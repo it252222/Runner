@@ -27,6 +27,8 @@ void ResulutScene::Update(Imase::ISceneController<SceneId>& sceneController, Gam
 
 	m_result.Update(gameContext);
 
+    AudioManager::GetInstance().Update();
+
 
 	debugRenderer.DrawText({ 0.0f, 0.0f }, L"ResulutScene");
 }

@@ -19,7 +19,6 @@ void GoldenBarObject::Initialize(GameContext& context, DirectX::SimpleMath::Vect
     DirectX::EffectFactory fx(device);
     fx.SetDirectory(L"Resources/Models");
 
-    // ★軽量化: ResourceManagerを使用
     auto& rm = ResourceManager::GetInstance();
     m_model = rm.GetModelCMO(device, L"Resources/Models/GoldenBar.cmo", fx);
     m_texture = rm.GetTextureDDS(device, L"Resources/Models/GoldenBer.jpg.dds");

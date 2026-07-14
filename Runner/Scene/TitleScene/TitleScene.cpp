@@ -8,6 +8,9 @@
 //--------------------------------------------------------------------------------------
 #include "pch.h"
 #include "TitleScene.h"
+#include "TextRenderer.h"
+#include "../GameScene/Game/ResourceManager.h"
+#include "../GameScene/Game/Stage.h"
 
 using namespace DirectX;
 
@@ -16,32 +19,50 @@ void TitleScene::Update(Imase::ISceneController<SceneId>& sceneController, GameC
 {
     sceneController;
 
+
     m_title.Update(gameContext);
 
-	Imase::DebugRenderer& debugRenderer = gameContext.debugRenderer;
+    Imase::DebugRenderer& debugRenderer = gameContext.debugRenderer;
 
-	if (m_title.IsStartClicked())
+    if (m_isLoading)
     {
-        sceneController.RequestSwitch(SceneId::GamesScene);
+        if (m_loadTask.valid() && m_loadTask.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+        {
+            m_isLoading = false; // ロード完了！
+        }
     }
 
-	else if (m_title.IsEditClicked())
+    if (!m_isLoading)
     {
-        sceneController.RequestSwitch(SceneId::StageEditorScene);
+        if (m_title.IsStartClicked())
+        {
+            sceneController.RequestSwitch(SceneId::GamesScene);
+        }
+        else if (m_title.IsEditClicked())
+        {
+            sceneController.RequestSwitch(SceneId::StageEditorScene);
+        }
     }
 
-    else if (m_title.IsExitClicked())
+    if (m_title.IsExitClicked())
     {
         PostQuitMessage(0);
     }
 
-	debugRenderer.DrawText({ 0.0f, 0.0f }, L"TitleScene");
+    AudioManager::GetInstance().Update();
+
+    debugRenderer.DrawText({0.0f, 0.0f}, L"TitleScene");
+
+    if (m_isLoading)
+    {
+        debugRenderer.DrawText({0.0f, 30.0f}, L"Loading Level & Resources...");
+    }
 }
 
 // 描画
 void TitleScene::Render(GameContext& gameContext)
 {
-	gameContext;
+    gameContext;
     auto context3D = gameContext.deviceResources.GetD3DDeviceContext();
     auto rtv = gameContext.deviceResources.GetRenderTargetView();
     auto dsv = gameContext.deviceResources.GetDepthStencilView();
@@ -62,7 +83,31 @@ void TitleScene::OnEnter(GameContext& gameContext)
     m_titleTextRenderer = std::make_unique<TextRenderer>();
 
     m_textRenderer->Initialize(gameContext.deviceResources.GetD3DDevice(), L"Resources/font/Lubrifont_18.spritefont");
-    m_titleTextRenderer->Initialize(gameContext.deviceResources.GetD3DDevice(), L"Resources/font/Lubrifont_54.spritefont");
+    m_titleTextRenderer->Initialize(gameContext.deviceResources.GetD3DDevice(),
+                                    L"Resources/font/Lubrifont_54.spritefont");
 
     m_title.Initialize(gameContext, m_textRenderer.get());
+
+    auto device = gameContext.deviceResources.GetD3DDevice();
+    m_isLoading = true;
+
+    // ステージ生成に必要なパス（例）
+    std::vector<std::string> paths = {"Resources/Stage/map1.csv", "Resources/Stage/map2.csv"};
+
+    m_loadTask = std::async(std::launch::async,
+                            [device, paths, &gameContext]()
+                            {
+                                auto& rm = ResourceManager::GetInstance();
+                                DirectX::EffectFactory fx(device);
+                                fx.SetDirectory(L"Resources/Models");
+
+                                // 1. キャラクターやアイテムのモデルをロード
+                                rm.GetModel(device, L"Resources/Models/Walking.sdkmesh", fx);
+                                rm.GetModel(device, L"Resources/Models/Utah_Teapot.sdkmesh", fx);
+                                rm.GetAnimation(L"Resources/Models/Walking.sdkmesh_anim");
+
+                                // 2. ステージデータの構築をプレロード
+                                Stage tempStage;
+                                tempStage.Initialize(gameContext, paths);
+                            });
 }

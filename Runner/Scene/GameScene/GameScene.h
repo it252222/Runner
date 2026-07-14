@@ -13,6 +13,7 @@
 #include "../SceneId.h"
 
 #include "Game/GameManager.h"
+#include "AudioManager.h"
 
 class GamesScene : public Imase::SceneBase<SceneId, GameContext>
 {

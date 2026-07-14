@@ -13,7 +13,7 @@ MinimapUI::MinimapUI()
 }
 
 /**
- * @brief ミニマップの描画に必要なリソースや探索状態を初期化します。
+ * @brief ミニマップの描画に必要なリソースや探索状態を初期化する
  * @param device リソース生成用のDirect3Dデバイス
  * @param context デバイスコンテキスト
  * @param stage マップの情報を取得するためのステージポインタ
@@ -27,14 +27,13 @@ void MinimapUI::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, S
     m_mapWidth = stage->GetWidth();
     m_mapHeight = stage->GetHeight();
 
-    // 階層数は初期状態では不明なため、空の状態で初期化し、移動時に動的に拡張する
     m_explored.clear();
 
     CreateIconTexture(device);
 }
 
 /**
- * @brief ミニマップ上でピクセルやアイコンを描画するための白無地テクスチャを生成します。
+ * @brief ミニマップ上でピクセルやアイコンを描画するための白無地テクスチャを生成する
  * @param device リソース生成用のDirect3Dデバイス
  */
 void MinimapUI::CreateIconTexture(ID3D11Device* device)

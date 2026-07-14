@@ -69,13 +69,12 @@ void Title::Initialize(GameContext& context, TextRenderer* textRenderer)
  */
 void Title::Update(GameContext& context)
 {
-    auto kb = Keyboard::Get().GetState();
     auto mouse = Mouse::Get().GetState();
 
     // キーボードによる上下選択処理
-    bool upPressed = (kb.Up || kb.W);
-    bool downPressed = (kb.Down || kb.S);
-    bool enterPressed = (kb.Enter || kb.Space);
+    bool upPressed = (context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Up) || context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::W));
+    bool downPressed = (context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Down) || context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::S));
+    bool enterPressed = (context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Enter) || context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Space));
 
     if (upPressed && !m_prevUp)
     {
@@ -184,7 +183,7 @@ void Title::Render(GameContext& context, TextRenderer* textRenderer, TextRendere
     {
         // メインロゴの描画
         titleTextRenderer->DrawString(m_spriteBatch.get(), L"GREEDY ESCAPE", Vector2(100.0f, 150.0f),
-                                 Color(0.80f, 0.0f, 0.0f, 1.0f), TextAlignment::Left);
+                                 Color(0.80f, 0.0f, 0.0f, 1.0f), TextAlignment::Left, 1.0f);
     }
 
     // ボタンのテキストを描画

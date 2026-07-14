@@ -10,10 +10,18 @@
 
 using namespace DirectX;
 
+/**
+ * @brief Stageクラスのコンストラクタ。
+ */
 Stage::Stage()
 {
 }
 
+/**
+ * @brief CSVファイルからマップデータを読み込み、ステージの3Dグリッドとコライダーを構築し、アイテムを配置します。
+ * @param context ゲーム全体の共有データ
+ * @param csvPaths 読み込むマップデータのCSVファイルパスのリスト（階層順）
+ */
 void Stage::Initialize(GameContext& context, const std::vector<std::string>& csvPaths)
 {
     auto device = context.deviceResources.GetD3DDevice();
@@ -180,40 +188,58 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
 
     struct Candidate
     {
+        int floor;
         int gridX, gridY;
         float rotationY, offsetX, offsetZ;
     };
     std::vector<Candidate> candidates;
-    for (int y = 1; y < m_height - 1; ++y)
+
+    for (int f = 0; f < m_depth; ++f)
     {
-        for (int x = 1; x < m_width - 1; ++x)
+        for (int y = 1; y < m_height - 1; ++y)
         {
-            if (m_grid3D[0][y][x] != TILE_WALL)
+            for (int x = 1; x < m_width - 1; ++x)
             {
-                if (m_grid3D[0][y - 1][x] == TILE_WALL)
-                    candidates.push_back({x, y, 180.0f, 0.0f, SHELF_OFFSET});
-                else if (m_grid3D[0][y + 1][x] == TILE_WALL)
-                    candidates.push_back({x, y, 0.0f, 0.0f, -SHELF_OFFSET});
-                else if (m_grid3D[0][y][x - 1] == TILE_WALL)
-                    candidates.push_back({x, y, 90.0f, -SHELF_OFFSET, 0.0f});
-                else if (m_grid3D[0][y][x + 1] == TILE_WALL)
-                    candidates.push_back({x, y, -90.0f, SHELF_OFFSET, 0.0f});
+                int tile = m_grid3D[f][y][x];
+                bool isStairs = (tile >= TILE_STAIRS_N && tile <= TILE_STAIRS_W);
+
+                bool isStairsBelow =
+                    (f > 0) && (m_grid3D[f - 1][y][x] >= TILE_STAIRS_N && m_grid3D[f - 1][y][x] <= TILE_STAIRS_W);
+                bool isStairsAbove = (f < m_depth - 1) &&
+                                     (m_grid3D[f + 1][y][x] >= TILE_STAIRS_N && m_grid3D[f + 1][y][x] <= TILE_STAIRS_W);
+
+                if (tile != TILE_WALL && !isStairs && !isStairsBelow && !isStairsAbove)
+                {
+                    if (m_grid3D[f][y - 1][x] == TILE_WALL)
+                        candidates.push_back({f, x, y, 180.0f, 0.0f, SHELF_OFFSET});
+                    else if (m_grid3D[f][y + 1][x] == TILE_WALL)
+                        candidates.push_back({f, x, y, 0.0f, 0.0f, -SHELF_OFFSET});
+                    else if (m_grid3D[f][y][x - 1] == TILE_WALL)
+                        candidates.push_back({f, x, y, 90.0f, -SHELF_OFFSET, 0.0f});
+                    else if (m_grid3D[f][y][x + 1] == TILE_WALL)
+                        candidates.push_back({f, x, y, -90.0f, SHELF_OFFSET, 0.0f});
+                }
             }
         }
     }
 
     m_shelves.clear();
     m_goldenBars.clear();
-    for (int i = 0; i < MAX_SHELVES; ++i)
+    m_utahTeapots.clear(); // ティーポットもリセット
+
+    int totalShelvesToSpawn = MAX_SHELVES * m_depth;
+
+    for (int i = 0; i < totalShelvesToSpawn; ++i)
     {
         if (candidates.empty())
             break;
+
         int randomIndex = rand() % candidates.size();
         Candidate chosen = candidates[randomIndex];
         candidates.erase(candidates.begin() + randomIndex);
 
         DirectX::XMFLOAT3 pos = GridToWorld(chosen.gridX, chosen.gridY);
-        pos.y = FLOOR_HEIGHT;
+        pos.y = FLOOR_HEIGHT + (chosen.floor * FLOOR_SPACING);
         pos.x += chosen.offsetX;
         pos.z += chosen.offsetZ;
 
@@ -222,16 +248,51 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                           DirectX::SimpleMath::Vector3(0.0f, XMConvertToRadians(chosen.rotationY), 0.0f));
         m_shelves.push_back(std::move(shelf));
 
-        if (rand() % 100 < GOLDEN_BAR_CHANCE)
+        // アイテムのスポーン抽選
+        if (rand() % 100 < ITEM_SPAWN_CHANCE)
         {
-            auto bar = std::make_unique<GoldenBarObject>();
-            bar->Initialize(context, DirectX::SimpleMath::Vector3(pos.x, pos.y + GOLDEN_BAR_Y_OFFSET, pos.z),
-                            DirectX::SimpleMath::Vector3(0.0f, XMConvertToRadians(chosen.rotationY + 90.0f), 0.0f));
-            m_goldenBars.push_back(std::move(bar));
+            // スポーンさせるアイテムの候補リスト（enumで管理）
+            enum class SpawnItemType
+            {
+                GoldenBar,
+                UtahTeapot
+            };
+
+            // このリストの中身を増やすことで、特定のアイテムを出やすくしたり種類を増やせます
+            std::vector<SpawnItemType> spawnList = {SpawnItemType::GoldenBar, SpawnItemType::UtahTeapot};
+
+            SpawnItemType chosenItem = spawnList[rand() % spawnList.size()];
+
+            DirectX::SimpleMath::Vector3 itemPos(pos.x, pos.y + ITEM_Y_OFFSET, pos.z);
+            DirectX::SimpleMath::Vector3 itemRot(0.0f, XMConvertToRadians(chosen.rotationY + 90.0f), 0.0f);
+
+            // 選ばれたアイテムに応じて生成するオブジェクトを分ける
+            if (chosenItem == SpawnItemType::GoldenBar)
+            {
+                auto bar = std::make_unique<GoldenBarObject>();
+                bar->Initialize(context, itemPos, itemRot);
+                m_goldenBars.push_back(std::move(bar));
+            }
+            else if (chosenItem == SpawnItemType::UtahTeapot)
+            {
+                auto teapot = std::make_unique<UtahTeapotObject>();
+                teapot->Initialize(context, itemPos, itemRot);
+                m_utahTeapots.push_back(std::move(teapot));
+            }
         }
     }
 }
 
+/**
+ * @brief 壁のモデルを描画します。
+ * @param gameContext ゲーム全体の共有データ
+ * @param torchPos 光源（松明）のワールド座標
+ * @param torchColor 光源（松明）のカラー
+ * @param torchRange 光が届く範囲
+ * @param cameraPos カメラのワールド座標（カリングに使用）
+ * @param view ビュー行列
+ * @param proj プロジェクション行列
+ */
 void Stage::RenderWalls(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
                         const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
                         DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
@@ -239,7 +300,6 @@ void Stage::RenderWalls(GameContext& gameContext, const DirectX::XMFLOAT3& torch
     int playerFloor = GetFloorIndex(cameraPos.y);
     for (const auto& transform : m_wallTransforms)
     {
-        // ★ 1 から 2 に変更（上下に1ユニット分描画範囲を拡大）
         if (std::abs(GetFloorIndex(transform._42) - playerFloor) > 2)
             continue;
         float dx = transform._41 - cameraPos.x, dz = transform._43 - cameraPos.z;
@@ -250,6 +310,16 @@ void Stage::RenderWalls(GameContext& gameContext, const DirectX::XMFLOAT3& torch
     }
 }
 
+/**
+ * @brief 床および階段のモデルを描画します。
+ * @param floor 床の描画に使用するFloorクラスのポインタ
+ * @param gameContext ゲーム全体の共有データ
+ * @param torchPos 光源（松明）のワールド座標
+ * @param cameraPos カメラのワールド座標（カリングに使用）
+ * @param view ビュー行列
+ * @param proj プロジェクション行列
+ * @param reflectionSRV 反射用のシェーダーリソースビュー
+ */
 void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
                          const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
                          ID3D11ShaderResourceView* reflectionSRV)
@@ -257,7 +327,6 @@ void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::
     int playerFloor = GetFloorIndex(cameraPos.y);
     for (const auto& transform : m_floorTransforms)
     {
-        // ★ 1 から 2 に変更
         if (std::abs(GetFloorIndex(transform._42) - playerFloor) > 2)
             continue;
         float dx = transform._41 - cameraPos.x, dz = transform._43 - cameraPos.z;
@@ -268,7 +337,6 @@ void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::
     }
     for (const auto& transform : m_stairTransforms)
     {
-        // ★ 1 から 2 に変更
         if (std::abs(GetFloorIndex(transform._42) - playerFloor) > 2)
             continue;
         float dx = transform._41 - cameraPos.x, dz = transform._43 - cameraPos.z;
@@ -279,13 +347,21 @@ void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::
     }
 }
 
+/**
+ * @brief 天井のモデルを描画します。
+ * @param ceiling 天井の描画に使用するFloorクラスのポインタ
+ * @param gameContext ゲーム全体の共有データ
+ * @param torchPos 光源（松明）のワールド座標
+ * @param cameraPos カメラのワールド座標（カリングに使用）
+ * @param view ビュー行列
+ * @param proj プロジェクション行列
+ */
 void Stage::RenderCeilings(Floor* ceiling, GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
                            const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
 {
     int playerFloor = GetFloorIndex(cameraPos.y);
     for (const auto& transform : m_ceilingTransforms)
     {
-        // ★ 1 から 2 に変更
         if (std::abs(GetFloorIndex(transform._42 - CEILING_HEIGHT + FLOOR_HEIGHT) - playerFloor) > 2)
             continue;
         float dx = transform._41 - cameraPos.x, dz = transform._43 - cameraPos.z;
@@ -296,6 +372,16 @@ void Stage::RenderCeilings(Floor* ceiling, GameContext& gameContext, const Direc
     }
 }
 
+/**
+ * @brief ステージ上のオブジェクト（棚や金塊など）を描画します。
+ * @param gameContext ゲーム全体の共有データ
+ * @param torchPos 光源（松明）のワールド座標
+ * @param torchColor 光源（松明）のカラー
+ * @param torchRange 光が届く範囲
+ * @param cameraPos カメラのワールド座標
+ * @param view ビュー行列
+ * @param proj プロジェクション行列
+ */
 void Stage::RenderObjects(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
                           const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
                           DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
@@ -304,10 +390,14 @@ void Stage::RenderObjects(GameContext& gameContext, const DirectX::XMFLOAT3& tor
         shelf->Render(gameContext, torchPos, torchColor, torchRange, cameraPos, view, proj);
     for (const auto& bar : m_goldenBars)
         bar->Render(gameContext, torchPos, torchColor, torchRange, cameraPos, view, proj);
+    for (const auto& teapot : m_utahTeapots)
+        teapot->Render(gameContext, torchPos, torchColor, torchRange, cameraPos, view, proj);
 }
 
 /**
- * @brief プレイヤーや敵が壁と衝突しているかを判定します。
+ * @brief プレイヤーや敵が壁または棚と衝突しているかを判定します。
+ * @param playerSphere 衝突判定を行う球体（プレイヤーや敵のコライダー）
+ * @return 衝突している場合は true を返します。
  */
 bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) const
 {
@@ -345,7 +435,10 @@ bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) cons
 }
 
 /**
- * @brief プレイヤーや敵が床、または階段のスロープと衝突しているかを判定します。
+ * @brief プレイヤーや敵が床、または階段のスロープと衝突（接地）しているかを判定します。
+ * @param playerSphere 衝突判定を行う球体
+ * @param[out] outGroundY 衝突した床のY座標（高さ）が格納されます
+ * @return 床や階段と衝突（接地）している場合は true を返します。
  */
 bool Stage::CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, float& outGroundY) const
 {
@@ -429,6 +522,12 @@ bool Stage::CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, flo
     return hit;
 }
 
+/**
+ * @brief 指定した2点間の線分（レイ）が壁に遮られているか判定します。敵の視線判定などに用います。
+ * @param start レイの始点
+ * @param end レイの終点
+ * @return 間に壁が存在する場合は true を返します。
+ */
 bool Stage::RayCastWall(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3& end) const
 {
     DirectX::XMVECTOR vStart = DirectX::XMLoadFloat3(&start);
@@ -448,6 +547,11 @@ bool Stage::RayCastWall(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3&
     return false;
 }
 
+/**
+ * @brief ワールド空間のY座標から、現在いる階層（フロア）のインデックスを取得します。
+ * @param worldY ワールド空間のY座標
+ * @return 階層のインデックス（0が1階）
+ */
 int Stage::GetFloorIndex(float worldY) const
 {
     int f = static_cast<int>(std::round((worldY - FLOOR_HEIGHT) / FLOOR_SPACING));
@@ -458,6 +562,13 @@ int Stage::GetFloorIndex(float worldY) const
     return f;
 }
 
+/**
+ * @brief 指定した階層・グリッド座標のタイル情報を取得します。
+ * @param floorIdx 階層インデックス
+ * @param x グリッドのX座標
+ * @param y グリッドのY座標
+ * @return タイルの種類を表すID。範囲外の場合は -1 を返します。
+ */
 int Stage::GetTile(int floorIdx, int x, int y) const
 {
     if (floorIdx < 0 || floorIdx >= m_depth || x < 0 || x >= m_width || y < 0 || y >= m_height)
@@ -465,18 +576,37 @@ int Stage::GetTile(int floorIdx, int x, int y) const
     return m_grid3D[floorIdx][y][x];
 }
 
+/**
+ * @brief 敵のAI経路探索用に、指定したグリッドが壁（通行不可）かどうかを判定します。
+ * @param floorIdx 階層インデックス
+ * @param x グリッドのX座標
+ * @param y グリッドのY座標
+ * @return 壁、またはマップ範囲外の場合は true を返します。
+ */
 bool Stage::IsWallForEnemy(int floorIdx, int x, int y) const
 {
     int tile = GetTile(floorIdx, x, y);
     return tile == TILE_WALL || tile == -1;
 }
 
+/**
+ * @brief ワールド座標から、対応するマスのグリッド座標へ変換します。
+ * @param worldPos 変換元のワールド座標
+ * @param[out] gridX 変換後のグリッドX座標
+ * @param[out] gridY 変換後のグリッドY座標
+ */
 void Stage::WorldToGrid(const DirectX::XMFLOAT3& worldPos, int& gridX, int& gridY) const
 {
     gridX = static_cast<int>(std::round(worldPos.x / WALL_SIZE));
     gridY = static_cast<int>(std::round(-worldPos.z / WALL_SIZE));
 }
 
+/**
+ * @brief グリッド座標から、ワールド空間の基準座標へ変換します。
+ * @param gridX グリッドのX座標
+ * @param gridY グリッドのY座標
+ * @return 対応するワールド座標
+ */
 DirectX::XMFLOAT3 Stage::GridToWorld(int gridX, int gridY) const
 {
     return DirectX::XMFLOAT3(gridX * WALL_SIZE, 0.0f, -gridY * WALL_SIZE);

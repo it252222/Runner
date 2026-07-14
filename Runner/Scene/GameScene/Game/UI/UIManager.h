@@ -1,5 +1,4 @@
-﻿// UIManager.h
-#pragma once
+﻿#pragma once
 #include "GameContext.h"
 #include "../Player/Player.h"
 #include "../Stage.h"
@@ -10,6 +9,10 @@
 #include <vector>
 #include <DirectXMath.h>
 #include <SimpleMath.h>
+
+#include <wrl/client.h>
+#include <SpriteBatch.h>
+#include <CommonStates.h>
 
 class UIManager
 {
@@ -24,13 +27,14 @@ public:
     void Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj);
 
 private:
-    // ==========================================
-    // 内部変数（各UIコンポーネントの管理）
-    // ==========================================
     std::unique_ptr<InteractUI> m_interactUI;
     std::unique_ptr<MinimapUI> m_minimapUI;
     std::unique_ptr<StaminaUI> m_staminaUI;
 
     bool m_canInteract = false;
     DirectX::XMFLOAT3 m_interactTargetPos;
+
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_operationUITexture;
+    std::unique_ptr<DirectX::SpriteBatch> m_spriteBatch;
+    std::unique_ptr<DirectX::CommonStates> m_states;
 };

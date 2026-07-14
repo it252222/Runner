@@ -13,7 +13,6 @@
 class Item
 {
 public:
-    // ★修正: 引数に int value = 0 を追加し、m_value に保存するようにしました
     Item(const std::string& name, const std::vector<std::vector<bool>>& shape, int value = 0,
          const std::wstring& modelPath = L"", float uiScale = 40.0f,
          DirectX::SimpleMath::Vector3 uiRot = DirectX::SimpleMath::Vector3::Zero)
@@ -144,12 +143,30 @@ public:
     GoldenBarItem()
         : Item("Golden Bar", 
             {
-            {true, true, true}, 
-            {true, true, true}
+                {true, true, true}, 
+                {true, true, true}
             },
             150000, 
             L"Resources/Models/GoldenBar.cmo",
             40.0f,
+            DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0))
+    {
+    }
+};
+
+class UtahTeapotItem : public Item
+{
+public:
+    UtahTeapotItem()
+        : Item("Utah_Teapot",
+            {
+                {true,true,true},
+                {true,true,true},
+                {true,true,true}
+            },
+            400000,
+            L"Resources/Models/Utah_Teapot.sdkmesh",
+            25.0f,
             DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0))
     {
     }

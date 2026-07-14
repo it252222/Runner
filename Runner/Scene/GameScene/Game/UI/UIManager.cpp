@@ -1,5 +1,6 @@
 ﻿#include "pch.h"
 #include "UIManager.h"
+#include <WICTextureLoader.h>
 
 using namespace DirectX;
 
@@ -26,6 +27,16 @@ void UIManager::Initialize(GameContext& context, Stage* stage)
 
     m_staminaUI = std::make_unique<StaminaUI>();
     m_staminaUI->Initialize(context.deviceResources.GetD3DDevice(), context.deviceResources.GetD3DDeviceContext());
+
+    auto device = context.deviceResources.GetD3DDevice();
+    auto context3D = context.deviceResources.GetD3DDeviceContext();
+
+    m_spriteBatch = std::make_unique<DirectX::SpriteBatch>(context3D);
+    m_states = std::make_unique<DirectX::CommonStates>(device);
+
+    int ctrl = DirectX::CreateWICTextureFromFile(device, context3D, L"Resources/Textures/Ctrl_UI.png", nullptr,
+                                                   m_operationUITexture.ReleaseAndGetAddressOf());
+
 }
 
 /**
@@ -44,7 +55,6 @@ void UIManager::Update(GameContext& context, const Player* player,
         m_canInteract = player->CanInteract();
         m_interactTargetPos = player->GetInteractTargetPos();
 
-        // スタミナ割合と同時に、現在スタミナが枯渇してペナルティ中かどうかのフラグも渡す
         m_staminaUI->Update(player->GetStaminaRatio(), player->GetIsExhausted());
     }
 }
@@ -71,4 +81,21 @@ void UIManager::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::C
     {
         m_minimapUI->Render(context);
     }
+
+    // 操作UIの描画
+    m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, m_states->Additive());
+
+    if (m_operationUITexture)
+    {
+        auto outputSize = context.deviceResources.GetOutputSize();
+        RECT destRect;
+        destRect.left = 0;
+        destRect.top = 0;
+        destRect.right = outputSize.right - outputSize.left;  // 画面の幅
+        destRect.bottom = outputSize.bottom - outputSize.top; // 画面の高さ
+
+        m_spriteBatch->Draw(m_operationUITexture.Get(), destRect, nullptr, DirectX::Colors::White);
+    }
+
+    m_spriteBatch->End();
 }
