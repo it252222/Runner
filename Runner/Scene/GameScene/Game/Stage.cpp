@@ -225,7 +225,7 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
 
     m_shelves.clear();
     m_goldenBars.clear();
-    m_utahTeapots.clear(); // ティーポットもリセット
+    m_utahTeapots.clear();
 
     int totalShelvesToSpawn = MAX_SHELVES * m_depth;
 
@@ -251,14 +251,8 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
         // アイテムのスポーン抽選
         if (rand() % 100 < ITEM_SPAWN_CHANCE)
         {
-            // スポーンさせるアイテムの候補リスト（enumで管理）
-            enum class SpawnItemType
-            {
-                GoldenBar,
-                UtahTeapot
-            };
 
-            // このリストの中身を増やすことで、特定のアイテムを出やすくしたり種類を増やせます
+            // アイテムのスポーンリスト
             std::vector<SpawnItemType> spawnList = {SpawnItemType::GoldenBar, SpawnItemType::UtahTeapot};
 
             SpawnItemType chosenItem = spawnList[rand() % spawnList.size()];

@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "Inventory.h"
 #include <Mouse.h>
+#include <cmath> 
 
 using namespace DirectX;
 
@@ -49,11 +50,25 @@ void Inventory::Update(GameContext& context)
     bool isLeftPressed = mouseState.leftButton;
     auto kbState = DirectX::Keyboard::Get().GetState();
 
-    float mouseX = float(mouseState.x);
-    float mouseY = float(mouseState.y);
+    HWND hwnd = context.deviceResources.GetWindow();
+    RECT clientRect;
+    GetClientRect(hwnd, &clientRect);
 
-    int hoverGridX = static_cast<int>((mouseX - m_uiOrigin.x) / (m_slotSize + m_padding));
-    int hoverGridY = static_cast<int>((mouseY - m_uiOrigin.y) / (m_slotSize + m_padding));
+    // 実際のウィンドウサイズ
+    float clientW = static_cast<float>(clientRect.right - clientRect.left);
+    float clientH = static_cast<float>(clientRect.bottom - clientRect.top);
+
+    auto size = context.deviceResources.GetOutputSize();
+    // 内部の描画解像度
+    float screenW = static_cast<float>(size.right - size.left);
+    float screenH = static_cast<float>(size.bottom - size.top);
+
+    // スケール比率を計算して、マウス座標を内部解像度に合わせる
+    float mouseX = static_cast<float>(mouseState.x) * (screenW / clientW);
+    float mouseY = static_cast<float>(mouseState.y) * (screenH / clientH);
+
+    int hoverGridX = static_cast<int>(std::floor((mouseX - m_uiOrigin.x) / (m_slotSize + m_padding)));
+    int hoverGridY = static_cast<int>(std::floor((mouseY - m_uiOrigin.y) / (m_slotSize + m_padding)));
 
     if (isLeftPressed && !m_prevLeftButtonState)
     {
@@ -109,9 +124,7 @@ void Inventory::Update(GameContext& context)
  */
 void Inventory::Draw(GameContext& context)
 {
-    // =========================================
-    // 1. 通常の2D UI描画 (背景とマス目)
-    // =========================================
+    // 通常の2D UI描画
     m_spriteBatch->Begin();
 
     float bgWidth = INVENTORY_WIDTH * (m_slotSize + m_padding) + m_padding;
@@ -132,13 +145,23 @@ void Inventory::Draw(GameContext& context)
         }
     }
 
-    // ドラッグ中のアイテムの「シルエット（枠）」だけスプライトで描画
+    // ドラッグ中のアイテムだけスプライトで描画
     if (m_draggingItem)
     {
         auto mouseState = Mouse::Get().GetState();
+        HWND hwnd = context.deviceResources.GetWindow();
+        RECT clientRect;
+        GetClientRect(hwnd, &clientRect);
+        float clientW = static_cast<float>(clientRect.right - clientRect.left);
+        float clientH = static_cast<float>(clientRect.bottom - clientRect.top);
+        auto size = context.deviceResources.GetOutputSize();
+        float screenW = static_cast<float>(size.right - size.left);
+        float screenH = static_cast<float>(size.bottom - size.top);
+
+        float mouseX = static_cast<float>(mouseState.x) * (screenW / clientW);
+        float mouseY = static_cast<float>(mouseState.y) * (screenH / clientH);
+
         const auto& shape = m_draggingItem->GetShape();
-        float mouseX = float(mouseState.x);
-        float mouseY = float(mouseState.y);
         float itemTopLeftX = mouseX - (m_dragOffsetGridX * (m_slotSize + m_padding)) - (m_slotSize / 2.0f);
         float itemTopLeftY = mouseY - (m_dragOffsetGridY * (m_slotSize + m_padding)) - (m_slotSize / 2.0f);
 
@@ -150,28 +173,23 @@ void Inventory::Draw(GameContext& context)
     }
     m_spriteBatch->End();
 
-// =========================================
-    // 2. 3Dモデルを2DのUIのように上から描画
-    // =========================================
+    // 3Dモデルを2DのUIのように描画
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
     auto size = context.deviceResources.GetOutputSize();
     float screenW = float(size.right - size.left);
     float screenH = float(size.bottom - size.top);
 
-    // ★修正: 3Dモデルがおかしくなるのを防ぐため、深度バッファをクリアして有効化する
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView> dsv;
     deviceContext->OMGetRenderTargets(0, nullptr, dsv.GetAddressOf());
     if (dsv)
     {
-        // これを行うことで、2DのUIの上に「全く新しい3D空間」として綺麗に乗せることができます
+        // 深度バッファをクリア
         deviceContext->ClearDepthStencilView(dsv.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
     }
 
-    // 深度テストを有効化（奥のポリゴンを隠す）し、カリングを通常に戻す
     deviceContext->OMSetDepthStencilState(context.commonStates.DepthDefault(), 0);
     deviceContext->RSSetState(context.commonStates.CullCounterClockwise());
 
-    // ★修正: どんな大きさのモデルでもクリッピングされないように、Zの範囲を -1000 ～ 1000 と広大に取る
     SimpleMath::Matrix proj =
         SimpleMath::Matrix::CreateOrthographicOffCenter(0.0f, screenW, screenH, 0.0f, -1000.0f, 1000.0f);
     SimpleMath::Matrix view = SimpleMath::Matrix::Identity;
@@ -186,7 +204,6 @@ void Inventory::Draw(GameContext& context)
             float posY =
                 m_uiOrigin.y + startY * (m_slotSize + m_padding) + (placedItem->GetHeight() * m_slotSize) / 1.5f;
 
-            // Zは0.0fで安全に描画される
             placedItem->DrawIcon(deviceContext, context.commonStates, view, proj,
                                  SimpleMath::Vector3(posX, posY, 0.0f));
         }
@@ -194,11 +211,20 @@ void Inventory::Draw(GameContext& context)
 
     if (m_draggingItem)
     {
+        // ここでもスケール補正を行ったマウス座標を使う
         auto mouseState = Mouse::Get().GetState();
-        float itemCenterX = float(mouseState.x) +
-                            ((m_draggingItem->GetWidth() / 2.0f) - m_dragOffsetGridX - 0.5f) * (m_slotSize + m_padding);
-        float itemCenterY = float(mouseState.y) + ((m_draggingItem->GetHeight() / 2.0f) - m_dragOffsetGridY - 0.5f) *
-                                                      (m_slotSize + m_padding);
+        HWND hwnd = context.deviceResources.GetWindow();
+        RECT clientRect;
+        GetClientRect(hwnd, &clientRect);
+        float clientW = static_cast<float>(clientRect.right - clientRect.left);
+        float clientH = static_cast<float>(clientRect.bottom - clientRect.top);
+        float mouseX = static_cast<float>(mouseState.x) * (screenW / clientW);
+        float mouseY = static_cast<float>(mouseState.y) * (screenH / clientH);
+
+        float itemCenterX =
+            mouseX + ((m_draggingItem->GetWidth() / 2.0f) - m_dragOffsetGridX - 0.5f) * (m_slotSize + m_padding);
+        float itemCenterY =
+            mouseY + ((m_draggingItem->GetHeight() / 2.0f) - m_dragOffsetGridY - 0.5f) * (m_slotSize + m_padding);
 
         m_draggingItem->DrawIcon(deviceContext, context.commonStates, view, proj,
                                  SimpleMath::Vector3(itemCenterX, itemCenterY, 0.0f));

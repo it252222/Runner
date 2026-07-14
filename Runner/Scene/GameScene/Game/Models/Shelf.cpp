@@ -3,7 +3,6 @@
 #include "../ResourceManager.h"
 #include <Effects.h>
 #include <d3dcompiler.h>
-#include <VertexTypes.h>
 #pragma comment(lib, "d3dcompiler.lib")
 
 /**

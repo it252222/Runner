@@ -87,7 +87,6 @@ Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ResourceManager::GetTexture(ID3
     return nullptr;
 }
 
-#include <DDSTextureLoader.h> // ファイル上部に追加してください
 
 /**
  * @brief 指定されたパスのCMOモデルを取得します。既に読み込み済みの場合はキャッシュを返します。

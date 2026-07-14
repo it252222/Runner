@@ -21,9 +21,6 @@ void UtahTeapotObject::Initialize(GameContext& context, DirectX::SimpleMath::Vec
 
     auto& rm = ResourceManager::GetInstance();
 
-    // ==============================================================
-    // ★ 修正箇所：CMOではなく、SDKMESHとして正しく読み込む
-    // ==============================================================
     m_model = rm.GetModel(device, L"Resources/Models/Utah_Teapot.sdkmesh", fx);
 
     Microsoft::WRL::ComPtr<ID3DBlob> vsBlob, psBlob;

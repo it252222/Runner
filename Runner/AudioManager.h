@@ -29,6 +29,7 @@ public:
 
     // 効果音(SE)の再生
     void PlaySE(const std::wstring& filePath, float volume = 1.0f);
+    void StopSE(const std::wstring& filePath);
 
 private:
     AudioManager();
@@ -48,4 +49,6 @@ private:
 
     // SE管理用
     std::unordered_map<std::wstring, std::shared_ptr<DirectX::SoundEffect>> m_soundEffects;
+    // 再生中のSEインスタンスを管理するマップを追加
+    std::unordered_map<std::wstring, std::unique_ptr<DirectX::SoundEffectInstance>> m_seInstances;
 };

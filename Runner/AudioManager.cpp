@@ -32,10 +32,9 @@ void AudioManager::Update()
     {
         if (!m_audioEngine->Update())
         {
-            // イヤホンが抜かれた等でオーディオデバイスがロストした場合のリカバリ
+            // オーディオデバイスがロストした場合のリカバリ
             if (m_audioEngine->IsCriticalError())
             {
-                // 必要であればここでデバイス再確保の処理などを書きます
             }
         }
     }
@@ -61,8 +60,7 @@ void AudioManager::PlayBGM(const std::wstring& filePath, float volume)
     if (!m_audioEngine)
         return;
 
-    // ★ ここが超重要！
-    // 既に全く同じ曲が再生中であれば、新しく再生し直さずにそのまま流し続ける（無視する）
+    // 既に全く同じ曲が再生中であれば、無視する
     if (m_currentBGMPath == filePath && m_bgmInstance && m_bgmInstance->GetState() == SoundState::PLAYING)
     {
         return;
@@ -105,7 +103,7 @@ void AudioManager::StopBGM()
 }
 
 /**
- * @brief 効果音(SE)を1回だけ再生します。
+ * @brief 効果音を再生します。
  */
 void AudioManager::PlaySE(const std::wstring& filePath, float volume)
 {
@@ -114,20 +112,41 @@ void AudioManager::PlaySE(const std::wstring& filePath, float volume)
 
     try
     {
-        // キャッシュにまだ読み込まれていなければ、読み込んで保存する
+        // サウンドデータ自体が読み込まれていなければ読み込む
         if (m_soundEffects.find(filePath) == m_soundEffects.end())
         {
-            m_soundEffects[filePath] = std::make_shared<SoundEffect>(m_audioEngine.get(), filePath.c_str());
+            m_soundEffects[filePath] = std::make_shared<DirectX::SoundEffect>(m_audioEngine.get(), filePath.c_str());
         }
 
-        // 再生する
-        if (m_soundEffects[filePath])
+        // もし同じパスで再生中のSEがあれば、まず停止・破棄する
+        StopSE(filePath);
+
+        // インスタンスを作成して再生する
+        auto instance = m_soundEffects[filePath]->CreateInstance();
+        if (instance)
         {
-            m_soundEffects[filePath]->Play(volume, 0.0f, 0.0f);
+            instance->SetVolume(volume);
+            instance->Play(); 
+
+            // マップに保存しておく
+            m_seInstances[filePath] = std::move(instance);
         }
     }
     catch (...)
+    { /* エラー処理 */
+    }
+}
+
+void AudioManager::StopSE(const std::wstring& filePath)
+{
+    // マップから該当するインスタンスを探して停止・削除する
+    auto it = m_seInstances.find(filePath);
+    if (it != m_seInstances.end())
     {
-       
+        if (it->second)
+        {
+            it->second->Stop(); // 再生停止
+        }
+        m_seInstances.erase(it); // マップから削除
     }
 }

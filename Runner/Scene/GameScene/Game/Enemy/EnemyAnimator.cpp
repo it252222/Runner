@@ -18,7 +18,7 @@ void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
     EffectFactory fx(device);
     fx.SetDirectory(L"Resources/Models");
 
-    // 1. モデルの読み込み (SdkmeshTest準拠のフラグ設定)
+    // モデルの読み込み (SdkmeshTest準拠のフラグ設定)
     auto& rm = ResourceManager::GetInstance();
     m_model = Model::CreateFromSDKMESH(device, L"Resources/Models/Walking.sdkmesh", fx,
                                        ModelLoader_CounterClockwise | ModelLoader_IncludeBones);
@@ -26,7 +26,7 @@ void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
     if (!m_model)
         return;
 
-    // 2. スケルトン行列の初期化
+    // スケルトン行列の初期化
     size_t nbones = m_model->bones.size();
     m_animBone = ModelBone::MakeArray(nbones);
     m_model->CopyBoneTransformsTo(nbones, m_animBone.get());

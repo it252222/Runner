@@ -3,6 +3,7 @@
 #include <cmath>
 #include <Mouse.h>
 #include <cstdlib>
+#include "../../../../AudioManager.h"
 
 using namespace DirectX;
 
@@ -10,8 +11,14 @@ using namespace DirectX;
  * @brief Playerクラスのコンストラクタ。移動速度やスタミナなどの初期状態を設定します。
  */
 Player::Player()
-    : m_position(0, 0, 0), m_velocity(0, 0, 0), m_radius(0.6f), m_height(1.6f), m_stamina(MAX_STAMINA),
-      m_isDashing(false), m_isExhausted(false)
+    : m_position(0, 0, 0)
+    , m_velocity(0, 0, 0)
+    , m_radius(0.6f)
+    , m_height(1.6f)
+    , m_interactTargetPos(0.0f, 0.0f, 0.0f)
+    , m_stamina(MAX_STAMINA)
+    ,m_isDashing(false)
+    , m_isExhausted(false)
 {
 }
 
@@ -35,9 +42,7 @@ void Player::Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos, fl
 {
     m_position = startPos;
 
-    // カメラを独立したコンポーネントとして生成・初期化する
     m_camera = std::make_unique<Camera>();
-    // JSONの度数法(Degree)をラジアンに変換してCameraへ渡す
     m_camera->Initialize(startPos, DirectX::XMConvertToRadians(startYaw));
 
     m_torch = std::make_unique<Torch>();
@@ -58,7 +63,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
 {
     float dt = float(gameContext.timer.GetElapsedSeconds());
 
-    // 死亡演出（ジャンプスケア）が開始されている場合の専用処理
+    // 死亡演出が開始されている場合の専用処理
     if (m_isDying)
     {
         m_deathTimer += dt;
@@ -227,9 +232,33 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     if (m_effectManager)
         m_effectManager->Update(gameContext);
 
-    // ==========================================
-    // アイテムのインタラクト（取得）判定
-    // ==========================================
+    // 足音の再生処理
+    if (isMoving && isGrounded)
+    {
+        m_footstepTimer += dt;
+        float currentInterval = m_isDashing ? RUN_INTERVAL : WALK_INTERVAL;
+
+        if (m_footstepTimer >= currentInterval)
+        {
+            m_footstepTimer = 0.0f;
+
+            // 再生前に現在の足音を止める
+            AudioManager::GetInstance().StopSE(L"Resources/Sounds/Walk.wav");
+            AudioManager::GetInstance().StopSE(L"Resources/Sounds/Run.wav");
+
+            // その後に再生
+            const wchar_t* soundPath = m_isDashing ? L"Resources/Sounds/Run.wav" : L"Resources/Sounds/Walk.wav";
+            AudioManager::GetInstance().PlaySE(soundPath, 0.3f);
+        }
+    }
+    else
+    {
+        m_footstepTimer = 0.0f;
+        AudioManager::GetInstance().StopSE(L"Resources/Sounds/Walk.wav");
+        AudioManager::GetInstance().StopSE(L"Resources/Sounds/Run.wav");
+    }
+
+    // アイテムのインタラクト判定
     m_canInteract = false;
     DirectX::XMFLOAT3 camPos = m_camera->GetPosition();
     DirectX::XMVECTOR camPosVec = DirectX::XMLoadFloat3(&camPos);
@@ -240,9 +269,9 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
 
     auto targetGoldenBarIt = mutableStage->m_goldenBars.end();
     auto targetTeapotIt = mutableStage->m_utahTeapots.end();
-    int targetType = -1; // 0: 金塊, 1: ティーポット
+    int targetType = -1;
 
-    // 1. 金塊との当たり判定
+    // 金塊との当たり判定
     for (auto it = mutableStage->m_goldenBars.begin(); it != mutableStage->m_goldenBars.end(); ++it)
     {
         float dist = 0.0f;
@@ -259,7 +288,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         }
     }
 
-    // 2. ティーポットとの当たり判定
+    // ティーポットとの当たり判定
     for (auto it = mutableStage->m_utahTeapots.begin(); it != mutableStage->m_utahTeapots.end(); ++it)
     {
         float dist = 0.0f;
@@ -276,7 +305,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         }
     }
 
-    // 3. 取得処理（Fキー入力時）
+    // 取得処理
     if (state.F && m_canInteract)
     {
         bool added = false;
@@ -285,6 +314,8 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         if (targetType == 0 && targetGoldenBarIt != mutableStage->m_goldenBars.end())
         {
             added = m_inventory.AutoAddItem(std::make_shared<GoldenBarItem>());
+            AudioManager::GetInstance().PlaySE(L"Resources/Sounds/ItemGet.wav", 0.5f);
+
             if (added)
             {
                 mutableStage->m_goldenBars.erase(targetGoldenBarIt);
@@ -293,15 +324,16 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         // ティーポットを拾う場合
         else if (targetType == 1 && targetTeapotIt != mutableStage->m_utahTeapots.end())
         {
-            // ★ クラス名（UtahTeapotItem）が環境と異なる場合は修正してください
             added = m_inventory.AutoAddItem(std::make_shared<UtahTeapotItem>());
+            AudioManager::GetInstance().PlaySE(L"Resources/Sounds/ItemGet.wav", 0.5f);
+
             if (added)
             {
                 mutableStage->m_utahTeapots.erase(targetTeapotIt);
             }
         }
 
-        // アイテムの取得に成功した場合（インベントリに空きがあった場合）
+        // アイテムの取得に成功した場合
         if (added)
         {
             if (m_effectManager)

@@ -5,7 +5,6 @@
 #include <wrl/client.h>
 #include <memory>
 
-// 棚オブジェクトの描画と当たり判定を管理するクラス
 class Shelf
 {
 public:

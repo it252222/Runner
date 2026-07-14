@@ -8,8 +8,13 @@ using namespace DirectX;
  * @brief Cameraクラスのコンストラクタ。各種アングルと揺れパラメーターを初期化します。
  */
 Camera::Camera()
-    : m_position(0, 0, 0), m_yaw(0.0f), m_pitch(0.0f), m_targetYaw(0.0f), m_targetPitch(0.0f), m_headBobTimer(0.0f),
-      m_headBobOffsetY(0.0f)
+    : m_position(0, 0, 0)
+    , m_yaw(0.0f)
+    , m_pitch(0.0f)
+    , m_targetYaw(0.0f)
+    , m_targetPitch(0.0f)
+    , m_headBobTimer(0.0f)
+    , m_headBobOffsetY(0.0f)
 {
 }
 
@@ -22,7 +27,6 @@ void Camera::Initialize(DirectX::XMFLOAT3 startPos, float startYaw)
 {
     m_position = startPos;
 
-    // ★ JSONから受け取った初期の向きをセットする
     m_yaw = startYaw;
     m_targetYaw = startYaw;
 

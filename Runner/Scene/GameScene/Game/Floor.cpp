@@ -1,6 +1,6 @@
 ﻿#include "pch.h"
 #include "Floor.h"
-#include "ResourceManager.h" // ★追加
+#include "ResourceManager.h"
 #include <d3dcompiler.h>
 
 #pragma comment(lib, "d3dcompiler.lib")
@@ -10,7 +10,9 @@ using namespace DirectX::SimpleMath;
 /**
  * @brief Floorクラスのコンストラクタ。視差マッピングのスケール等の初期値を設定します。
  */
-Floor::Floor() : m_parallaxScale(0.03f), m_isCeiling(false)
+Floor::Floor() 
+    : m_parallaxScale(0.03f)
+    , m_isCeiling(false)
 {
 }
 
@@ -28,7 +30,7 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
     float h = 0.01f; // 床の厚みを追加して重厚感を出す
 
     Vertex vertices[] = {
-        // 上面 (y = 0.0f)
+        // 上面
         {Vector3(-2.0f, 0.0f, 2.0f), Vector2(0.0f, 0.0f), Vector3(0.0f, 1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f)},
         {Vector3(2.0f, 0.0f, 2.0f), Vector2(1.0f, 0.0f), Vector3(0.0f, 1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f)},
         {Vector3(-2.0f, 0.0f, -2.0f), Vector2(0.0f, 1.0f), Vector3(0.0f, 1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f)},
@@ -36,7 +38,7 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
         {Vector3(2.0f, 0.0f, 2.0f), Vector2(1.0f, 0.0f), Vector3(0.0f, 1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f)},
         {Vector3(2.0f, 0.0f, -2.0f), Vector2(1.0f, 1.0f), Vector3(0.0f, 1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f)},
 
-        // 前面 (z = -2.0f) - 階段下から見える断面
+        // 前面
         {Vector3(-2.0f, 0.0f, -2.0f), Vector2(0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f), Vector3(1.0f, 0.0f, 0.0f)},
         {Vector3(2.0f, 0.0f, -2.0f), Vector2(1.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f), Vector3(1.0f, 0.0f, 0.0f)},
         {Vector3(-2.0f, -h, -2.0f), Vector2(0.0f, 1.0f), Vector3(0.0f, 0.0f, -1.0f), Vector3(1.0f, 0.0f, 0.0f)},
@@ -44,7 +46,7 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
         {Vector3(2.0f, 0.0f, -2.0f), Vector2(1.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f), Vector3(1.0f, 0.0f, 0.0f)},
         {Vector3(2.0f, -h, -2.0f), Vector2(1.0f, 1.0f), Vector3(0.0f, 0.0f, -1.0f), Vector3(1.0f, 0.0f, 0.0f)},
 
-        // 後面 (z = 2.0f)
+        // 後面
         {Vector3(2.0f, 0.0f, 2.0f), Vector2(0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f)},
         {Vector3(-2.0f, 0.0f, 2.0f), Vector2(1.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f)},
         {Vector3(2.0f, -h, 2.0f), Vector2(0.0f, 1.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f)},
@@ -52,7 +54,7 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
         {Vector3(-2.0f, 0.0f, 2.0f), Vector2(1.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f)},
         {Vector3(-2.0f, -h, 2.0f), Vector2(1.0f, 1.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f)},
 
-        // 左面 (x = -2.0f)
+        // 左面
         {Vector3(-2.0f, 0.0f, 2.0f), Vector2(0.0f, 0.0f), Vector3(-1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f)},
         {Vector3(-2.0f, 0.0f, -2.0f), Vector2(1.0f, 0.0f), Vector3(-1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f)},
         {Vector3(-2.0f, -h, 2.0f), Vector2(0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f)},
@@ -60,7 +62,7 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
         {Vector3(-2.0f, 0.0f, -2.0f), Vector2(1.0f, 0.0f), Vector3(-1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f)},
         {Vector3(-2.0f, -h, -2.0f), Vector2(1.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f)},
 
-        // 右面 (x = 2.0f)
+        // 右面
         {Vector3(2.0f, 0.0f, -2.0f), Vector2(0.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f)},
         {Vector3(2.0f, 0.0f, 2.0f), Vector2(1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f)},
         {Vector3(2.0f, -h, -2.0f), Vector2(0.0f, 1.0f), Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f)},
@@ -107,7 +109,7 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
     device->CreateInputLayout(layout, ARRAYSIZE(layout), vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
                               m_inputLayout.GetAddressOf());
 
-    // ★修正: テクスチャの読み込みを全て ResourceManager 経由に変更
+    // テクスチャの読み込みを全て ResourceManager 経由にさせる
     auto& rm = ResourceManager::GetInstance();
     m_colorSRV = rm.GetTexture(device, L"Resources/Textures/wall_diffuse.png");
     m_normalSRV = rm.GetTexture(device, L"Resources/Textures/wall_normal.png");

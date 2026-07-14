@@ -46,6 +46,8 @@ void ResulutScene::OnEnter(GameContext& gameContext)
 {
 	gameContext;
 
+    AudioManager::GetInstance().PlayBGM(L"Resources/Sounds/ResultBGM.wav", 0.3f);
+
 	m_result.Initialize(gameContext);
     m_result.Show(GameManager::s_carriedItems);
 }

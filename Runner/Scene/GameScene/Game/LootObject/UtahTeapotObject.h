@@ -5,7 +5,6 @@
 #include <wrl/client.h>
 #include <memory>
 
-// 金塊オブジェクトの描画と当たり判定を管理するクラス
 class UtahTeapotObject
 {
 public:
@@ -19,7 +18,7 @@ public:
     }
 
 private:
-    std::shared_ptr<DirectX::Model> m_model; // ★軽量化: shared_ptrに変更
+    std::shared_ptr<DirectX::Model> m_model;
     DirectX::SimpleMath::Vector3 m_position;
     DirectX::SimpleMath::Vector3 m_rotation;
     DirectX::BoundingSphere m_collider;

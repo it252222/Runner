@@ -5,7 +5,10 @@
 /**
  * @brief Torchクラスのコンストラクタ。光源の位置、色、影響範囲を初期化します。
  */
-Torch::Torch() : m_position(0.0f, 0.0f, 2.0f), m_color(1.0f, 0.6f, 0.2f), m_range(10.0f)
+Torch::Torch() 
+    : m_position(0.0f, 0.0f, 2.0f)
+    , m_color(1.0f, 0.6f, 0.2f)
+    , m_range(10.0f)
 {
 }
 

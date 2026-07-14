@@ -1,6 +1,6 @@
 ﻿#include "pch.h"
 #include "GoldenBarObject.h"
-#include "../ResourceManager.h" // ★追加
+#include "../ResourceManager.h"
 #include <Effects.h>
 #include <d3dcompiler.h>
 #pragma comment(lib, "d3dcompiler.lib")

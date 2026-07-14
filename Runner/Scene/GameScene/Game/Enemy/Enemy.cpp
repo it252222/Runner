@@ -3,6 +3,7 @@
 #include <cmath>
 #include <algorithm>
 #include <tuple>
+#include "../../../../AudioManager.h"
 
 using namespace DirectX;
 
@@ -10,9 +11,18 @@ using namespace DirectX;
  * @brief Enemyクラスのコンストラクタ。AIステートや移動速度などの初期化を行います。
  */
 Enemy::Enemy()
-    : m_state(EnemyState::Patrol), m_position(0, 0, 0), m_velocityY(0.0f), m_yaw(0.0f), m_patrolSpeed(2.0f),
-      m_chaseSpeed(4.5f), m_radius(0.6f), m_currentCheckpointIndex(0), m_lookTimer(0.0f), m_baseYaw(0.0f),
-      m_loseTimer(0.0f)
+    : m_state(EnemyState::Patrol)
+    , m_position(0, 0, 0)
+    , m_velocityY(0.0f)
+    , m_yaw(0.0f)
+    , m_patrolSpeed(2.0f)
+    , m_chaseSpeed(4.5f)
+    , m_radius(0.6f)
+    , m_currentCheckpointIndex(0)
+    , m_lookTimer(0.0f)
+    , m_baseYaw(0.0f),
+      m_lastKnownPlayerPos(0.0f, 0.0f, 0.0f)
+    , m_loseTimer(0.0f)
 {
 }
 
@@ -75,6 +85,8 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
     {
         case EnemyState::Patrol:
         {
+            AudioManager::GetInstance().PlayBGM(L"Resources/Sounds/GameBGM.wav", 0.5f);
+
             if (m_checkpoints.empty())
                 break;
 
@@ -125,6 +137,7 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
         }
         case EnemyState::Chase:
         {
+            AudioManager::GetInstance().PlayBGM(L"Resources/Sounds/Chase.wav", 0.5f);
             if (canSee)
             {
                 m_loseTimer = 0.0f;

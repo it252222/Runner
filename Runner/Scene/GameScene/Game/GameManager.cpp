@@ -10,7 +10,9 @@ std::vector<std::shared_ptr<Item>> GameManager::s_carriedItems;
 /**
  * @brief GameManagerクラスのコンストラクタ。
  */
-GameManager::GameManager() : m_currentMapIndex(0), m_isPlayerEscaped(false)
+GameManager::GameManager() 
+    : m_currentMapIndex(0)
+    , m_isPlayerEscaped(false)
 {
 }
 
@@ -91,7 +93,6 @@ void GameManager::LoadMapConfig(const std::string& jsonPath)
         data.playerStart = {mapObj["playerStart"]["x"], mapObj["playerStart"]["y"], mapObj["playerStart"]["z"]};
         data.playerStartYaw = mapObj.value("playerStartYaw", 0.0f);
 
-        // 最新の複数敵フォーマットを読み込む
         if (mapObj.contains("enemies"))
         {
             for (const auto& eObj : mapObj["enemies"])
@@ -105,7 +106,7 @@ void GameManager::LoadMapConfig(const std::string& jsonPath)
                 data.enemies.push_back(eData);
             }
         }
-        // 古いJSONデータとの後方互換性を保つためのフォールバック処理
+
         else if (mapObj.contains("enemyStart"))
         {
             EnemyData eData;
@@ -138,7 +139,6 @@ void GameManager::Update(GameContext& gameContext)
     {
         DirectX::XMFLOAT3 pPos = m_player->GetPosition();
 
-        // すべての敵に対して接触判定を行い、一人でも触れたらゲームオーバー処理へ移行する
         for (auto& enemy : m_enemies)
         {
             DirectX::XMFLOAT3 ePos = enemy->GetPosition();
@@ -188,11 +188,9 @@ void GameManager::Render(GameContext& gameContext)
     Torch* torch = m_player->GetTorch();
     DirectX::XMFLOAT3 torchPos = torch->GetPosition();
 
-    // プレイヤーが現在いる階層の床の高さを動的に計算する
     int floorIdx = m_stage->GetFloorIndex(cameraPos.y);
     float currentFloorHeight = -2.0f + floorIdx * 4.0f;
 
-    // 鏡面反射の世界の描画処理
     m_reflectionMap->Bind(gameContext);
     XMMATRIX reflectView = m_reflectionMap->GetReflectionViewMatrix(mainView, currentFloorHeight);
 
@@ -205,13 +203,11 @@ void GameManager::Render(GameContext& gameContext)
 
     m_reflectionMap->Unbind(gameContext);
 
-    // 通常の画面の描画処理
     context->RSSetState(gameContext.commonStates.CullNone());
 
     m_stage->RenderWalls(gameContext, torchPos, torch->GetColor(), torch->GetRange(), cameraPos, mainView, proj);
     torch->DrawDebug(mainView, proj);
 
-    // 生成した反射テクスチャを床に渡して描画する
     m_stage->RenderFloors(m_floor.get(), gameContext, torchPos, cameraPos, mainView, proj, m_reflectionMap->GetSRV());
     m_stage->RenderCeilings(m_ceiling.get(), gameContext, torchPos, cameraPos, mainView, proj);
     m_stage->RenderObjects(gameContext, torchPos, torch->GetColor(), torch->GetRange(), cameraPos, mainView, proj);
@@ -253,7 +249,6 @@ void GameManager::PrepareResultData()
 {
     if (m_player)
     {
-        // プレイヤーのインベントリからアイテムリストをもらって、静的変数に保管する
         s_carriedItems = m_player->GetInventory().GetItems();
     }
 }

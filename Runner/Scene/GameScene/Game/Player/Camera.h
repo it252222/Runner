@@ -6,12 +6,10 @@
 class Camera
 {
 private:
-    // ==========================================
-    // 定数パラメーター（調整用）
-    // ==========================================
+    // 定数パラメーター
     static constexpr float CAMERA_SMOOTHING_SPEED = 15.0f;
-    static constexpr float HEADBOB_WALK_FREQ = 12.0f;
-    static constexpr float HEADBOB_DASH_FREQ = 18.0f;
+    static constexpr float HEADBOB_WALK_FREQ = 8.0f;
+    static constexpr float HEADBOB_DASH_FREQ = 10.0f;
     static constexpr float HEADBOB_WALK_AMP = 0.06f;
     static constexpr float HEADBOB_DASH_AMP = 0.12f;
 
@@ -21,7 +19,6 @@ private:
 public:
     Camera();
 
-    // ★ 引数に startYaw を追加
     void Initialize(DirectX::XMFLOAT3 startPos, float startYaw);
 
     void Update(float dt, DirectX::XMFLOAT3 playerPos, float playerHeight, float mouseDx, float mouseDy,
@@ -45,9 +42,7 @@ public:
     }
 
 private:
-    // ==========================================
-    // 内部変数（ステータス・コンポーネント）
-    // ==========================================
+    // 内部変数
     DirectX::XMFLOAT3 m_position;
 
     float m_yaw;

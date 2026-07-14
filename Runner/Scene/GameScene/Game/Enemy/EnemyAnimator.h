@@ -16,12 +16,12 @@
 class EnemyAnimator
 {
 private:
-    static constexpr float MODEL_SCALE = 0.3f; // 3Dモデルの描画スケール
+    static constexpr float MODEL_SCALE = 0.3f; 
 
 public:
     EnemyAnimator();
 
-    // 初期化（モデル読込、視界パラメータ設定など）
+    // 初期化
     void Initialize(ID3D11Device* device, ID3D11DeviceContext* context, float sightRange, float sightAngle);
 
     // アニメーションの更新
@@ -36,7 +36,7 @@ private:
     std::shared_ptr<DirectX::Model> m_model;
     std::shared_ptr<DX::AnimationSDKMESH> m_animation;
 
-    // 計算用行列バッファ群（各敵ごとに固有なのでこれは共有しない）
+    // 計算用行列バッファ群
     DirectX::ModelBone::TransformArray m_bone;
     DirectX::ModelBone::TransformArray m_animBone;
 

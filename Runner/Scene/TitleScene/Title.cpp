@@ -72,9 +72,12 @@ void Title::Update(GameContext& context)
     auto mouse = Mouse::Get().GetState();
 
     // キーボードによる上下選択処理
-    bool upPressed = (context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Up) || context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::W));
-    bool downPressed = (context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Down) || context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::S));
-    bool enterPressed = (context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Enter) || context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Space));
+    bool upPressed = (context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Up) ||
+                      context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::W));
+    bool downPressed = (context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Down) ||
+                        context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::S));
+    bool enterPressed = (context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Enter) ||
+                         context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Space));
 
     if (upPressed && !m_prevUp)
     {
@@ -89,12 +92,27 @@ void Title::Update(GameContext& context)
             m_selectedIndex = 0; // 下端を超えたら上端へループ
     }
 
-    // マウスによるホバー選択
-    if (mouse.y != m_prevMouseY)
+    // ウィンドウサイズと内部描画解像度のズレを補正する
+    HWND hwnd = context.deviceResources.GetWindow();
+    RECT clientRect;
+    GetClientRect(hwnd, &clientRect);
+    float clientW = static_cast<float>(clientRect.right - clientRect.left);
+    float clientH = static_cast<float>(clientRect.bottom - clientRect.top);
+
+    auto size = context.deviceResources.GetOutputSize();
+    float screenW = static_cast<float>(size.right - size.left);
+    float screenH = static_cast<float>(size.bottom - size.top);
+
+    // スケール比率を計算して、マウス座標を内部解像度に合わせる
+    int mouseX = static_cast<int>(mouse.x * (screenW / clientW));
+    int mouseY = static_cast<int>(mouse.y * (screenH / clientH));
+
+    // マウスによるホバー選択 (スケーリングされたマウス座標を使用)
+    if (mouseY != m_prevMouseY)
     {
         for (int i = 0; i < static_cast<int>(m_buttons.size()); ++i)
         {
-            if (m_buttons[i].Contains(mouse.x, mouse.y))
+            if (m_buttons[i].Contains(mouseX, mouseY))
             {
                 m_selectedIndex = i;
                 break;
@@ -116,8 +134,8 @@ void Title::Update(GameContext& context)
     {
         bool isClickValid = true;
 
-        // 左クリックの場合は、カーソルが本当にボタン上にあるか再確認
-        if (leftClick && !m_buttons[m_selectedIndex].Contains(mouse.x, mouse.y))
+        // 左クリックの場合は、カーソルが本当にボタン上にあるか再確認 (スケーリングされたマウス座標を使用)
+        if (leftClick && !m_buttons[m_selectedIndex].Contains(mouseX, mouseY))
         {
             isClickValid = false;
         }
@@ -139,7 +157,7 @@ void Title::Update(GameContext& context)
     m_prevDown = downPressed;
     m_prevEnter = enterPressed;
     m_prevLeftClick = mouse.leftButton;
-    m_prevMouseY = mouse.y;
+    m_prevMouseY = mouseY; // スケーリングされたY座標を保存
 }
 
 /**
@@ -183,7 +201,7 @@ void Title::Render(GameContext& context, TextRenderer* textRenderer, TextRendere
     {
         // メインロゴの描画
         titleTextRenderer->DrawString(m_spriteBatch.get(), L"GREEDY ESCAPE", Vector2(100.0f, 150.0f),
-                                 Color(0.80f, 0.0f, 0.0f, 1.0f), TextAlignment::Left, 1.0f);
+                                      Color(0.80f, 0.0f, 0.0f, 1.0f), TextAlignment::Left, 1.0f);
     }
 
     // ボタンのテキストを描画
@@ -217,4 +235,5 @@ void Title::CreateBlankTexture(ID3D11Device* device)
 
     device->CreateTexture2D(&desc, &initData, tex.GetAddressOf());
     device->CreateShaderResourceView(tex.Get(), nullptr, m_blankTexture.ReleaseAndGetAddressOf());
+
 }

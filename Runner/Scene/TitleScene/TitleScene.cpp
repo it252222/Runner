@@ -28,7 +28,7 @@ void TitleScene::Update(Imase::ISceneController<SceneId>& sceneController, GameC
     {
         if (m_loadTask.valid() && m_loadTask.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
         {
-            m_isLoading = false; // ロード完了！
+            m_isLoading = false;
         }
     }
 
@@ -88,10 +88,12 @@ void TitleScene::OnEnter(GameContext& gameContext)
 
     m_title.Initialize(gameContext, m_textRenderer.get());
 
+    AudioManager::GetInstance().PlayBGM(L"Resources/Sounds/TitleBGM.wav", 0.3f);
+
     auto device = gameContext.deviceResources.GetD3DDevice();
     m_isLoading = true;
 
-    // ステージ生成に必要なパス（例）
+    // ステージ生成のぱす
     std::vector<std::string> paths = {"Resources/Stage/map1.csv", "Resources/Stage/map2.csv"};
 
     m_loadTask = std::async(std::launch::async,

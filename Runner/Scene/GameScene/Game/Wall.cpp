@@ -8,7 +8,8 @@
 /**
  * @brief Wallクラスのコンストラクタ。視差マッピングのスケール等の初期値を設定します。
  */
-Wall::Wall() : m_parallaxScale(0.03f)
+Wall::Wall() 
+    : m_parallaxScale(0.03f)
 {
 }
 
@@ -84,7 +85,7 @@ void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
     device->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr,
                               m_pixelShader.GetAddressOf());
 
-    // ★修正: テクスチャの読み込みを全て ResourceManager 経由に変更
+    //  テクスチャの読み込みを全て ResourceManager 経由する
     auto& rm = ResourceManager::GetInstance();
     m_colorSRV = rm.GetTexture(device, L"Resources/Textures/wall_diffuse.png");
     m_normalSRV = rm.GetTexture(device, L"Resources/Textures/wall_normal.png");

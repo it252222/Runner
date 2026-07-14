@@ -13,27 +13,27 @@
 class Player
 {
 private:
-    // ==========================================
-    // 定数パラメーター（調整用）
-    // ==========================================
+    // 定数パラメーター
+
     static constexpr float GRAVITY = 15.0f;
     static constexpr float JUMP_SPEED = 6.0f;
     static constexpr float INTERACT_DISTANCE = 3.0f;
     static constexpr float JUMP_SCARE_DURATION = 1.5f;
 
-    static constexpr float WALK_SPEED = 5.0f;
-    static constexpr float DASH_SPEED = 8.5f;
+    static constexpr float WALK_SPEED = 4.0f;
+    static constexpr float DASH_SPEED = 7.0f;
     static constexpr float MAX_STAMINA = 100.0f;
     static constexpr float STAMINA_DECREASE_RATE = 40.0f;
     static constexpr float STAMINA_RECOVER_RATE = 20.0f;
     static constexpr float STAMINA_RECOVERY_THRESHOLD = 30.0f;
 
+    static constexpr float WALK_INTERVAL = 0.45f; // 歩く足音の間隔(秒)
+    static constexpr float RUN_INTERVAL = 0.28f;  // 走る足音の間隔(秒)
 public:
     Player();
 
     ~Player();
 
-    // ★ 修正：引数に startYaw を追加し、GameManagerからの呼び出しに対応
     void Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos, float startYaw = 0.0f);
 
     void Update(GameContext& gameContext, const Stage* stage);
@@ -103,9 +103,7 @@ public:
     }
 
 private:
-    // ==========================================
-    // 内部変数（ステータス・コンポーネント）
-    // ==========================================
+    // 内部変数
     DirectX::XMFLOAT3 m_position;
     DirectX::XMFLOAT3 m_velocity;
     float m_radius;
@@ -129,5 +127,6 @@ private:
 
     float m_stamina;
     bool m_isDashing;
+    float m_footstepTimer = 0.0f;
     bool m_isExhausted;
 };

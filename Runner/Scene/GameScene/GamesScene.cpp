@@ -48,4 +48,6 @@ void GamesScene::OnEnter(GameContext& gameContext)
     m_gameManager = std::make_unique<GameManager>();
 
     m_gameManager->Initialize(gameContext);
+
+    AudioManager::GetInstance().PlayBGM(L"Resources/Sounds/GameBGM.wav", 0.5f);
 }

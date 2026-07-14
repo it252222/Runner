@@ -10,6 +10,13 @@
 #include <memory>
 #include <DirectXMath.h>
 
+// スポーンさせるアイテムの候補リスト
+enum class SpawnItemType
+{
+    GoldenBar,
+    UtahTeapot
+};
+
 class Stage
 {
 private:
