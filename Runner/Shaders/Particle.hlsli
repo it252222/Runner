@@ -8,7 +8,6 @@ cbuffer GSBuffer : register(b0)
     float padding;
 };
 
-// ★ SIZE を TEXCOORD1 に変更
 struct VS_INPUT
 {
     float3 Pos : POSITION;
@@ -16,7 +15,6 @@ struct VS_INPUT
     float4 Color : COLOR;
 };
 
-// ★ SIZE を TEXCOORD1 に変更
 struct GS_INPUT
 {
     float3 Pos : POSITION;

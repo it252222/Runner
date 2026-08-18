@@ -15,21 +15,20 @@ public:
     // インスタンスの取得
     static ResourceManager& GetInstance();
 
-    // モデルの取得（共有）
-    std::shared_ptr<DirectX::Model> GetModel(ID3D11Device* device, const std::wstring& filePath,
-                                             DirectX::IEffectFactory& fxFactory);
+    // モデルの取得
+    std::shared_ptr<DirectX::Model> GetModel(ID3D11Device* device, const std::wstring& filePath, DirectX::IEffectFactory& fxFactory);
 
-    // アニメーションの取得（共有）
+    // アニメーションの取得
     std::shared_ptr<DX::AnimationSDKMESH> GetAnimation(const std::wstring& filePath);
 
-    // テクスチャの取得（共有）
+    // テクスチャの取得
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> GetTexture(ID3D11Device* device, const std::wstring& filePath);
 
-    // CMOモデルの取得（共有）
+    // CMOモデルの取得
     std::shared_ptr<DirectX::Model> GetModelCMO(ID3D11Device* device, const std::wstring& filePath,
                                                 DirectX::IEffectFactory& fxFactory);
 
-    // DDSテクスチャの取得（共有）
+    // DDSテクスチャの取得
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> GetTextureDDS(ID3D11Device* device, const std::wstring& filePath);
 
 private:

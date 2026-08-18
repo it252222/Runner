@@ -5,7 +5,6 @@
 #include <DirectXMath.h>
 #include <SimpleMath.h>
 
-// 床や天井の描画と反射マッピングを管理するクラス
 class Floor
 {
 private:

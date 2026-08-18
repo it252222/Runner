@@ -13,7 +13,11 @@ void UtahTeapotObject::Initialize(GameContext& context, DirectX::SimpleMath::Vec
 {
     m_position = position;
     m_rotation = rotation;
-    m_collider = DirectX::BoundingSphere(position, 0.5f);
+
+    DirectX::SimpleMath::Vector3 colliderCenter = position;
+    colliderCenter.y += 0.2f;
+
+    m_collider = DirectX::BoundingSphere(colliderCenter, 0.35f);
 
     auto device = context.deviceResources.GetD3DDevice();
     DirectX::EffectFactory fx(device);
@@ -57,14 +61,18 @@ void UtahTeapotObject::Initialize(GameContext& context, DirectX::SimpleMath::Vec
     device->CreateBuffer(&desc, nullptr, m_lightBuffer.ReleaseAndGetAddressOf());
     desc.ByteWidth = sizeof(MaterialBuffer);
     device->CreateBuffer(&desc, nullptr, m_materialBuffer.ReleaseAndGetAddressOf());
+
+    m_debugSphere = DirectX::GeometricPrimitive::CreateSphere(context.deviceResources.GetD3DDeviceContext(), 1.0f);
 }
 
 /**
  * @brief 金塊オブジェクトを3D空間に描画します。
  */
-void UtahTeapotObject::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos,
-                              const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
-                              DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
+void UtahTeapotObject::Render
+(
+    GameContext& context, const DirectX::XMFLOAT3& torchPos,
+    const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
+                              DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, bool showHitboxes)
 {
     if (m_model)
     {
@@ -120,5 +128,13 @@ void UtahTeapotObject::Render(GameContext& context, const DirectX::XMFLOAT3& tor
                           deviceContext->VSSetConstantBuffers(0, 3, buffers);
                           deviceContext->PSSetConstantBuffers(0, 3, buffers);
                       });
+    }
+
+    if (showHitboxes && m_debugSphere)
+    {
+        auto debugWorld = DirectX::SimpleMath::Matrix::CreateScale(m_collider.Radius * 2.0f) *
+                          DirectX::SimpleMath::Matrix::CreateTranslation(m_collider.Center);
+
+        m_debugSphere->Draw(debugWorld, view, proj, DirectX::Colors::Yellow, nullptr, true);
     }
 }

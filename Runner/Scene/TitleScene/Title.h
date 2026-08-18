@@ -18,6 +18,19 @@ private:
     static constexpr float BAND_ANGLE_DEG = 40.0f; // 右側にある斜めの帯の角度
     static constexpr float BAND_WIDTH = 150.0f;    // 斜めの帯の太さ
 
+    // 画面遷移のアニメーション状態
+    enum class TransitionState
+    {
+        None,             // 通常時
+        ExpandHorizontal, // 左右に拡大中
+        ExpandVertical,   // 上下に拡大中
+        FadeToBlack       // 黒へフェードアウト中
+    };
+    TransitionState m_transitionState = TransitionState::None;
+    float m_transitionProgress = 0.0f; // アニメーションの進行度(0.0f ～ 1.0f)
+    int m_clickedIndex = -1;           // 選ばれたボタン
+    RECT m_startRect = {0, 0, 0, 0};   // 拡大を開始する基準の矩形
+
 public:
     // 初期化処理
     void Initialize(GameContext& context, TextRenderer* textRenderer);

@@ -1,5 +1,4 @@
-﻿// Item.h
-#pragma once
+﻿#pragma once
 #include <string>
 #include <vector>
 #include <memory>
@@ -10,13 +9,22 @@
 #include <Effects.h>
 #include "../ResourceManager.h"
 
+// ゲーム内アイテムの情報
 class Item
 {
 public:
-    Item(const std::string& name, const std::vector<std::vector<bool>>& shape, int value = 0,
+    Item
+    (
+        const std::string& name, const std::vector<std::vector<bool>>& shape, int value = 0,
          const std::wstring& modelPath = L"", float uiScale = 40.0f,
-         DirectX::SimpleMath::Vector3 uiRot = DirectX::SimpleMath::Vector3::Zero)
-        : m_name(name), m_shape(shape), m_value(value), m_modelPath(modelPath), m_uiScale(uiScale), m_uiRotation(uiRot)
+         DirectX::SimpleMath::Vector3 uiRot = DirectX::SimpleMath::Vector3::Zero
+    )
+        : m_name(name)
+        , m_shape(shape)
+        , m_value(value)
+        , m_modelPath(modelPath)
+        , m_uiScale(uiScale)
+        , m_uiRotation(uiRot)
     {
     }
     virtual ~Item() = default;
@@ -38,7 +46,6 @@ public:
         return (int)m_shape.size();
     }
 
-    // ★追加: アイテムの価値（スコア）を取得
     int GetValue() const
     {
         return m_value;
@@ -97,7 +104,7 @@ public:
 protected:
     std::string m_name;
     std::vector<std::vector<bool>> m_shape;
-    int m_value; // ★追加: アイテムの価値
+    int m_value;
 
     std::wstring m_modelPath;
     float m_uiScale;
@@ -105,38 +112,9 @@ protected:
     std::shared_ptr<DirectX::Model> m_model;
 };
 
-// ==========================================
-// 派生クラスの作成例
-// ==========================================
+// 派生クラスの作成
 
-class PotionItem : public Item
-{
-public:
-    // ★価値 1,200 を追加
-    PotionItem() : Item("Potion", {{true}}, 1200)
-    {
-    }
-};
-
-class SpecialGunPartItem : public Item
-{
-public:
-    // ★価値 35,000 を追加
-    SpecialGunPartItem() : Item("Gun Part", {{true, true, true}, {false, false, true}}, 35000)
-    {
-    }
-};
-
-class LargeItem : public Item
-{
-public:
-    // ★価値 5,000 を追加
-    LargeItem()
-        : Item("Large Item", {{true, true, true, true}, {true, true, true, true}, {true, true, true, true}}, 5000)
-    {
-    }
-};
-
+// 金塊のアイテム情報
 class GoldenBarItem : public Item
 {
 public:
@@ -146,7 +124,7 @@ public:
                 {true, true, true}, 
                 {true, true, true}
             },
-            150000, 
+            1500, 
             L"Resources/Models/GoldenBar.cmo",
             40.0f,
             DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0))
@@ -154,6 +132,7 @@ public:
     }
 };
 
+// ティーポットのアイテム情報
 class UtahTeapotItem : public Item
 {
 public:
@@ -164,7 +143,7 @@ public:
                 {true,true,true},
                 {true,true,true}
             },
-            400000,
+            4000,
             L"Resources/Models/Utah_Teapot.sdkmesh",
             25.0f,
             DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0))

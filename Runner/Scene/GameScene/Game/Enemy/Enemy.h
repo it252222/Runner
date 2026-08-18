@@ -38,7 +38,7 @@ public:
     void Update(GameContext& context, const Stage* stage, const Player* player);
 
     // 描画処理
-    void Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj);
+    void Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, bool showHitboxes = false);
 
     // 巡回ルートの設定
     void SetCheckpoints(const std::vector<DirectX::XMFLOAT3>& points);
@@ -95,4 +95,8 @@ private:
     DirectX::XMFLOAT3 m_torchPos = {0, 0, 0};
     DirectX::XMFLOAT3 m_torchColor = {1, 1, 1};
     float m_torchRange = 0.0f;
+
+    std::unique_ptr<DirectX::GeometricPrimitive> m_debugSphere;
+
+    float m_repathTimer = 0.0f; // 経路計算のクールダウンタイマー
 };

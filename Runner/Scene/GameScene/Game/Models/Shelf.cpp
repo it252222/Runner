@@ -3,6 +3,7 @@
 #include "../ResourceManager.h"
 #include <Effects.h>
 #include <d3dcompiler.h>
+#include <DirectXColors.h>
 #pragma comment(lib, "d3dcompiler.lib")
 
 /**
@@ -21,19 +22,30 @@ void Shelf::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 positi
     m_position = position;
     m_rotation = rotation;
 
-    DirectX::XMFLOAT3 center = position;
-    center.y += 1.0f;
-    DirectX::XMFLOAT3 extents = DirectX::XMFLOAT3(0.8f, 1.0f, 0.3f);
+
+    // 1. 当たり判定のサイズ（幅の半分, 高さの半分, 奥行きの半分）
+    DirectX::XMFLOAT3 extents = DirectX::XMFLOAT3(1.0f, 1.5f, 0.5f);
+
+    // オフセット
+    DirectX::SimpleMath::Vector3 localCenterOffset(0.0f, extents.y, 0.0f);
+
+    // 回転を考慮してワールド空間での実際の中心座標を計算する
+    DirectX::SimpleMath::Matrix rotMat = DirectX::SimpleMath::Matrix::CreateRotationY(rotation.y);
+    DirectX::SimpleMath::Vector3 worldOffset = DirectX::SimpleMath::Vector3::TransformNormal(localCenterOffset, rotMat);
+    DirectX::SimpleMath::Vector3 center = position + worldOffset;
+
+
+    // クォータニオン（回転情報）の生成
     DirectX::XMVECTOR quat = DirectX::XMQuaternionRotationRollPitchYaw(rotation.x, rotation.y, rotation.z);
     DirectX::XMFLOAT4 orientation;
     DirectX::XMStoreFloat4(&orientation, quat);
+
     m_collider = DirectX::BoundingOrientedBox(center, extents, orientation);
 
     auto device = context.deviceResources.GetD3DDevice();
     DirectX::EffectFactory fx(device);
     fx.SetDirectory(L"Resources/Models");
 
-    // ★軽量化: ResourceManagerを使用
     m_model = ResourceManager::GetInstance().GetModelCMO(device, L"Resources/Models/shelf.cmo", fx);
 
     Microsoft::WRL::ComPtr<ID3DBlob> vsBlob, psBlob;
@@ -70,6 +82,10 @@ void Shelf::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 positi
     device->CreateBuffer(&desc, nullptr, m_lightBuffer.ReleaseAndGetAddressOf());
     desc.ByteWidth = sizeof(MaterialBuffer);
     device->CreateBuffer(&desc, nullptr, m_materialBuffer.ReleaseAndGetAddressOf());
+
+    // デバッグ用の箱の生成
+    m_debugBox = DirectX::GeometricPrimitive::CreateBox(context.deviceResources.GetD3DDeviceContext(),
+                                                        DirectX::XMFLOAT3(1.0f, 1.0f, 1.0f));
 }
 
 /**
@@ -85,7 +101,7 @@ void Shelf::Update(GameContext& context)
  */
 void Shelf::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                    float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
-                   DirectX::CXMMATRIX proj)
+                   DirectX::CXMMATRIX proj, bool showHitboxes)
 {
     if (m_model)
     {
@@ -129,5 +145,16 @@ void Shelf::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, cons
                           deviceContext->VSSetConstantBuffers(0, 3, buffers);
                           deviceContext->PSSetConstantBuffers(0, 3, buffers);
                       });
+    }
+
+    // 当たり判定のデバッグ描画
+    if (showHitboxes && m_debugBox)
+    {
+        auto debugWorld = DirectX::SimpleMath::Matrix::CreateScale(
+                              m_collider.Extents.x * 2.0f, m_collider.Extents.y * 2.0f, m_collider.Extents.z * 2.0f) *
+                          DirectX::SimpleMath::Matrix::CreateFromQuaternion(m_collider.Orientation) *
+                          DirectX::SimpleMath::Matrix::CreateTranslation(m_collider.Center);
+
+        m_debugBox->Draw(debugWorld, view, proj, DirectX::Colors::Orange, nullptr, true);
     }
 }

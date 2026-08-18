@@ -8,10 +8,7 @@ void SdkmeshTest::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
     EffectFactory fx(device);
     fx.SetDirectory(L"Resources/Models");
 
-    // ==========================================
-    // モデルとアニメーションの読み込み（サイト準拠）
-    // ==========================================
-    m_model = Model::CreateFromSDKMESH(device, L"Resources/Models/Walking.sdkmesh", fx,
+    m_model = Model::CreateFromSDKMESH(device, L"Resources/Models/Player_Walk.sdkmesh", fx,
                                        ModelLoader_CounterClockwise | ModelLoader_IncludeBones);
 
     if (m_model)
@@ -30,7 +27,7 @@ void SdkmeshTest::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
         }
 
         m_animation = std::make_unique<DX::AnimationSDKMESH>();
-        m_animation->Load(L"Resources/Models/Walking.sdkmesh_anim"); // 対象のanimに変更
+        m_animation->Load(L"Resources/Models/Player_Walk.sdkmesh_anim"); // 対象のanimに変更
         m_animation->Bind(*m_model);
 
         m_model->UpdateEffects(

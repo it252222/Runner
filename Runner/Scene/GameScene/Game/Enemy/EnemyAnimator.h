@@ -12,7 +12,6 @@
 
 #include "Animation.h"
 
-// 敵の3Dモデルアニメーションと視界コーンの描画管理クラス
 class EnemyAnimator
 {
 private:
@@ -40,10 +39,10 @@ private:
     DirectX::ModelBone::TransformArray m_bone;
     DirectX::ModelBone::TransformArray m_animBone;
 
-    std::unique_ptr<DirectX::GeometricPrimitive> m_cone;     // コーンの形状データ
-    std::unique_ptr<DirectX::BasicEffect> m_coneEffect;      // コーン描画用エフェクト
-    Microsoft::WRL::ComPtr<ID3D11InputLayout> m_inputLayout; // 頂点レイアウト
+    std::unique_ptr<DirectX::GeometricPrimitive> m_cone;    
+    std::unique_ptr<DirectX::BasicEffect> m_coneEffect;     
+    Microsoft::WRL::ComPtr<ID3D11InputLayout> m_inputLayout;
 
-    float m_sightRange; // 視界距離
-    float m_sightAngle; // 視野角
+    float m_sightRange;
+    float m_sightAngle;
 };

@@ -4,7 +4,8 @@
 #include <DDSTextureLoader.h>
 
 /**
- * @brief ResourceManagerのシングルトンインスタンスを取得します。
+ * @brief ResourceManagerのシングルトンインスタンスを取得する
+ * 
  * @return ResourceManagerの参照
  */
 ResourceManager& ResourceManager::GetInstance()
@@ -14,14 +15,15 @@ ResourceManager& ResourceManager::GetInstance()
 }
 
 /**
- * @brief 指定されたパスの3Dモデル（SDKMESH）を取得します。既に読み込み済みの場合はメモリ上のキャッシュを返します。
+ * @brief 指定されたパスのDKMESHを取得する。既に読み込み済みの場合はメモリ上のキャッシュを返す
+ * 
  * @param device D3D11デバイス
  * @param filePath モデルファイルのパス
  * @param fxFactory エフェクトファクトリ
+ * 
  * @return 共有されたModelのポインタ
  */
-std::shared_ptr<DirectX::Model> ResourceManager::GetModel(ID3D11Device* device, const std::wstring& filePath,
-                                                          DirectX::IEffectFactory& fxFactory)
+std::shared_ptr<DirectX::Model> ResourceManager::GetModel(ID3D11Device* device, const std::wstring& filePath, DirectX::IEffectFactory& fxFactory)
 {
     auto it = m_models.find(filePath);
     if (it != m_models.end())
@@ -41,9 +43,10 @@ std::shared_ptr<DirectX::Model> ResourceManager::GetModel(ID3D11Device* device, 
 }
 
 /**
- * @brief
- * 指定されたパスのアニメーションデータ（SDKMESH_ANIM）を取得します。既に読み込み済みの場合はキャッシュを返します。
+ * @brief　指定されたパスのSDKMESH_ANIMを取得する。既に読み込み済みの場合はキャッシュを返す
+ * 
  * @param filePath アニメーションファイルのパス
+ * 
  * @return 共有されたAnimationSDKMESHのポインタ
  */
 std::shared_ptr<DX::AnimationSDKMESH> ResourceManager::GetAnimation(const std::wstring& filePath)
@@ -64,13 +67,14 @@ std::shared_ptr<DX::AnimationSDKMESH> ResourceManager::GetAnimation(const std::w
 }
 
 /**
- * @brief 指定されたパスのテクスチャ（SRV）を取得します。既に読み込み済みの場合はキャッシュを返します。
+ * @brief 指定されたパスのSRVを取得する。既に読み込み済みの場合はキャッシュを返す
+ * 
  * @param device D3D11デバイス
  * @param filePath テクスチャファイルのパス
+ * 
  * @return テクスチャのシェーダーリソースビュー
  */
-Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ResourceManager::GetTexture(ID3D11Device* device,
-                                                                             const std::wstring& filePath)
+Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ResourceManager::GetTexture(ID3D11Device* device, const std::wstring& filePath)
 {
     auto it = m_textures.find(filePath);
     if (it != m_textures.end())
@@ -89,14 +93,15 @@ Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ResourceManager::GetTexture(ID3
 
 
 /**
- * @brief 指定されたパスのCMOモデルを取得します。既に読み込み済みの場合はキャッシュを返します。
+ * @brief 指定されたパスのCMOモデルを取得する。既に読み込み済みの場合はキャッシュを返す
+ * 
  * @param device D3D11デバイス
  * @param filePath モデルファイルのパス
  * @param fxFactory エフェクトファクトリ
+ * 
  * @return 共有されたModelのポインタ
  */
-std::shared_ptr<DirectX::Model> ResourceManager::GetModelCMO(ID3D11Device* device, const std::wstring& filePath,
-                                                             DirectX::IEffectFactory& fxFactory)
+std::shared_ptr<DirectX::Model> ResourceManager::GetModelCMO(ID3D11Device* device, const std::wstring& filePath, DirectX::IEffectFactory& fxFactory)
 {
     auto it = m_models.find(filePath);
     if (it != m_models.end())
@@ -113,9 +118,11 @@ std::shared_ptr<DirectX::Model> ResourceManager::GetModelCMO(ID3D11Device* devic
 }
 
 /**
- * @brief 指定されたパスのDDSテクスチャを取得します。既に読み込み済みの場合はキャッシュを返します。
+ * @brief 指定されたパスのDDSテクスチャを取得する。既に読み込み済みの場合はキャッシュを返す
+ * 
  * @param device D3D11デバイス
  * @param filePath テクスチャファイルのパス
+ * 
  * @return テクスチャのシェーダーリソースビュー
  */
 Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ResourceManager::GetTextureDDS(ID3D11Device* device,

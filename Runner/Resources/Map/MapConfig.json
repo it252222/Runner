@@ -1,12 +1,12 @@
-{
+﻿{
     "maps": [
         {
-            "csvPaths": [
-                "Resources/Map/1F.csv",
-                "Resources/Map/2F.csv",
-                "Resources/Map/Floor_3.csv",
-                "Resources/Map/Floor_4.csv"
-            ],
+          "csvPaths": [
+            "Resources/Map/Floor_1.csv",
+            "Resources/Map/Floor_2.csv",
+            "Resources/Map/Floor_3.csv",
+            "Resources/Map/Floor_4.csv"
+          ],
             "enemies": [
                 {
                     "checkpoints": [

@@ -94,7 +94,8 @@ void TitleScene::OnEnter(GameContext& gameContext)
     m_isLoading = true;
 
     // ステージ生成のぱす
-    std::vector<std::string> paths = {"Resources/Stage/map1.csv", "Resources/Stage/map2.csv"};
+    std::vector<std::string> paths = {"Resources/Stage/Floor_1.csv", "Resources/Stage/Floor_2.csv",
+                                      "Resources/Stage/Floor_3.csv", "Resources/Stage/Floor_4.csv"};
 
     m_loadTask = std::async(std::launch::async,
                             [device, paths, &gameContext]()
@@ -103,12 +104,12 @@ void TitleScene::OnEnter(GameContext& gameContext)
                                 DirectX::EffectFactory fx(device);
                                 fx.SetDirectory(L"Resources/Models");
 
-                                // 1. キャラクターやアイテムのモデルをロード
+                                // キャラクターやアイテムのモデルをロード
                                 rm.GetModel(device, L"Resources/Models/Walking.sdkmesh", fx);
                                 rm.GetModel(device, L"Resources/Models/Utah_Teapot.sdkmesh", fx);
                                 rm.GetAnimation(L"Resources/Models/Walking.sdkmesh_anim");
 
-                                // 2. ステージデータの構築をプレロード
+                                // ステージデータの構築をプレロード
                                 Stage tempStage;
                                 tempStage.Initialize(gameContext, paths);
                             });

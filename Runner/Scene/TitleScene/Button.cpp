@@ -31,7 +31,7 @@ void Button::Update(GameContext& context)
 {
     float dt = static_cast<float>(context.timer.GetElapsedSeconds());
 
-    // 選択状態に応じてアニメーション進行度（0.0f ～ 1.0f）を滑らかに増減させる
+    // 選択状態に応じてアニメーション進行度を滑らかに増減させる
     if (m_isSelected)
     {
         m_animProgress = std::min(m_animProgress + dt * ANIMATION_SPEED, 1.0f);
@@ -97,7 +97,7 @@ void Button::RenderHighlight(SpriteBatch* spriteBatch, ID3D11ShaderResourceView*
         Vector2 animPos(currentLeft, static_cast<float>(m_rect.top));
         Vector2 animScale(currentWidth, height);
 
-        // ハイライト色（斜めの帯と同じ鮮やかな水色）
+        // ハイライト色
         Color cyanColor(0.0f, 0.85f, 1.0f, 1.0f);
 
         spriteBatch->Draw(blankTexture, animPos, nullptr, cyanColor, 0.0f, Vector2::Zero, animScale);
@@ -114,7 +114,7 @@ void Button::RenderText(SpriteBatch* spriteBatch, TextRenderer* textRenderer)
     if (!textRenderer)
         return;
 
-    // 選択時は背景が水色になるため、視認性を上げるために文字を黒（濃いグレー）に反転させる
+    // 選択時は背景が水色になるため、視認性を上げるために文字を黒に反転させる
     Color textColor = m_isSelected ? Color(0.1f, 0.1f, 0.1f, 1.0f) : Color(0.9f, 0.9f, 0.9f, 1.0f);
 
     // テキストが左端に寄りすぎないよう、パディングを加えて描画矩形をずらす

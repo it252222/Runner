@@ -7,9 +7,7 @@
 class StaminaUI
 {
 private:
-    // ==========================================
     // 構造体定義
-    // ==========================================
     struct UIVertex
     {
         DirectX::SimpleMath::Vector3 pos;
@@ -19,7 +17,7 @@ private:
     struct StaminaConstantBuffer
     {
         float ratio;
-        int isExhausted; // シェーダー上で真偽を判定するためのフラグ (0 or 1)
+        int isExhausted;
         DirectX::SimpleMath::Vector2 padding;
     };
 
@@ -33,9 +31,7 @@ public:
     void Render(GameContext& context);
 
 private:
-    // ==========================================
-    // 内部変数（描画リソース群）
-    // ==========================================
+    // 内部変数
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_vertexBuffer;
     Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader;
     Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pixelShader;

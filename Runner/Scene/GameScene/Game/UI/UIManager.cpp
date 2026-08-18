@@ -4,15 +4,12 @@
 
 using namespace DirectX;
 
-/**
- * @brief UIManagerのコンストラクタ
- */
 UIManager::UIManager()
 {
 }
 
 /**
- * @brief ミニマップやスタミナバーなど、すべてのUIコンポーネントを初期化します。
+ * @brief UI初期化
  * @param context ゲーム全体の共有データ
  * @param stage ミニマップ生成用のステージ情報
  */
@@ -40,7 +37,7 @@ void UIManager::Initialize(GameContext& context, Stage* stage)
 }
 
 /**
- * @brief プレイヤーのステータスや敵の位置を読み取り、各UIの表示状態を更新します。
+ * @brief UIの更新
  * @param context ゲーム全体の共有データ
  * @param player プレイヤー情報（スタミナやインタラクト状態の取得用）
  * @param enemyPositions ミニマップに表示するための敵の座標リスト
@@ -60,7 +57,7 @@ void UIManager::Update(GameContext& context, const Player* player,
 }
 
 /**
- * @brief 画面の手前にすべてのUIコンポーネントを描画します。
+ * @brief UIを描画
  * @param context ゲーム全体の共有データ
  * @param view カメラのビュー行列
  * @param proj カメラのプロジェクション行列

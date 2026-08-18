@@ -16,7 +16,6 @@ public:
     void Update(GameContext& context);
     void Render(GameContext& context);
 
-    // ★ 引数を Inventory から「アイテムのリスト」に変更
     void Show(const std::vector<std::shared_ptr<Item>>& items);
 
     bool IsActive() const

@@ -5,7 +5,6 @@
 #include <memory>
 #include <DirectXMath.h>
 
-// オブジェクトにインタラクトできることを示すUI（矢印等）を描画するクラス
 class InteractUI
 {
 public:
@@ -14,7 +13,7 @@ public:
                 DirectX::CXMMATRIX proj);
 
 private:
-    std::shared_ptr<DirectX::Model> m_model; // ★軽量化: shared_ptrに変更
+    std::shared_ptr<DirectX::Model> m_model; 
     float m_angle = 0.0f;
 
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_texture;

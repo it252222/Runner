@@ -35,11 +35,14 @@ private:
     std::unique_ptr<Floor> m_floor;
     std::unique_ptr<Floor> m_ceiling;
     std::unique_ptr<Player> m_player;
-    std::unique_ptr<ReflectionMap> m_reflectionMap; // 反射管理クラス
+    std::unique_ptr<ReflectionMap> m_reflectionMap;
 
     std::vector<std::unique_ptr<Enemy>> m_enemies;
     std::unique_ptr<UIManager> m_uiManager;
     std::vector<MapData> m_mapDataList;
     int m_currentMapIndex;
     bool m_isPlayerEscaped;
+
+    bool m_showHitboxes = false;
+    bool m_prevF3 = false;
 };

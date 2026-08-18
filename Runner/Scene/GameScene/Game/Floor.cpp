@@ -7,9 +7,6 @@
 
 using namespace DirectX::SimpleMath;
 
-/**
- * @brief Floorクラスのコンストラクタ。視差マッピングのスケール等の初期値を設定します。
- */
 Floor::Floor() 
     : m_parallaxScale(0.03f)
     , m_isCeiling(false)
@@ -17,7 +14,7 @@ Floor::Floor()
 }
 
 /**
- * @brief 床または天井のモデルデータ、シェーダー、テクスチャを初期化します。テクスチャは共有マネージャーから取得します。
+ * @brief 床または天井の初期化
  * @param device リソースを生成するためのDirect3Dデバイス
  * @param context 描画命令を発行するためのデバイスコンテキスト
  * @param isCeiling trueの場合は天井モードとして初期化し、水たまりの表現を無効化します。
@@ -109,7 +106,6 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
     device->CreateInputLayout(layout, ARRAYSIZE(layout), vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
                               m_inputLayout.GetAddressOf());
 
-    // テクスチャの読み込みを全て ResourceManager 経由にさせる
     auto& rm = ResourceManager::GetInstance();
     m_colorSRV = rm.GetTexture(device, L"Resources/Textures/wall_diffuse.png");
     m_normalSRV = rm.GetTexture(device, L"Resources/Textures/wall_normal.png");
@@ -123,7 +119,8 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
 }
 
 /**
- * @brief 床または天井を3D空間に描画します。
+ * @brief 床または天井を描画
+ * 
  * @param gameContext ゲーム全体の共有データ
  * @param torchPos 松明のワールド座標
  * @param torchColor 松明の光の色
@@ -132,7 +129,7 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
  * @param view ビュー行列
  * @param proj プロジェクション行列
  * @param world ワールド行列
- * @param reflectionSRV 動的に生成された反射テクスチャへのポインタ（天井の場合は不要）
+ * @param reflectionSRV 動的に生成された反射テクスチャへのポインタ
  */
 void Floor::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                    float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,

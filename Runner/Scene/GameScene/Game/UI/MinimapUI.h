@@ -11,11 +11,9 @@
 class MinimapUI
 {
 private:
-    // ==========================================
-    // 定数パラメーター（調整用）
-    // ==========================================
+    // 定数パラメーター
     static constexpr float MAP_SCALE = 15.0f; // ミニマップの描画スケール
-    static constexpr int VISION_RADIUS = 1;   // 視界の広さ（周囲何マスを開放するか）
+    static constexpr int VISION_RADIUS = 1;   // 視界の広さ
 
 public:
     MinimapUI();
@@ -33,9 +31,7 @@ private:
     DirectX::SimpleMath::Vector2 WorldToMinimapPos(const DirectX::SimpleMath::Vector3& worldPos) const;
 
 private:
-    // ==========================================
-    // 内部変数（ステータス・コンポーネント）
-    // ==========================================
+    // 内部変数
     std::unique_ptr<DirectX::SpriteBatch> m_spriteBatch;
     std::unique_ptr<DirectX::CommonStates> m_states;
 

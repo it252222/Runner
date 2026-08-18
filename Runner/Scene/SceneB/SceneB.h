@@ -12,7 +12,7 @@
 #include "GameContext.h"
 #include "../SceneId.h"
 
-	#include <SimpleMath.h> // もし無ければ上部に追加してください
+	#include <SimpleMath.h> 
 #include "SdkmeshTest.h"
 
 class SceneB : public Imase::SceneBase<SceneId, GameContext>

@@ -47,6 +47,12 @@ public:
     // マウスカーソルがボタン内にあるか判定
     bool Contains(int x, int y) const;
 
+    // ボタンの矩形を取得する
+    RECT GetRect() const
+    {
+        return m_rect;
+    }
+
 private:
     RECT m_rect;         // ボタンの矩形領域
     std::wstring m_text; // ボタンに表示する文字

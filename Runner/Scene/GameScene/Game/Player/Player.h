@@ -6,6 +6,7 @@
 #include "../LootObject/Item.h"
 #include "../Effect/EffectManager.h"
 #include "Camera.h"
+#include "PlayerAnimator.h" // ★追加: アニメーターのヘッダーをインクルード
 #include <memory>
 #include <DirectXMath.h>
 #include <DirectXCollision.h>
@@ -15,17 +16,17 @@ class Player
 private:
     // 定数パラメーター
 
-    static constexpr float GRAVITY = 15.0f;
-    static constexpr float JUMP_SPEED = 6.0f;
-    static constexpr float INTERACT_DISTANCE = 3.0f;
-    static constexpr float JUMP_SCARE_DURATION = 1.5f;
+    static constexpr float GRAVITY = 15.0f;            // 重力
+    static constexpr float JUMP_SPEED = 6.0f;          // ジャンプ力
+    static constexpr float INTERACT_DISTANCE = 3.0f;   // アイテムを拾える距離
+    static constexpr float JUMP_SCARE_DURATION = 1.5f; // カメラの揺れの大きさ
 
-    static constexpr float WALK_SPEED = 4.0f;
-    static constexpr float DASH_SPEED = 7.0f;
-    static constexpr float MAX_STAMINA = 100.0f;
-    static constexpr float STAMINA_DECREASE_RATE = 40.0f;
-    static constexpr float STAMINA_RECOVER_RATE = 20.0f;
-    static constexpr float STAMINA_RECOVERY_THRESHOLD = 30.0f;
+    static constexpr float WALK_SPEED = 4.0f;                  // 歩く速度
+    static constexpr float DASH_SPEED = 7.0f;                  // 走る速度
+    static constexpr float MAX_STAMINA = 100.0f;               // スタミナ最大値
+    static constexpr float STAMINA_DECREASE_RATE = 40.0f;      // スタミナの減る速度
+    static constexpr float STAMINA_RECOVER_RATE = 20.0f;       // スタミナの回復速度
+    static constexpr float STAMINA_RECOVERY_THRESHOLD = 30.0f; // スタミナがなくなった時の制限
 
     static constexpr float WALK_INTERVAL = 0.45f; // 歩く足音の間隔(秒)
     static constexpr float RUN_INTERVAL = 0.28f;  // 走る足音の間隔(秒)
@@ -38,7 +39,7 @@ public:
 
     void Update(GameContext& gameContext, const Stage* stage);
 
-    void Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj);
+    void Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, bool showHitboxes = false);
 
     Inventory& GetInventory()
     {
@@ -115,6 +116,8 @@ private:
     bool m_isInventoryOpen = false;
     bool m_prevTabState = false;
 
+    bool m_prevF5 = false;
+
     std::unique_ptr<EffectManager> m_effectManager;
 
     bool m_canInteract = false;
@@ -129,4 +132,8 @@ private:
     bool m_isDashing;
     float m_footstepTimer = 0.0f;
     bool m_isExhausted;
+
+    std::unique_ptr<DirectX::GeometricPrimitive> m_debugSphere;
+
+    PlayerAnimator m_animator;
 };

@@ -27,7 +27,6 @@ void Result::Initialize(GameContext& context)
 
     CreateBlankTexture(device);
 
-    // ★ Resultクラス内で直接フォントを読み込んで準備する
     m_textRenderer = std::make_unique<TextRenderer>();
     m_textRenderer->Initialize(device, L"Resources/font/Lubrifont_18.spritefont");
 
@@ -35,15 +34,13 @@ void Result::Initialize(GameContext& context)
     m_largeTextRenderer->Initialize(device, L"Resources/font/Lubrifont_54.spritefont");
 }
 
-// Result.cpp の Show関数だけを以下に書き換えてください（他はそのまま）
-
 void Result::Show(const std::vector<std::shared_ptr<Item>>& items)
 {
     m_isActive = true;
     m_displayValue = 0.0f; // 0からカウントアップ開始
     m_extractedItems.clear();
 
-    // ★ 渡されたアイテムのリストから、合計金額を計算する
+    // 渡されたアイテムのリストから、合計金額を計算する
     m_totalValue = 0;
     for (const auto& item : items)
     {
@@ -90,20 +87,20 @@ void Result::Render(GameContext& context)
 
     m_spriteBatch->Begin(SpriteSortMode_Deferred, m_states->NonPremultiplied());
 
-    // 1. 背景を半透明の黒で覆う
+    // 背景を半透明の黒で覆う
     Vector2 bgPos(0, 0);
     Vector2 bgScale(static_cast<float>(screenW), static_cast<float>(screenH));
-    Color bgColor(0.0f, 0.0f, 0.0f, 0.85f); // 85%の不透明度
+    Color bgColor(0.0f, 0.0f, 0.0f, 0.85f);
     m_spriteBatch->Draw(m_blankTexture.Get(), bgPos, nullptr, bgColor, 0.0f, Vector2::Zero, bgScale);
 
-    // 2. 「MISSION CLEARED」などの大きなテキスト
+    // 大きなテキスト
     if (m_largeTextRenderer)
     {
         m_largeTextRenderer->DrawString(m_spriteBatch.get(), L"MISSION CLEARED", Vector2(50.0f, 50.0f),
                                         Color(0.0f, 0.85f, 1.0f, 1.0f), TextAlignment::Left, 1.0f);
     }
 
-    // 3. 持ち帰ったアイテムの一覧表示
+    // 持ち帰ったアイテムの一覧表示
     if (m_textRenderer)
     {
         float listStartY = 150.0f;
@@ -113,18 +110,18 @@ void Result::Render(GameContext& context)
         float currentY = listStartY + 40.0f;
         for (const auto& item : m_extractedItems)
         {
-            // アイテム名（左寄せ）
+            // アイテム名
             m_textRenderer->DrawString(m_spriteBatch.get(), item.name.c_str(), Vector2(50.0f, currentY),
                                        Color(1.0f, 1.0f, 1.0f, 1.0f), TextAlignment::Left);
 
-            // 価値・金額（少し右にずらして表示）
+            // 価値・金額
             m_textRenderer->DrawFormatString(m_spriteBatch.get(), Vector2(400.0f, currentY),
                                              Color(0.8f, 0.8f, 0.0f, 1.0f), TextAlignment::Right, 1.0f, L"+ %d",
                                              item.value);
             currentY += 35.0f;
         }
 
-        // 4. 合計スコアの描画
+        // 合計スコアの描画
         float scoreY = screenH - 100.0f;
         m_textRenderer->DrawString(m_spriteBatch.get(), L"TOTAL STASH VALUE", Vector2(screenW - 50.0f, scoreY - 30.0f),
                                    Color(0.7f, 0.7f, 0.7f, 1.0f), TextAlignment::Right);

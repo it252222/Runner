@@ -4,24 +4,17 @@
 
 using namespace DirectX;
 
-/**
- * @brief Cameraクラスのコンストラクタ。各種アングルと揺れパラメーターを初期化します。
- */
 Camera::Camera()
-    : m_position(0, 0, 0)
-    , m_yaw(0.0f)
-    , m_pitch(0.0f)
-    , m_targetYaw(0.0f)
-    , m_targetPitch(0.0f)
-    , m_headBobTimer(0.0f)
-    , m_headBobOffsetY(0.0f)
+    : m_position(0, 0, 0), m_yaw(0.0f), m_pitch(0.0f), m_targetYaw(0.0f), m_targetPitch(0.0f), m_headBobTimer(0.0f),
+      m_headBobOffsetY(0.0f), m_isThirdPerson(false) // 初期状態は1人称視点
 {
 }
 
 /**
- * @brief カメラの初期位置と初期の向きを設定します。
+ * @brief カメラの初期化
+ *
  * @param startPos ゲーム開始時のワールド座標
- * @param startYaw ゲーム開始時のカメラの向き（ラジアン）
+ * @param startYaw ゲーム開始時のカメラの向き
  */
 void Camera::Initialize(DirectX::XMFLOAT3 startPos, float startYaw)
 {
@@ -35,7 +28,8 @@ void Camera::Initialize(DirectX::XMFLOAT3 startPos, float startYaw)
 }
 
 /**
- * @brief プレイヤーの入力と状態に基づき、カメラの向き（スムージング）と位置（ヘッドボブ）を更新します。
+ * @brief カメラの更新
+ *
  * @param dt 前フレームからの経過時間
  * @param playerPos プレイヤーの足元のワールド座標
  * @param playerHeight プレイヤーの目の高さ
@@ -75,17 +69,13 @@ void Camera::Update(float dt, DirectX::XMFLOAT3 playerPos, float playerHeight, f
         m_headBobOffsetY += (0.0f - m_headBobOffsetY) * bobSmoothing;
     }
 
+    // 常に「プレイヤーの目線（1人称視点の位置）」を維持する。
+    // ※ここでは後ろに下げる処理は行いません。
     m_position = DirectX::XMFLOAT3(playerPos.x, playerPos.y + playerHeight + m_headBobOffsetY, playerPos.z);
 }
 
 /**
- * @brief ジャンプスケア（死亡演出）中のカメラの強制的な向きと激しい揺れを計算します。
- * @param dt 前フレームからの経過時間
- * @param playerPos プレイヤーの足元のワールド座標
- * @param playerHeight プレイヤーの目の高さ
- * @param enemyFacePos 敵の顔のワールド座標
- * @param timer 演出開始からの経過時間
- * @param duration 演出の全体時間
+ * @brief ジャンプスケア中のカメラの強制的な向きと激しい揺れを計算する
  */
 void Camera::UpdateJumpScare(float dt, DirectX::XMFLOAT3 playerPos, float playerHeight, DirectX::XMFLOAT3 enemyFacePos,
                              float timer, float duration)
@@ -111,8 +101,8 @@ void Camera::UpdateJumpScare(float dt, DirectX::XMFLOAT3 playerPos, float player
 }
 
 /**
- * @brief カメラの現在位置を取得します。
- * @return 計算済みのカメラのワールド座標
+ * @brief カメラの現在位置を取得する
+ * @note この関数は常にプレイヤーの目線を返します。（アイテムの当たり判定等に使用）
  */
 DirectX::XMFLOAT3 Camera::GetPosition() const
 {
@@ -120,8 +110,7 @@ DirectX::XMFLOAT3 Camera::GetPosition() const
 }
 
 /**
- * @brief カメラが向いている方向のベクトルを取得します。
- * @return Yaw/Pitchに基づく正規化された前方向ベクトル
+ * @brief カメラが向いている方向のベクトルを取得する
  */
 DirectX::XMFLOAT3 Camera::GetForward() const
 {
@@ -132,8 +121,7 @@ DirectX::XMFLOAT3 Camera::GetForward() const
 }
 
 /**
- * @brief カメラの注視点を取得します。
- * @return カメラ位置に前方向ベクトルを足したワールド座標
+ * @brief 1人称視点での注視点を取得する
  */
 DirectX::XMFLOAT3 Camera::GetTarget() const
 {
@@ -142,15 +130,26 @@ DirectX::XMFLOAT3 Camera::GetTarget() const
 }
 
 /**
- * @brief 描画パイプラインに渡すためのビュー行列（カメラ行列）を構築して取得します。
- * @return カメラの位置と向きを反映したXMMATRIX
+ * @brief 描画パイプラインに渡すためのビュー行列を構築して取得する
+ * @note ここで3人称視点の場合のみ、描画用のカメラ位置を後ろにズラします。
  */
 DirectX::XMMATRIX Camera::GetViewMatrix() const
 {
-    DirectX::XMFLOAT3 target = GetTarget();
-    DirectX::XMVECTOR posVec = DirectX::XMLoadFloat3(&m_position);
-    DirectX::XMVECTOR targetVec = DirectX::XMLoadFloat3(&target);
+    // 基本のカメラ位置（プレイヤーの頭）
+    DirectX::XMVECTOR eye = DirectX::XMLoadFloat3(&m_position);
+
+    DirectX::XMFLOAT3 fwd = GetForward();
+    DirectX::XMVECTOR fwdVec = DirectX::XMLoadFloat3(&fwd);
+
+    if (m_isThirdPerson)
+    {
+        // 3人称視点モード：描画用のカメラ座標だけを向いている方向の真後ろに引く
+        eye = DirectX::XMVectorSubtract(eye, DirectX::XMVectorScale(fwdVec, THIRD_PERSON_DISTANCE));
+    }
+
+    // 注視点は、最終的なカメラ位置から向いている方向へ直進した場所
+    DirectX::XMVECTOR target = DirectX::XMVectorAdd(eye, fwdVec);
     DirectX::XMVECTOR upVec = DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
 
-    return DirectX::XMMatrixLookAtLH(posVec, targetVec, upVec);
+    return DirectX::XMMatrixLookAtLH(eye, target, upVec);
 }

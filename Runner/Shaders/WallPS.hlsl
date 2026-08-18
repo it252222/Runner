@@ -20,7 +20,7 @@ float4 PS(VS_OUTPUT input) : SV_TARGET
     // 頂点シェーダーからベクトルを正規化
     float3 T = normalize(input.wTangent);
     float3 N = normalize(input.wNormal);
-    float3 B = normalize(cross(N, T)); // 従法線を計算
+    float3 B = normalize(cross(N, T));
     float3x3 TBN = float3x3(T, B, N);
 
     // 視差マッピング
@@ -42,7 +42,7 @@ float4 PS(VS_OUTPUT input) : SV_TARGET
     float3 Nmap = g_NormalMap.Sample(g_Sampler, finalTex).xyz * 2.0f - 1.0f;
     N = normalize(mul(Nmap, TBN));
 
-    // 画像を読み込む座標(UV)を用意
+    // 画像を読み込む座標を用意
     float2 dripUV = finalTex;
     // 時間経過(g_Time)に合わせてY座標をマイナス方向にずらすことで、水が下に流れる表現にする
     dripUV.y -= g_Time * DRIP_SPEED;

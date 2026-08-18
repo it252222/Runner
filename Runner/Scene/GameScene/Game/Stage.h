@@ -4,7 +4,7 @@
 #include "Floor.h"
 #include "Models/Shelf.h"
 #include "LootObject/GoldenBarObject.h"
-#include "LootObject/UtahTeapotObject.h" // 追加
+#include "LootObject/UtahTeapotObject.h"
 #include <vector>
 #include <string>
 #include <memory>
@@ -20,9 +20,7 @@ enum class SpawnItemType
 class Stage
 {
 private:
-    // ==========================================
-    // 定数パラメーター（調整用）
-    // ==========================================
+    // 定数パラメーター
     static constexpr float WALL_SIZE = 4.0f;
     static constexpr float FLOOR_HEIGHT = -2.0f;
     static constexpr float CEILING_HEIGHT = 2.0f;
@@ -34,9 +32,7 @@ private:
     static constexpr int ITEM_SPAWN_CHANCE = 60; 
 
 public:
-    // ==========================================
     // 公開定数および公開変数
-    // ==========================================
     static constexpr int TILE_NONE = 0;
     static constexpr int TILE_WALL = 1;
     static constexpr int TILE_EXIT = 2;
@@ -46,11 +42,9 @@ public:
     static constexpr int TILE_STAIRS_W = 6;
 
     std::vector<std::unique_ptr<GoldenBarObject>> m_goldenBars;
-    std::vector<std::unique_ptr<UtahTeapotObject>> m_utahTeapots; // 追加
+    std::vector<std::unique_ptr<UtahTeapotObject>> m_utahTeapots;
 
-    // ==========================================
     // 公開関数
-    // ==========================================
     Stage();
 
     void Initialize(GameContext& context, const std::vector<std::string>& csvPaths);
@@ -66,9 +60,9 @@ public:
     void RenderCeilings(Floor* ceiling, GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
                         const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj);
 
-    void RenderObjects(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
+    void RenderObjects(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                        float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
-                       DirectX::CXMMATRIX proj);
+                       DirectX::CXMMATRIX proj, bool showHitboxes = false);
 
     bool CheckWallCollision(const DirectX::BoundingSphere& playerSphere) const;
 
@@ -97,9 +91,7 @@ public:
     DirectX::XMFLOAT3 GridToWorld(int gridX, int gridY) const;
 
 private:
-    // ==========================================
-    // 内部変数（ステータス・コンポーネント）
-    // ==========================================
+    // 内部変数
     std::unique_ptr<Wall> m_wallResource;
     std::vector<DirectX::XMFLOAT4X4> m_wallTransforms;
     std::vector<DirectX::XMFLOAT4X4> m_floorTransforms;

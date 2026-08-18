@@ -7,25 +7,11 @@
 
 using namespace DirectX;
 
-/**
- * @brief Playerクラスのコンストラクタ。移動速度やスタミナなどの初期状態を設定します。
- */
 Player::Player()
-    : m_position(0, 0, 0)
-    , m_velocity(0, 0, 0)
-    , m_radius(0.6f)
-    , m_height(1.6f)
-    , m_interactTargetPos(0.0f, 0.0f, 0.0f)
-    , m_stamina(MAX_STAMINA)
-    ,m_isDashing(false)
-    , m_isExhausted(false)
+    : m_position(0, 0, 0), m_velocity(0, 0, 0), m_radius(0.4f), m_height(1.6f), m_interactTargetPos(0.0f, 0.0f, 0.0f),
+      m_stamina(MAX_STAMINA), m_isDashing(false), m_isExhausted(false)
 {
 }
-
-/**
- * @brief Playerクラスのデストラクタ。
- * シーン遷移でプレイヤーが破棄される際に、非表示になっていたマウスカーソルを確実に復帰させます。
- */
 Player::~Player()
 {
     while (ShowCursor(TRUE) < 0)
@@ -33,7 +19,8 @@ Player::~Player()
 }
 
 /**
- * @brief プレイヤーの各種コンポーネント（松明、インベントリ、エフェクト）を初期化します。
+ * @brief プレイヤーの初期化
+ *
  * @param gameContext ゲーム全体の共有データ
  * @param startPos プレイヤーの初期配置座標
  * @param startYaw プレイヤーの初期の向き（度数法）
@@ -42,31 +29,46 @@ void Player::Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos, fl
 {
     m_position = startPos;
 
+    // カメラを作成
     m_camera = std::make_unique<Camera>();
     m_camera->Initialize(startPos, DirectX::XMConvertToRadians(startYaw));
 
+    // 松明を作成
     m_torch = std::make_unique<Torch>();
     m_torch->Initialize(gameContext);
+
+    // インベントリの作成
     m_inventory.Initialize(gameContext);
 
+    // エフェクトを作成
     m_effectManager = std::make_unique<EffectManager>();
     m_effectManager->Initialize(gameContext.deviceResources.GetD3DDevice(),
                                 gameContext.deviceResources.GetD3DDeviceContext());
+
+    // ★追加: プレイヤーアニメーターの初期化
+    m_animator.Initialize(gameContext.deviceResources.GetD3DDevice(),
+                          gameContext.deviceResources.GetD3DDeviceContext());
+
+    m_debugSphere =
+        DirectX::GeometricPrimitive::CreateSphere(gameContext.deviceResources.GetD3DDeviceContext(), 1.0f, 8);
 }
 
 /**
- * @brief プレイヤーの移動、ダッシュ、視点操作、当たり判定、アイテム取得処理を更新します。
+ * @brief プレイヤーの更新
+ *
  * @param gameContext ゲーム全体の共有データ
  * @param stage 当たり判定のチェックに使用するステージ情報
  */
 void Player::Update(GameContext& gameContext, const Stage* stage)
 {
+    // デルタタイム
     float dt = float(gameContext.timer.GetElapsedSeconds());
 
-    // 死亡演出が開始されている場合の専用処理
+    // 死んだ場合
     if (m_isDying)
     {
         m_deathTimer += dt;
+        // カメラのジャンプすケアをつける
         m_camera->UpdateJumpScare(dt, m_position, m_height, m_enemyFacePos, m_deathTimer, JUMP_SCARE_DURATION);
 
         XMVECTOR torchOffset = XMVectorSet(0.3f, m_height * 0.7f, 1.0f, 0.0f);
@@ -74,20 +76,32 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         XMVECTOR playerPosVec = XMLoadFloat3(&m_position);
         XMFLOAT3 finalTorchPos;
         XMStoreFloat3(&finalTorchPos, playerPosVec + rotatedOffset);
+        // 松明の更新は継続
         m_torch->SetPosition(finalTorchPos);
         m_torch->Update(gameContext);
 
         if (m_effectManager)
+        {
             m_effectManager->Update(gameContext);
+        }
+
+        // ★追加: 死亡時もアニメーションの時間を進める
+        m_animator.Update(dt);
+
+        // ジャンプ数ケアが終わったらこうする
         if (m_deathTimer > JUMP_SCARE_DURATION)
+        {
             m_isDead = true;
+        }
         return;
     }
 
+    // キーボードマウスの入力受け
     auto state = DirectX::Keyboard::Get().GetState();
     auto mouseState = Mouse::Get().GetState();
     HWND hwnd = gameContext.deviceResources.GetWindow();
 
+    // インベントリの処理
     bool justClosed = false;
     if (state.Tab && !m_prevTabState)
     {
@@ -97,11 +111,14 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     }
     m_prevTabState = state.Tab;
 
+    // マウスの移動取得
     float mouseDx = 0.0f;
     float mouseDy = 0.0f;
 
+    // カーソルの表示
     if (GetForegroundWindow() == hwnd)
     {
+        // インベントリ処理
         if (m_isInventoryOpen)
         {
             while (ShowCursor(TRUE) < 0)
@@ -115,6 +132,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         int centerX = (rect.right - rect.left) / 2;
         int centerY = (rect.bottom - rect.top) / 2;
 
+        // ポインタの場所
         if (justClosed)
         {
             POINT pt = {centerX, centerY};
@@ -138,22 +156,32 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
             ;
     }
 
+    // 移動処理
     float inputX = 0.0f;
     float inputZ = 0.0f;
     if (state.W)
+    {
         inputZ += 1.0f;
+    }
     if (state.S)
+    {
         inputZ -= 1.0f;
+    }
     if (state.A)
+    {
         inputX -= 1.0f;
+    }
     if (state.D)
+    {
         inputX += 1.0f;
+    }
 
     DirectX::SimpleMath::Vector2 inputDir(inputX, inputZ);
     bool isMoving = inputDir.LengthSquared() > 0.0f;
     if (isMoving)
         inputDir.Normalize();
 
+    // スタミナが切れてるかどうか
     if (m_isExhausted)
     {
         m_isDashing = false;
@@ -163,6 +191,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     }
     else
     {
+        // ダッシュ処理
         if (state.LeftShift && m_stamina > 0.0f && isMoving)
         {
             m_isDashing = true;
@@ -182,6 +211,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         }
     }
 
+    // 実際の移動
     float currentSpeed = m_isDashing ? DASH_SPEED : WALK_SPEED;
     float s = sin(m_camera->GetYaw());
     float c = cos(m_camera->GetYaw());
@@ -219,8 +249,17 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         }
     }
 
+    // ★修正: ローカル変数の宣言を外し、メンバ変数 m_prevF5 を正しく使用する
+    if (state.F5 && !m_prevF5)
+    {
+        m_camera->ToggleThirdPerson();
+    }
+    m_prevF5 = state.F5;
+
+    // カメラの更新
     m_camera->Update(dt, m_position, m_height, mouseDx, mouseDy, isGrounded, isMoving, m_isDashing);
 
+    // 松明の情報
     XMVECTOR torchOffset = XMVectorSet(0.3f, m_height * 0.7f, 1.0f, 0.0f);
     XMVECTOR rotatedOffset = XMVector3TransformNormal(torchOffset, XMMatrixRotationY(m_camera->GetYaw()));
     XMVECTOR playerPosVec = XMLoadFloat3(&m_position);
@@ -229,8 +268,13 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     m_torch->SetPosition(finalTorchPos);
     m_torch->Update(gameContext);
 
+    // プレイヤーのモーションを更新
+    m_animator.Update(dt);
+
     if (m_effectManager)
+    {
         m_effectManager->Update(gameContext);
+    }
 
     // 足音の再生処理
     if (isMoving && isGrounded)
@@ -294,7 +338,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         float dist = 0.0f;
         if ((*it)->GetCollider().Intersects(camPosVec, fwdVec, dist))
         {
-            if (dist < minDistance) // より近いアイテムがあれば上書きする
+            if (dist < minDistance)
             {
                 minDistance = dist;
                 m_canInteract = true;
@@ -347,26 +391,52 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
 }
 
 /**
- * @brief プレイヤー固有のエフェクトやインベントリを描画します。
+ * @brief プレイヤーの描画
+ *
  * @param gameContext ゲーム全体の共有データ
  * @param view カメラのビュー行列
  * @param proj カメラのプロジェクション行列
  */
-void Player::Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
+void Player::Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, bool showHitboxes)
 {
-    if (m_effectManager)
-        m_effectManager->Render(gameContext, view, proj, m_camera->GetPosition());
+    // 3人称視点の時のみ、プレイヤーのモデルを描画する
+    if (m_camera->GetIsThirdPerson())
+    {
+        m_animator.Render(gameContext.deviceResources.GetD3DDeviceContext(), gameContext.commonStates, view, proj,
+                          m_position, m_camera->GetYaw(), m_torch->GetPosition(), m_torch->GetColor(),
+                          m_torch->GetRange());
+    }
 
+    // エフェクトの描画
+    if (m_effectManager)
+    {
+        m_effectManager->Render(gameContext, view, proj, m_camera->GetPosition());
+    }
+
+    // インベントリの描画
     if (m_isInventoryOpen)
+    {
         m_inventory.Draw(gameContext);
+    }
+
+    if (showHitboxes && m_debugSphere)
+    {
+        auto debugWorld =
+            DirectX::SimpleMath::Matrix::CreateScale(m_radius * 2.0f) *
+            DirectX::SimpleMath::Matrix::CreateTranslation(m_position.x, m_position.y + m_radius, m_position.z);
+
+        m_debugSphere->Draw(debugWorld, view, proj, DirectX::Colors::LimeGreen, nullptr, true);
+    }
 }
 
 /**
- * @brief 敵に捕まった際の死亡演出を開始します。
+ * @brief 敵に捕まった際の死亡演出を開始する
+ *
  * @param enemyFacePos 演出時にカメラを強制的に向ける敵の顔のワールド座標
  */
 void Player::CatchByEnemy(DirectX::XMFLOAT3 enemyFacePos)
 {
+    // 塚なったら敵の顔を強制的に向く
     if (!m_isDying && !m_isDead)
     {
         m_isDying = true;

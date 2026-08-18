@@ -4,11 +4,9 @@
 #include <string>
 #include <unordered_map>
 
-// ゲーム全体で1つだけ存在する、音の管理クラス（シングルトンパターン）
 class AudioManager
 {
 public:
-    // どこからでもこの関数でアクセスできます
     static AudioManager& GetInstance()
     {
         static AudioManager instance;
@@ -49,6 +47,5 @@ private:
 
     // SE管理用
     std::unordered_map<std::wstring, std::shared_ptr<DirectX::SoundEffect>> m_soundEffects;
-    // 再生中のSEインスタンスを管理するマップを追加
     std::unordered_map<std::wstring, std::unique_ptr<DirectX::SoundEffectInstance>> m_seInstances;
 };

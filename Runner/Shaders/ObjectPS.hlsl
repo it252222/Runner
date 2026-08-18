@@ -1,52 +1,52 @@
 #include "Common.hlsli"
 
-// ƒIƒuƒWƒFƒNƒg‚ÌŞ¿ƒpƒ‰ƒ[ƒ^‚ğó‚¯æ‚é’è”ƒoƒbƒtƒ@
+// ã‚ªãƒ–ã‚¸ã‚§ã‚¯ãƒˆã®æè³ªãƒ‘ãƒ©ãƒ¡ãƒ¼ã‚¿ã‚’å—ã‘å–ã‚‹å®šæ•°ãƒãƒƒãƒ•ã‚¡
 cbuffer MaterialBuffer : register(b2)
 {
-    float g_Metallic; // ‹à‘®Œõ‘ò‚Ì‹­‚³i0.0‚Å”ñ‹à‘®A1.0‚ÅŠ®‘S‚È‹à‘®j
-    float g_Smoothness; // •\–Ê‚ÌŠŠ‚ç‚©‚³i0.0‚ÅƒUƒ‰ƒUƒ‰A1.0‚Åƒcƒ‹ƒcƒ‹j
-    float g_LightIntensity;// Œõ‚ğó‚¯‚é‹­‚³
-    float2 padding; // 16ƒoƒCƒgƒAƒ‰ƒCƒƒ“ƒg—p
+    float g_Metallic; // é‡‘å±å…‰æ²¢ã®å¼·ã•ï¼ˆ0.0ã§éé‡‘å±ã€1.0ã§å®Œå…¨ãªé‡‘å±ï¼‰
+    float g_Smoothness; // è¡¨é¢ã®æ»‘ã‚‰ã‹ã•ï¼ˆ0.0ã§ã‚¶ãƒ©ã‚¶ãƒ©ã€1.0ã§ãƒ„ãƒ«ãƒ„ãƒ«ï¼‰
+    float g_LightIntensity;// å…‰ã‚’å—ã‘ã‚‹å¼·ã•
+    float2 padding; // 16ãƒã‚¤ãƒˆã‚¢ãƒ©ã‚¤ãƒ¡ãƒ³ãƒˆç”¨
 };
 
-Texture2D g_ColorMap : register(t0); // F‰æ‘œ
-Texture2D g_NormalMap : register(t1); // ƒm[ƒ}ƒ‹ƒ}ƒbƒvi‚ ‚ê‚Îj
+Texture2D g_ColorMap : register(t0); // è‰²ç”»åƒ
+Texture2D g_NormalMap : register(t1); // ãƒãƒ¼ãƒãƒ«ãƒãƒƒãƒ—ï¼ˆã‚ã‚Œã°ï¼‰
 
 static const float3 AMBIENT_COLOR = float3(0.05f, 0.05f, 0.05f);
 
 float4 PS(VS_OUTPUT input) : SV_TARGET
 {
-    // ƒeƒNƒXƒ`ƒƒ‚ÌF‚ğæ“¾
+    // ãƒ†ã‚¯ã‚¹ãƒãƒ£ã®è‰²ã‚’å–å¾—
     float4 color = g_ColorMap.Sample(g_Sampler, input.Tex);
     
     float3 dx = ddx(input.wPos);
     float3 dy = ddy(input.wPos);
-    float3 N = normalize(cross(dx, dy)); // ‰æ–Êã‚ÌƒsƒNƒZƒ‹‚©‚ç–Ê‚ÌŒü‚«‚ğ‹tZ
+    float3 N = normalize(cross(dx, dy)); // ç”»é¢ä¸Šã®ãƒ”ã‚¯ã‚»ãƒ«ã‹ã‚‰é¢ã®å‘ãã‚’é€†ç®—
     
-    // ŒõŒ¹‚Ö‚ÌƒxƒNƒgƒ‹‚Æ‹——£Œ¸Š
+    // å…‰æºã¸ã®ãƒ™ã‚¯ãƒˆãƒ«ã¨è·é›¢æ¸›è¡°
     float3 L = normalize(g_TorchPos - input.wPos);
     float dist = length(g_TorchPos - input.wPos);
     float attenuation = smoothstep(g_LightRange, 0.0f, dist);
     
-    // 1. ƒfƒBƒtƒ…[ƒYiŠgU”½Ëj
-    // ‹à‘®“x‚ª‚‚¢‚Ù‚ÇAŒ³‚ÌF‚Í”½Ë‚Ég‚í‚ê‚é‚½‚ßƒfƒBƒtƒ…[ƒY‚ÍˆÃ‚­‚È‚è‚Ü‚·
+    // 1. ãƒ‡ã‚£ãƒ•ãƒ¥ãƒ¼ã‚ºï¼ˆæ‹¡æ•£åå°„ï¼‰
+    // é‡‘å±åº¦ãŒé«˜ã„ã»ã©ã€å…ƒã®è‰²ã¯åå°„ã«ä½¿ã‚ã‚Œã‚‹ãŸã‚ãƒ‡ã‚£ãƒ•ãƒ¥ãƒ¼ã‚ºã¯æš—ããªã‚Šã¾ã™
     float diffuse = abs(dot(N, L));
     float3 albedo = color.rgb * (1.0f - g_Metallic);
     float3 diffuseLight = albedo * g_LightColor * diffuse * attenuation * g_LightIntensity;
     
-    // 2. ƒXƒyƒLƒ…ƒ‰i‹¾–Ê”½ËF‹à‘®Œõ‘òj
+    //  ã‚¹ãƒšã‚­ãƒ¥ãƒ©
     float3 V = normalize(g_CameraPos - input.wPos);
     float3 H = normalize(L + V);
-    // ŠŠ‚ç‚©‚³‚ª‚‚¢‚Ù‚ÇƒnƒCƒ‰ƒCƒg‚ª‰s‚­A‹à‘®“x‚ª‚‚¢‚Ù‚ÇF‚ª‹­‚­æ‚é
+    // æ»‘ã‚‰ã‹ã•ãŒé«˜ã„ã»ã©ãƒã‚¤ãƒ©ã‚¤ãƒˆãŒé‹­ãã€é‡‘å±åº¦ãŒé«˜ã„ã»ã©è‰²ãŒå¼·ãä¹—ã‚‹
     float specPower = lerp(1.0f, 128.0f, g_Smoothness);
     float specularIntensity = pow(max(dot(N, H), 0.0f), specPower);
-    // ‹à‘®‚Ìê‡‚ÍƒIƒuƒWƒFƒNƒg©g‚ÌF‚ğ”½Ë‚Éæ‚¹‚é
+    // é‡‘å±ã®å ´åˆã¯ã‚ªãƒ–ã‚¸ã‚§ã‚¯ãƒˆè‡ªèº«ã®è‰²ã‚’åå°„ã«ä¹—ã›ã‚‹
     float3 specColor = lerp(float3(1, 1, 1), color.rgb, g_Metallic);
     float3 specularLight = specColor * g_LightColor * specularIntensity * attenuation * g_LightIntensity;
     
-    // ŠÂ‹«Œõ
+    // ç’°å¢ƒå…‰
     float3 ambient = AMBIENT_COLOR * color.rgb;
     
-    // ÅIo—Í
+    // æœ€çµ‚å‡ºåŠ›
     return float4(ambient + diffuseLight + specularLight, color.a);
 }

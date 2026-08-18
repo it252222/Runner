@@ -96,7 +96,7 @@ namespace EffectPresets
     };
 }
 
-// 1つの光の粒のデータ
+// 光の粒のデータ
 struct Particle
 {
     DirectX::SimpleMath::Vector3 worldPos;

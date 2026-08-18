@@ -25,12 +25,12 @@ public:
                     DirectX::SimpleMath::Color color = DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f),
                     TextAlignment alignment = TextAlignment::Left, float scale = 1.0f);
 
-    // %d, %f などのフォーマット指定子を利用した描画 
+    // フォーマット指定子を利用した描画 
     void DrawFormatString(DirectX::SpriteBatch* spriteBatch, DirectX::SimpleMath::Vector2 position,
                           DirectX::SimpleMath::Color color, TextAlignment alignment, float scale, const wchar_t* format,
                           ...);
 
-    // 矩形(RECT)を指定し、その中に合わせた描画
+    // 矩形を指定し、その中に合わせた描画
     void DrawStringInRect(DirectX::SpriteBatch* spriteBatch, const wchar_t* text, const RECT& rect,
                           DirectX::SimpleMath::Color color = DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f),
                           TextAlignment alignment = TextAlignment::Center, float scale = 1.0f);

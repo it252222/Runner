@@ -213,6 +213,7 @@
     <ClInclude Include="Scene\GameScene\Game\Models\Shelf.h" />
     <ClInclude Include="Scene\GameScene\Game\Player\Camera.h" />
     <ClInclude Include="Scene\GameScene\Game\Player\Player.h" />
+    <ClInclude Include="Scene\GameScene\Game\Player\PlayerAnimator.h" />
     <ClInclude Include="Scene\GameScene\Game\ResourceManager.h" />
     <ClInclude Include="Scene\GameScene\Game\Stage.h" />
     <ClInclude Include="Scene\GameScene\Game\Stage\ReflectionMap.h" />
@@ -266,6 +267,7 @@
     <ClCompile Include="Scene\GameScene\Game\Models\Shelf.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Player\Camera.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Player\Player.cpp" />
+    <ClCompile Include="Scene\GameScene\Game\Player\PlayerAnimator.cpp" />
     <ClCompile Include="Scene\GameScene\Game\ResourceManager.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Stage.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Stage\ReflectionMap.cpp" />

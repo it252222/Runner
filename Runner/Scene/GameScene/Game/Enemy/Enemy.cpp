@@ -11,18 +11,9 @@ using namespace DirectX;
  * @brief Enemyクラスのコンストラクタ。AIステートや移動速度などの初期化を行います。
  */
 Enemy::Enemy()
-    : m_state(EnemyState::Patrol)
-    , m_position(0, 0, 0)
-    , m_velocityY(0.0f)
-    , m_yaw(0.0f)
-    , m_patrolSpeed(2.0f)
-    , m_chaseSpeed(4.5f)
-    , m_radius(0.6f)
-    , m_currentCheckpointIndex(0)
-    , m_lookTimer(0.0f)
-    , m_baseYaw(0.0f),
-      m_lastKnownPlayerPos(0.0f, 0.0f, 0.0f)
-    , m_loseTimer(0.0f)
+    : m_state(EnemyState::Patrol), m_position(0, 0, 0), m_velocityY(0.0f), m_yaw(0.0f), m_patrolSpeed(2.0f),
+      m_chaseSpeed(4.5f), m_radius(0.4f), m_currentCheckpointIndex(0), m_lookTimer(0.0f), m_baseYaw(0.0f),
+      m_lastKnownPlayerPos(0.0f, 0.0f, 0.0f), m_loseTimer(0.0f), m_repathTimer(0.0f)
 {
 }
 
@@ -43,6 +34,8 @@ void Enemy::Initialize(GameContext& context, XMFLOAT3 startPos)
 
     // アニメーターの初期化（視界範囲と視野角を渡す）
     m_animator.Initialize(device, deviceContext, SIGHT_RANGE, SIGHT_ANGLE);
+
+    m_debugSphere = DirectX::GeometricPrimitive::CreateSphere(context.deviceResources.GetD3DDeviceContext(), 1.0f, 8);
 }
 
 /**
@@ -78,6 +71,7 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
         m_loseTimer = 0.0f;
         m_lastKnownPlayerPos = player->GetPosition();
         m_currentPath.clear();
+        m_repathTimer = 0.0f; // 発見時は即座に計算させる
     }
 
     // ステートマシンの処理
@@ -138,6 +132,10 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
         case EnemyState::Chase:
         {
             AudioManager::GetInstance().PlayBGM(L"Resources/Sounds/Chase.wav", 0.5f);
+
+            // クールダウンタイマーを減らす
+            m_repathTimer -= dt;
+
             if (canSee)
             {
                 m_loseTimer = 0.0f;
@@ -150,11 +148,17 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
                 }
                 stage->WorldToGrid(player->GetPosition(), newGoalX, newGoalY);
 
-                // プレイヤーの居るグリッドが変わったら経路を再計算
-                if (m_currentPath.empty() || currentGoalX != newGoalX || currentGoalY != newGoalY)
+                // タイマーが0以下の時だけ再計算を許可する
+                if (m_repathTimer <= 0.0f)
                 {
-                    m_lastKnownPlayerPos = player->GetPosition();
-                    m_currentPath = CalculatePath(m_position, m_lastKnownPlayerPos, stage);
+                    if (m_currentPath.empty() || currentGoalX != newGoalX || currentGoalY != newGoalY)
+                    {
+                        m_lastKnownPlayerPos = player->GetPosition();
+                        m_currentPath = CalculatePath(m_position, m_lastKnownPlayerPos, stage);
+
+                        // 一度計算したら、0.5秒間は再計算させない（負荷対策）
+                        m_repathTimer = 0.5f;
+                    }
                 }
                 else
                 {
@@ -165,9 +169,12 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
             {
                 // 見失った場合の処理
                 m_loseTimer += dt;
-                if (m_currentPath.empty())
+
+                // ここもクールダウンを適用
+                if (m_currentPath.empty() && m_repathTimer <= 0.0f)
                 {
                     m_currentPath = CalculatePath(m_position, m_lastKnownPlayerPos, stage);
+                    m_repathTimer = 0.5f;
                 }
             }
 
@@ -212,11 +219,20 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
  * @param view ビュー行列
  * @param proj プロジェクション行列
  */
-void Enemy::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
+void Enemy::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, bool showHitboxes)
 {
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
     m_animator.Render(deviceContext, context.commonStates, view, proj, m_position, m_yaw, m_torchPos, m_torchColor,
                       m_torchRange);
+
+    // フラグがONなら当たり判定を描画
+    if (showHitboxes && m_debugSphere)
+    {
+        auto debugWorld =
+            DirectX::SimpleMath::Matrix::CreateScale(m_radius * 2.0f) *
+            DirectX::SimpleMath::Matrix::CreateTranslation(m_position.x, m_position.y + m_radius, m_position.z);
+        m_debugSphere->Draw(debugWorld, view, proj, DirectX::Colors::Red, nullptr, true);
+    }
 }
 
 /**
@@ -493,7 +509,7 @@ void Enemy::MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, cons
 
 /**
  * @brief 現在位置から最も近いチェックポイントを検索し、次の目標に設定します。
- * @param stage マップステージ情報（現在は使用していませんが将来の拡張用）
+ * @param stage マップステージ情報
  */
 void Enemy::FindNearestCheckpoint(const Stage* stage)
 {

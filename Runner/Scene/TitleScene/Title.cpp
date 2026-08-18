@@ -3,6 +3,7 @@
 #include <Keyboard.h>
 #include <Mouse.h>
 #include <cmath>
+#include <algorithm>
 
 using namespace DirectX;
 using namespace DirectX::SimpleMath;
@@ -35,8 +36,8 @@ void Title::Initialize(GameContext& context, TextRenderer* textRenderer)
 
     const wchar_t* btnNames[] = {L"スタート", L"EDITOR", L"EXIT"};
 
-    // 3つのボタンを生成し、帯にぴったり重なるように階段状に配置する
-    for (int i = 0; i < 3; ++i)
+    // つのボタンを生成
+    for (int i = 0; i < sizeof(btnNames) / sizeof(btnNames[0]); ++i)
     {
         // ボタンの中心Y座標と、画面中央Y座標との差分を計算
         float btnCenterY = startY + BUTTON_HEIGHT / 2.0f;
@@ -69,6 +70,40 @@ void Title::Initialize(GameContext& context, TextRenderer* textRenderer)
  */
 void Title::Update(GameContext& context)
 {
+    float dt = static_cast<float>(context.timer.GetElapsedSeconds());
+
+    // ==========================================
+    // トランジション演出中の専用処理
+    // ==========================================
+    if (m_transitionState != TransitionState::None)
+    {
+        // フェードアウトは少しゆっくり、拡大は速くする
+        float speed = (m_transitionState == TransitionState::FadeToBlack) ? 2.0f : 4.0f;
+        m_transitionProgress += dt * speed;
+
+        if (m_transitionProgress >= 1.0f)
+        {
+            m_transitionProgress = 0.0f;
+
+            // 状態を次のフェーズへ進める
+            if (m_transitionState == TransitionState::ExpandHorizontal)
+                m_transitionState = TransitionState::ExpandVertical;
+            else if (m_transitionState == TransitionState::ExpandVertical)
+                m_transitionState = TransitionState::FadeToBlack;
+            else if (m_transitionState == TransitionState::FadeToBlack)
+            {
+                // 完全に真っ黒になった瞬間に、実際のシーン切り替えフラグを立てる
+                if (m_clickedIndex == 0)
+                    m_startClicked = true;
+                if (m_clickedIndex == 1)
+                    m_editClicked = true;
+                if (m_clickedIndex == 2)
+                    m_exitClicked = true;
+            }
+        }
+        return; // トランジション中は以降のキーボードやマウスの操作を受け付けない
+    }
+
     auto mouse = Mouse::Get().GetState();
 
     // キーボードによる上下選択処理
@@ -134,21 +169,19 @@ void Title::Update(GameContext& context)
     {
         bool isClickValid = true;
 
-        // 左クリックの場合は、カーソルが本当にボタン上にあるか再確認 (スケーリングされたマウス座標を使用)
+        // 左クリックの場合は、カーソルが本当にボタン上にあるか再確認
         if (leftClick && !m_buttons[m_selectedIndex].Contains(mouseX, mouseY))
         {
             isClickValid = false;
         }
 
-        // 有効な決定操作であれば、対応するフラグを立てる
+        // 有効な決定操作であれば、トランジションを開始する
         if (isClickValid)
         {
-            if (m_selectedIndex == 0)
-                m_startClicked = true;
-            if (m_selectedIndex == 1)
-                m_editClicked = true;
-            if (m_selectedIndex == 2)
-                m_exitClicked = true;
+            m_transitionState = TransitionState::ExpandHorizontal;
+            m_transitionProgress = 0.0f;
+            m_clickedIndex = m_selectedIndex;
+            m_startRect = m_buttons[m_selectedIndex].GetRect();
         }
     }
 
@@ -157,7 +190,7 @@ void Title::Update(GameContext& context)
     m_prevDown = downPressed;
     m_prevEnter = enterPressed;
     m_prevLeftClick = mouse.leftButton;
-    m_prevMouseY = mouseY; // スケーリングされたY座標を保存
+    m_prevMouseY = mouseY;
 }
 
 /**
@@ -169,8 +202,8 @@ void Title::Update(GameContext& context)
 void Title::Render(GameContext& context, TextRenderer* textRenderer, TextRenderer* titleTextRenderer)
 {
     auto outputSize = context.deviceResources.GetOutputSize();
-    int screenW = outputSize.right - outputSize.left;
-    int screenH = outputSize.bottom - outputSize.top;
+    float screenW = static_cast<float>(outputSize.right - outputSize.left);
+    float screenH = static_cast<float>(outputSize.bottom - outputSize.top);
 
     m_spriteBatch->Begin(SpriteSortMode_Deferred, m_states->NonPremultiplied());
 
@@ -210,6 +243,56 @@ void Title::Render(GameContext& context, TextRenderer* textRenderer, TextRendere
         btn.RenderText(m_spriteBatch.get(), textRenderer);
     }
 
+    if (m_transitionState != TransitionState::None)
+    {
+        float p = std::min(m_transitionProgress, 1.0f);
+        // イージング関数（動きの後半を滑らかに減速させる）
+        float easeP = 1.0f - std::pow(1.0f - p, 3.0f);
+
+        float left = static_cast<float>(m_startRect.left);
+        float right = static_cast<float>(m_startRect.right);
+        float top = static_cast<float>(m_startRect.top);
+        float bottom = static_cast<float>(m_startRect.bottom);
+
+        // 状態ごとの座標計算
+        if (m_transitionState == TransitionState::ExpandHorizontal)
+        {
+            left = left + (0.0f - left) * easeP;
+            right = right + (screenW - right) * easeP;
+        }
+        else if (m_transitionState == TransitionState::ExpandVertical ||
+                 m_transitionState == TransitionState::FadeToBlack)
+        {
+            left = 0.0f;
+            right = screenW;
+
+            if (m_transitionState == TransitionState::ExpandVertical)
+            {
+                top = top + (0.0f - top) * easeP;
+                bottom = bottom + (screenH - bottom) * easeP;
+            }
+            else
+            {
+                top = 0.0f;
+                bottom = screenH;
+            }
+        }
+
+        // 水色（選択時の色）の矩形を描画して画面を塗りつぶす
+        Vector2 pos(left, top);
+        Vector2 scale(right - left, bottom - top);
+        Color cyanColor(0.0f, 0.85f, 1.0f, 1.0f);
+        m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, cyanColor, 0.0f, Vector2::Zero, scale);
+
+        // フェードアウト処理（真っ黒な矩形の透明度を上げていく）
+        if (m_transitionState == TransitionState::FadeToBlack)
+        {
+            Color blackColor(0.0f, 0.0f, 0.0f, p);
+            m_spriteBatch->Draw(m_blankTexture.Get(), Vector2::Zero, nullptr, blackColor, 0.0f, Vector2::Zero,
+                                Vector2(screenW, screenH));
+        }
+    }
+
     m_spriteBatch->End();
 }
 
@@ -235,5 +318,4 @@ void Title::CreateBlankTexture(ID3D11Device* device)
 
     device->CreateTexture2D(&desc, &initData, tex.GetAddressOf());
     device->CreateShaderResourceView(tex.Get(), nullptr, m_blankTexture.ReleaseAndGetAddressOf());
-
 }
