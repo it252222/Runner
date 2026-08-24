@@ -19,21 +19,23 @@ Shelf::Shelf()
 void Shelf::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 position,
                        DirectX::SimpleMath::Vector3 rotation)
 {
+    position.y += 0.07f;
+
     m_position = position;
     m_rotation = rotation;
-
-
-    // 1. 当たり判定のサイズ（幅の半分, 高さの半分, 奥行きの半分）
+https://gemini.google.com/app/0ee6ba9d9eed5de0?hl=ja
+    // 当たり判定のサイズ（幅の半分, 高さの半分, 奥行きの半分）
     DirectX::XMFLOAT3 extents = DirectX::XMFLOAT3(1.0f, 1.5f, 0.5f);
 
-    // オフセット
+    // 原点が底面にあるため、当たり判定の中心を高さの半分に合わせるオフセット
     DirectX::SimpleMath::Vector3 localCenterOffset(0.0f, extents.y, 0.0f);
 
     // 回転を考慮してワールド空間での実際の中心座標を計算する
     DirectX::SimpleMath::Matrix rotMat = DirectX::SimpleMath::Matrix::CreateRotationY(rotation.y);
     DirectX::SimpleMath::Vector3 worldOffset = DirectX::SimpleMath::Vector3::TransformNormal(localCenterOffset, rotMat);
-    DirectX::SimpleMath::Vector3 center = position + worldOffset;
 
+    // コライダーの中心位置は 配置座標 ＋ オフセット
+    DirectX::SimpleMath::Vector3 center = m_position + worldOffset;
 
     // クォータニオン（回転情報）の生成
     DirectX::XMVECTOR quat = DirectX::XMQuaternionRotationRollPitchYaw(rotation.x, rotation.y, rotation.z);

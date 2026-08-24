@@ -85,7 +85,6 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
             m_effectManager->Update(gameContext);
         }
 
-        // ★追加: 死亡時もアニメーションの時間を進める
         m_animator.Update(dt);
 
         // ジャンプ数ケアが終わったらこうする
@@ -249,7 +248,6 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         }
     }
 
-    // ★修正: ローカル変数の宣言を外し、メンバ変数 m_prevF5 を正しく使用する
     if (state.F5 && !m_prevF5)
     {
         m_camera->ToggleThirdPerson();

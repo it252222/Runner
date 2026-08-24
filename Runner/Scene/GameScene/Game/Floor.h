@@ -57,7 +57,6 @@ private:
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_normalSRV;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_heightSRV;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_aoSRV;
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_puddleMaskSRV;
 
     float m_parallaxScale;
     bool m_isCeiling;

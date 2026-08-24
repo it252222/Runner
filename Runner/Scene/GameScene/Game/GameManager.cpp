@@ -2,6 +2,7 @@
 #include "GameManager.h"
 #include <fstream>
 #include <nlohmann/json.hpp>
+#include <cstdlib> // ランダム用に追加
 
 using namespace DirectX;
 
@@ -13,8 +14,6 @@ GameManager::GameManager() : m_currentMapIndex(0), m_isPlayerEscaped(false)
 
 /**
  * @brief JSONを読み込みステージとキャラクターを初期化します。
- *
- * @param gameContext ゲーム全体の共有データ
  */
 void GameManager::Initialize(GameContext& gameContext)
 {
@@ -24,57 +23,45 @@ void GameManager::Initialize(GameContext& gameContext)
         return;
     const MapData& currentMap = m_mapDataList[m_currentMapIndex];
 
-    // ステージの作成
     m_stage = std::make_unique<Stage>();
     m_stage->Initialize(gameContext, currentMap.csvPaths);
 
-    // 床の作成
     m_floor = std::make_unique<Floor>();
     m_floor->Initialize(gameContext.deviceResources.GetD3DDevice(), gameContext.deviceResources.GetD3DDeviceContext(),
                         false);
 
-    // 天井の作成
     m_ceiling = std::make_unique<Floor>();
     m_ceiling->Initialize(gameContext.deviceResources.GetD3DDevice(), gameContext.deviceResources.GetD3DDeviceContext(),
                           true);
 
-    // マップの作製
     m_reflectionMap = std::make_unique<ReflectionMap>();
     m_reflectionMap->Initialize(gameContext.deviceResources.GetD3DDevice(),
                                 gameContext.deviceResources.GetOutputSize().right,
                                 gameContext.deviceResources.GetOutputSize().bottom);
 
-    // 松明の作成
     m_torch = std::make_unique<Torch>();
     m_torch->Initialize(gameContext);
 
-    // プレイヤーの作成
     m_player = std::make_unique<Player>();
     m_player->Initialize(gameContext, currentMap.playerStart, currentMap.playerStartYaw);
 
-    // リストに登録されたすべての敵を生成し、それぞれのルートを割り当てる
     m_enemies.clear();
     for (const auto& enemyData : currentMap.enemies)
     {
-        // 敵の作成
         auto enemy = std::make_unique<Enemy>();
         enemy->Initialize(gameContext, enemyData.startPos);
         enemy->SetCheckpoints(enemyData.checkpoints);
         m_enemies.push_back(std::move(enemy));
     }
 
-    // UIの作成
     m_uiManager = std::make_unique<UIManager>();
     m_uiManager->Initialize(gameContext, m_stage.get());
 
-    // 脱出判定の初期化
     m_isPlayerEscaped = false;
 }
 
 /**
- * @brief 指定されたJSONファイルから、複数の階層と複数の敵を持つマップデータを読み込みます。
- *
- * @param jsonPath 読み込むJSONファイルのパス
+ * @brief 指定されたJSONファイルからマップデータを読み込みます。
  */
 void GameManager::LoadMapConfig(const std::string& jsonPath)
 {
@@ -112,7 +99,6 @@ void GameManager::LoadMapConfig(const std::string& jsonPath)
                 data.enemies.push_back(eData);
             }
         }
-
         else if (mapObj.contains("enemyStart"))
         {
             EnemyData eData;
@@ -130,19 +116,44 @@ void GameManager::LoadMapConfig(const std::string& jsonPath)
 
 /**
  * @brief ゲーム全体の進行、接触判定、階層移動ギミック、およびUIの更新を行います。
- *
- * @param gameContext ゲーム全体の共有データ
  */
 void GameManager::Update(GameContext& gameContext)
 {
     auto state = DirectX::Keyboard::Get().GetState();
     if (state.F3 && !m_prevF3)
-    {
         m_showHitboxes = !m_showHitboxes;
-    }
     m_prevF3 = state.F3;
 
     m_player->Update(gameContext, m_stage.get());
+
+    // ==========================================
+    // ★追加: 捨てられたアイテムを3D空間（足元）に再配置する
+    // ==========================================
+    auto droppedItems = m_player->GetInventory().GetAndClearDroppedItems();
+    for (const auto& item : droppedItems)
+    {
+        // プレイヤーの現在位置をベースにする
+        DirectX::XMFLOAT3 dropPos = m_player->GetPosition();
+
+        // 足元付近に出現させるため、少し上に浮かせて、ランダムに散らす（複数捨てた時の重なり防止）
+        dropPos.y += 0.5f;
+        dropPos.x += ((rand() % 100) / 100.0f - 0.5f) * 1.0f;
+        dropPos.z += ((rand() % 100) / 100.0f - 0.5f) * 1.0f;
+
+        // アイテムの名前に応じてステージのリストに3Dオブジェクトとして追加
+        if (item->GetName() == "Golden Bar")
+        {
+            auto bar = std::make_unique<GoldenBarObject>();
+            bar->Initialize(gameContext, dropPos);
+            m_stage->m_goldenBars.push_back(std::move(bar));
+        }
+        else if (item->GetName() == "Utah_Teapot")
+        {
+            auto teapot = std::make_unique<UtahTeapotObject>();
+            teapot->Initialize(gameContext, dropPos);
+            m_stage->m_utahTeapots.push_back(std::move(teapot));
+        }
+    }
 
     int playerFloor = m_stage->GetFloorIndex(m_player->GetPosition().y);
 
@@ -151,14 +162,12 @@ void GameManager::Update(GameContext& gameContext)
         DirectX::XMFLOAT3 ePos = enemy->GetPosition();
         if (std::abs(m_stage->GetFloorIndex(ePos.y) - playerFloor) > 1)
             continue;
-
         enemy->Update(gameContext, m_stage.get(), m_player.get());
     }
 
     if (m_player && !m_player->GetIsDead())
     {
         DirectX::XMFLOAT3 pPos = m_player->GetPosition();
-
         for (auto& enemy : m_enemies)
         {
             DirectX::XMFLOAT3 ePos = enemy->GetPosition();
@@ -174,9 +183,8 @@ void GameManager::Update(GameContext& gameContext)
 
     std::vector<DirectX::SimpleMath::Vector3> enemyPositions;
     for (auto& enemy : m_enemies)
-    {
         enemyPositions.push_back(enemy->GetPosition());
-    }
+
     m_uiManager->Update(gameContext, m_player.get(), enemyPositions);
 
     if (m_player && m_stage)
@@ -186,15 +194,12 @@ void GameManager::Update(GameContext& gameContext)
         m_stage->WorldToGrid(m_player->GetPosition(), gridX, gridY);
 
         if (m_stage->GetTile(floorIdx, gridX, gridY) == Stage::TILE_EXIT)
-        {
             m_isPlayerEscaped = true;
-        }
     }
 }
 
 /**
  * @brief 3D空間全体と多層のマップを描画し、最後にUIレイヤーを描画します。
- * @param gameContext ゲーム全体の共有データ
  */
 void GameManager::Render(GameContext& gameContext)
 {
@@ -209,26 +214,14 @@ void GameManager::Render(GameContext& gameContext)
     DirectX::XMFLOAT3 torchPos = torch->GetPosition();
 
     int floorIdx = m_stage->GetFloorIndex(cameraPos.y);
-    float currentFloorHeight = -2.0f + floorIdx * 4.0f;
 
-    m_reflectionMap->Bind(gameContext);
-    XMMATRIX reflectView = m_reflectionMap->GetReflectionViewMatrix(mainView, currentFloorHeight);
-
-    context->RSSetState(gameContext.commonStates.CullClockwise());
     context->OMSetDepthStencilState(gameContext.commonStates.DepthDefault(), 0);
-
-    m_stage->RenderWalls(gameContext, torchPos, torch->GetColor(), torch->GetRange(), cameraPos, reflectView, proj);
-    m_stage->RenderCeilings(m_ceiling.get(), gameContext, torchPos, cameraPos, reflectView, proj);
-    torch->DrawDebug(reflectView, proj);
-
-    m_reflectionMap->Unbind(gameContext);
-
     context->RSSetState(gameContext.commonStates.CullNone());
 
     m_stage->RenderWalls(gameContext, torchPos, torch->GetColor(), torch->GetRange(), cameraPos, mainView, proj);
     torch->DrawDebug(mainView, proj);
 
-    m_stage->RenderFloors(m_floor.get(), gameContext, torchPos, cameraPos, mainView, proj, m_reflectionMap->GetSRV());
+    m_stage->RenderFloors(m_floor.get(), gameContext, torchPos, cameraPos, mainView, proj);
     m_stage->RenderCeilings(m_ceiling.get(), gameContext, torchPos, cameraPos, mainView, proj);
 
     m_stage->RenderObjects(gameContext, torchPos, torch->GetColor(), torch->GetRange(), cameraPos, mainView, proj,
@@ -247,7 +240,6 @@ void GameManager::Render(GameContext& gameContext)
         if (dx * dx + dz * dz > 40.0f * 40.0f)
             continue;
 
-        // 敵がカメラの背後にいる場合は描画をスキップ
         DirectX::XMVECTOR ePosVec = DirectX::XMVectorSet(ePos.x, ePos.y, ePos.z, 1.0f);
         if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(ePosVec, mainView)) < -2.0f)
             continue;
@@ -261,7 +253,6 @@ void GameManager::Render(GameContext& gameContext)
 
 /**
  * @brief プレイヤーが死亡したかどうかを取得します。
- * @return プレイヤーが死亡している場合は true を返します。
  */
 bool GameManager::GetIsPlayerDead() const
 {
@@ -270,7 +261,6 @@ bool GameManager::GetIsPlayerDead() const
 
 /**
  * @brief プレイヤーが出口に到達し、ゲームをクリアしたかを取得します。
- * @return プレイヤーが脱出済みの場合は true を返します。
  */
 bool GameManager::GetIsPlayerEscaped() const
 {

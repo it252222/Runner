@@ -27,9 +27,9 @@ private:
     static constexpr float FLOOR_SPACING = 4.0f;
 
     static constexpr float SHELF_OFFSET = 1.5f;
-    static constexpr float ITEM_Y_OFFSET = 1.0f; 
+    static constexpr float ITEM_Y_OFFSET = 1.07f;
     static constexpr int MAX_SHELVES = 10;
-    static constexpr int ITEM_SPAWN_CHANCE = 60; 
+    static constexpr int ITEM_SPAWN_CHANCE = 60;
 
 public:
     // 公開定数および公開変数
@@ -54,8 +54,7 @@ public:
                      DirectX::CXMMATRIX proj);
 
     void RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
-                      const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
-                      ID3D11ShaderResourceView* reflectionSRV = nullptr);
+                      const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj);
 
     void RenderCeilings(Floor* ceiling, GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
                         const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj);

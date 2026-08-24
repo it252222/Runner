@@ -30,6 +30,7 @@ private:
 
     static constexpr float WALK_INTERVAL = 0.45f; // 歩く足音の間隔(秒)
     static constexpr float RUN_INTERVAL = 0.28f;  // 走る足音の間隔(秒)
+
 public:
     Player();
 

@@ -109,13 +109,8 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
     auto& rm = ResourceManager::GetInstance();
     m_colorSRV = rm.GetTexture(device, L"Resources/Textures/wall_diffuse.png");
     m_normalSRV = rm.GetTexture(device, L"Resources/Textures/wall_normal.png");
-    m_heightSRV = rm.GetTexture(device, L"Resources/Textures/DisplacementMap.png");
+    m_heightSRV = rm.GetTexture(device, L"Resources/Textures/SpecularMap.png");
     m_aoSRV = rm.GetTexture(device, L"Resources/Textures/AmbientOcclusionMap.png");
-
-    if (!m_isCeiling)
-    {
-        m_puddleMaskSRV = rm.GetTexture(device, L"Resources/Textures/puddle_mask (2).png");
-    }
 }
 
 /**
@@ -177,13 +172,13 @@ void Floor::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, 
     context->PSSetShader(m_pixelShader.Get(), nullptr, 0);
     context->PSSetConstantBuffers(1, 1, m_lightCB.GetAddressOf());
 
-    ID3D11ShaderResourceView* srvs[] = {m_colorSRV.Get(),
-                                        m_normalSRV.Get(),
-                                        m_heightSRV.Get(),
-                                        m_aoSRV.Get(),
-                                        m_isCeiling ? nullptr : reflectionSRV,
-                                        m_isCeiling ? nullptr : m_puddleMaskSRV.Get()};
-    context->PSSetShaderResources(0, 6, srvs);
+    ID3D11ShaderResourceView* srvs[] = {
+        m_colorSRV.Get(),
+        m_normalSRV.Get(),
+        m_heightSRV.Get(),
+        m_aoSRV.Get(),
+    };
+    context->PSSetShaderResources(0, 4, srvs);
 
     auto sampler = gameContext.commonStates.LinearWrap();
     context->PSSetSamplers(0, 1, &sampler);

@@ -94,6 +94,7 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                 float cz = -(y * WALL_SIZE);
                 int tile = m_grid3D[f][y][x];
 
+                // 階段の処理
                 if (tile >= TILE_STAIRS_N && tile <= TILE_STAIRS_W)
                 {
                     float rotY = 0.0f;
@@ -112,6 +113,30 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
 
                     XMStoreFloat4x4(&stairMatrix, scale * rotX * rotYMat * trans);
                     m_stairTransforms.push_back(stairMatrix);
+
+                    // 階段の横から落ちないように見えない壁を追加
+                    float wallThickness = 0.2f;
+                    float wallHeight = FLOOR_SPACING * 2.0f;
+                    float wallY = yOffset + FLOOR_SPACING / 2.0f;
+
+                    if (tile == TILE_STAIRS_N || tile == TILE_STAIRS_S)
+                    {
+                        m_wallColliders.push_back(
+                            DirectX::BoundingBox(DirectX::XMFLOAT3(cx - halfSize, wallY, cz),
+                                                 DirectX::XMFLOAT3(wallThickness, wallHeight, halfSize)));
+                        m_wallColliders.push_back(
+                            DirectX::BoundingBox(DirectX::XMFLOAT3(cx + halfSize, wallY, cz),
+                                                 DirectX::XMFLOAT3(wallThickness, wallHeight, halfSize)));
+                    }
+                    else if (tile == TILE_STAIRS_E || tile == TILE_STAIRS_W)
+                    {
+                        m_wallColliders.push_back(
+                            DirectX::BoundingBox(DirectX::XMFLOAT3(cx, wallY, cz - halfSize),
+                                                 DirectX::XMFLOAT3(halfSize, wallHeight, wallThickness)));
+                        m_wallColliders.push_back(
+                            DirectX::BoundingBox(DirectX::XMFLOAT3(cx, wallY, cz + halfSize),
+                                                 DirectX::XMFLOAT3(halfSize, wallHeight, wallThickness)));
+                    }
                 }
 
                 bool isStairsBelow = false;
@@ -320,8 +345,7 @@ void Stage::RenderWalls(GameContext& gameContext, const DirectX::XMFLOAT3& torch
  * @param reflectionSRV 反射用のシェーダーリソースビュー
  */
 void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
-                         const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
-                         ID3D11ShaderResourceView* reflectionSRV)
+                         const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
 {
     int playerFloor = GetFloorIndex(cameraPos.y);
     for (const auto& transform : m_floorTransforms)
@@ -337,8 +361,7 @@ void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::
         if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < -4.0f)
             continue;
 
-        floor->Render(gameContext, torchPos, {1, 1, 1}, 10.0f, cameraPos, view, proj, XMLoadFloat4x4(&transform),
-                      reflectionSRV);
+        floor->Render(gameContext, torchPos, {1, 1, 1}, 10.0f, cameraPos, view, proj, XMLoadFloat4x4(&transform));
     }
     for (const auto& transform : m_stairTransforms)
     {
@@ -353,8 +376,7 @@ void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::
         if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < -4.0f)
             continue;
 
-        floor->Render(gameContext, torchPos, {1, 1, 1}, 10.0f, cameraPos, view, proj, XMLoadFloat4x4(&transform),
-                      reflectionSRV);
+        floor->Render(gameContext, torchPos, {1, 1, 1}, 10.0f, cameraPos, view, proj, XMLoadFloat4x4(&transform));
     }
 }
 
@@ -478,7 +500,7 @@ bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) cons
             float wallTopY = box.Center.y + box.Extents.y;
             float wallBottomY = box.Center.y - box.Extents.y;
 
-            if (wallTopY <= footY + 1.2f)
+            if (wallTopY <= footY + 0.4f)
                 continue;
 
             if (wallBottomY >= headY - 0.2f)
@@ -540,7 +562,7 @@ bool Stage::CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, flo
                     float baseHeight = FLOOR_HEIGHT + f * FLOOR_SPACING;
                     float localX = playerSphere.Center.x - cx, localZ = playerSphere.Center.z - cz;
 
-                    if (std::abs(localX) > 2.6f || std::abs(localZ) > 2.6f)
+                    if (std::abs(localX) > 2.8f || std::abs(localZ) > 2.8f)
                         continue;
 
                     float heightRatio = 0.0f;
@@ -560,9 +582,10 @@ bool Stage::CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, flo
 
                     float stairY = baseHeight + heightRatio * FLOOR_SPACING;
                     bool isOnStairs = false;
-                    if ((tile == TILE_STAIRS_N || tile == TILE_STAIRS_S) && std::abs(localX) < 2.2f)
+
+                    if ((tile == TILE_STAIRS_N || tile == TILE_STAIRS_S) && std::abs(localX) < 2.5f)
                         isOnStairs = true;
-                    if ((tile == TILE_STAIRS_E || tile == TILE_STAIRS_W) && std::abs(localZ) < 2.2f)
+                    if ((tile == TILE_STAIRS_E || tile == TILE_STAIRS_W) && std::abs(localZ) < 2.5f)
                         isOnStairs = true;
 
                     if (isOnStairs)
