@@ -156,11 +156,9 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                                                   DirectX::XMFLOAT3(halfSize, 0.05f, halfSize));
                     m_floorColliders.push_back(floorBox);
 
-                    // ゴールマスならエレベーターを生成して配置する
                     if (tile == TILE_EXIT)
                     {
                         float rotY = 0.0f;
-                        // 通路側に開口部が向くように自動回転（向きを反転して正常化）
                         if (y + 1 < m_height && m_grid3D[f][y + 1][x] != TILE_WALL)
                             rotY = 180.0f;
                         else if (y - 1 >= 0 && m_grid3D[f][y - 1][x] != TILE_WALL)
@@ -504,7 +502,7 @@ bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) cons
             float wallTopY = box.Center.y + box.Extents.y;
             float wallBottomY = box.Center.y - box.Extents.y;
 
-            if (wallTopY <= footY + 0.4f)
+            if (wallTopY <= footY + 1.2f)
                 continue;
 
             if (wallBottomY >= headY - 0.2f)
@@ -522,7 +520,6 @@ bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) cons
         }
     }
 
-    // ★追加: エレベーターの壁との当たり判定
     if (m_elevator && m_elevator->CheckCollision(playerSphere))
     {
         return true;
@@ -643,7 +640,6 @@ bool Stage::RayCastWall(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3&
             return true;
     }
 
-    // ★追加: エレベーターの壁とのレイキャスト判定
     if (m_elevator && m_elevator->RayCast(start, end))
     {
         return true;
@@ -691,7 +687,8 @@ int Stage::GetTile(int floorIdx, int x, int y) const
 bool Stage::IsWallForEnemy(int floorIdx, int x, int y) const
 {
     int tile = GetTile(floorIdx, x, y);
-    return tile == TILE_WALL || tile == -1;
+    // ★修正: 出口（エレベーター）も敵にとっての壁（進入不可）として扱う
+    return tile == TILE_WALL || tile == TILE_EXIT || tile == -1;
 }
 
 /**

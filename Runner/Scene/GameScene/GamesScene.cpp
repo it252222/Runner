@@ -18,6 +18,12 @@ void GamesScene::Update(Imase::ISceneController<SceneId>& sceneController, GameC
 
     m_gameManager->Update(gameContext);
 
+    if (m_gameManager->GetReturnToTitle())
+    {
+        sceneController.RequestSwitch(SceneId::TitleScene);
+        return;
+    }
+
     if (m_gameManager->GetIsPlayerDead())
     {
         sceneController.RequestSwitch(SceneId::ResultScene);

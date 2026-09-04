@@ -124,6 +124,7 @@
     <ClCompile Include="Scene\GameScene\Game\Stage\Elevator.cpp">
       <Filter>Scene\GamesScene\Game\Stage</Filter>
     </ClCompile>
+    <ClCompile Include="SettingsUI.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game.h" />
@@ -259,6 +260,8 @@
     <ClInclude Include="Scene\GameScene\Game\Stage\Elevator.h">
       <Filter>Scene\GamesScene\Game\Stage</Filter>
     </ClInclude>
+    <ClInclude Include="GameSettings.h" />
+    <ClInclude Include="SettingsUI.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="resource.rc" />

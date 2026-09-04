@@ -7,7 +7,16 @@
                 "Resources/Map/Floor_3.csv",
                 "Resources/Map/Floor_4.csv"
             ],
-            "enemies": [],
+            "enemies": [
+                {
+                    "checkpoints": [],
+                    "start": {
+                        "x": 68.0,
+                        "y": 6.0,
+                        "z": -44.0
+                    }
+                }
+            ],
             "name": "Tower of Despair",
             "playerStart": {
                 "x": 4.0,

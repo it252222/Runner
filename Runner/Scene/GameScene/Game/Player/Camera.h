@@ -3,21 +3,24 @@
 #include <DirectXMath.h>
 #include <cmath>
 
+/**
+ * @brief プレイヤーの視点を制御するカメラクラス
+ */
 class Camera
 {
 private:
-    // 定数パラメーター
+    static constexpr float BASE_SENSITIVITY = 0.003f; // 基本のマウス感度
+    static constexpr float PITCH_LIMIT = 1.5f;        // 上下視点の制限（ラジアン）
+
     static constexpr float CAMERA_SMOOTHING_SPEED = 15.0f; // カメラの移動ラグ
-    static constexpr float HEADBOB_WALK_FREQ = 8.0f;       // 歩きのカメラ揺れ
-    static constexpr float HEADBOB_DASH_FREQ = 10.0f;      // 走りのカメラ揺れ
-    static constexpr float HEADBOB_WALK_AMP = 0.06f;       // 歩きのカメラ揺れ
-    static constexpr float HEADBOB_DASH_AMP = 0.12f;       // 走りのカメラ揺れ
+    static constexpr float HEADBOB_WALK_FREQ = 8.0f;       // 歩きのカメラ揺れ頻度
+    static constexpr float HEADBOB_DASH_FREQ = 10.0f;      // 走りのカメラ揺れ頻度
+    static constexpr float HEADBOB_WALK_AMP = 0.06f;       // 歩きのカメラ揺れ幅
+    static constexpr float HEADBOB_DASH_AMP = 0.12f;       // 走りのカメラ揺れ幅
 
-    static constexpr float JUMP_SCARE_SHAKE_MAX = 0.15f;   // ジャンプすケアのカメラ揺れ
-    static constexpr float JUMP_SCARE_PITCH_OFFSET = 1.0f; // ジャンプすケアの揺れ幅
-
-    // 3人称視点用の定数
-    static constexpr float THIRD_PERSON_DISTANCE = 3.0f; // プレイヤーからどれくらい後ろにカメラを引くか
+    static constexpr float JUMP_SCARE_SHAKE_MAX = 0.15f;   // ジャンプスケアのカメラ揺れ
+    static constexpr float JUMP_SCARE_PITCH_OFFSET = 1.0f; // ジャンプスケアの揺れ幅
+    static constexpr float THIRD_PERSON_DISTANCE = 3.0f;   // 3人称視点時のカメラ後退距離
 
 public:
     Camera();
@@ -33,8 +36,6 @@ public:
     DirectX::XMFLOAT3 GetPosition() const;
     DirectX::XMFLOAT3 GetTarget() const;
     DirectX::XMFLOAT3 GetForward() const;
-
-    // 描画用のビュー行列を取得する（ここで3人称のオフセットを計算）
     DirectX::XMMATRIX GetViewMatrix() const;
 
     float GetYaw() const
@@ -46,21 +47,17 @@ public:
         return m_pitch;
     }
 
-    // 3人称視点の切り替え用関数
     void ToggleThirdPerson()
     {
         m_isThirdPerson = !m_isThirdPerson;
     }
-
-    // ★追加: 現在3人称視点かどうかを外部から取得する関数
     bool GetIsThirdPerson() const
     {
         return m_isThirdPerson;
     }
 
 private:
-    // 内部変数
-    DirectX::XMFLOAT3 m_position; // ※常に1人称（プレイヤーの頭）の座標を保持する
+    DirectX::XMFLOAT3 m_position;
 
     float m_yaw;
     float m_pitch;
@@ -69,7 +66,5 @@ private:
 
     float m_headBobTimer;
     float m_headBobOffsetY;
-
-    // 3人称視点フラグ
     bool m_isThirdPerson;
 };

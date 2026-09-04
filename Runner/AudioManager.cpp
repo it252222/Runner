@@ -1,5 +1,6 @@
 ﻿#include "pch.h"
 #include "AudioManager.h"
+#include "GameSettings.h"
 
 using namespace DirectX;
 
@@ -10,9 +11,7 @@ AudioManager::AudioManager() : m_isInitialized(false)
 AudioManager::~AudioManager()
 {
     if (m_audioEngine)
-    {
         m_audioEngine->Suspend();
-    }
 }
 
 void AudioManager::Initialize()
@@ -26,13 +25,15 @@ void AudioManager::Initialize()
     m_isInitialized = true;
 }
 
+/**
+ * @brief オーディオエンジンの状態を更新します。
+ */
 void AudioManager::Update()
 {
     if (m_audioEngine)
     {
         if (!m_audioEngine->Update())
         {
-            // オーディオデバイスがロストした場合のリカバリ
             if (m_audioEngine->IsCriticalError())
             {
             }
@@ -45,7 +46,6 @@ void AudioManager::Suspend()
     if (m_audioEngine)
         m_audioEngine->Suspend();
 }
-
 void AudioManager::Resume()
 {
     if (m_audioEngine)
@@ -53,43 +53,44 @@ void AudioManager::Resume()
 }
 
 /**
- * @brief BGMをループ再生します。シーンをまたいでも曲が同じなら途切れません。
+ * @brief BGMをループ再生します。
+ * @param filePath 音声ファイルのパス
+ * @param volume ベースとなる音量（0.0 ~ 1.0）
  */
 void AudioManager::PlayBGM(const std::wstring& filePath, float volume)
 {
     if (!m_audioEngine)
         return;
 
-    // 既に全く同じ曲が再生中であれば、無視する
     if (m_currentBGMPath == filePath && m_bgmInstance && m_bgmInstance->GetState() == SoundState::PLAYING)
     {
+        m_currentBgmBaseVolume = volume;
+        m_bgmInstance->SetVolume(m_currentBgmBaseVolume * GameSettings::GetInstance().masterVolume);
         return;
     }
 
-    // 違う曲なら、いま鳴っているBGMを止める
     StopBGM();
 
     try
     {
-        // 新しいBGMを読み込んでループ再生
         m_currentBGM = std::make_shared<SoundEffect>(m_audioEngine.get(), filePath.c_str());
         m_bgmInstance = m_currentBGM->CreateInstance();
 
         if (m_bgmInstance)
         {
-            m_bgmInstance->SetVolume(volume);
-            m_bgmInstance->Play(true); // true にするとループ再生
+            m_currentBgmBaseVolume = volume;
+            m_bgmInstance->SetVolume(m_currentBgmBaseVolume * GameSettings::GetInstance().masterVolume);
+            m_bgmInstance->Play(true);
             m_currentBGMPath = filePath;
         }
     }
     catch (...)
     {
-        // ファイルが見つからない等のエラー時は何もしない
     }
 }
 
 /**
- * @brief BGMを停止します。
+ * @brief 再生中のBGMを停止します。
  */
 void AudioManager::StopBGM()
 {
@@ -103,7 +104,9 @@ void AudioManager::StopBGM()
 }
 
 /**
- * @brief 効果音を再生します。
+ * @brief 効果音（SE）を単発再生します。
+ * @param filePath 音声ファイルのパス
+ * @param volume ベースとなる音量（0.0 ~ 1.0）
  */
 void AudioManager::PlaySE(const std::wstring& filePath, float volume)
 {
@@ -112,41 +115,47 @@ void AudioManager::PlaySE(const std::wstring& filePath, float volume)
 
     try
     {
-        // サウンドデータ自体が読み込まれていなければ読み込む
         if (m_soundEffects.find(filePath) == m_soundEffects.end())
         {
             m_soundEffects[filePath] = std::make_shared<DirectX::SoundEffect>(m_audioEngine.get(), filePath.c_str());
         }
 
-        // もし同じパスで再生中のSEがあれば、まず停止・破棄する
         StopSE(filePath);
 
-        // インスタンスを作成して再生する
         auto instance = m_soundEffects[filePath]->CreateInstance();
         if (instance)
         {
-            instance->SetVolume(volume);
-            instance->Play(); 
-
-            // マップに保存しておく
+            instance->SetVolume(volume * GameSettings::GetInstance().masterVolume);
+            instance->Play();
             m_seInstances[filePath] = std::move(instance);
         }
     }
     catch (...)
-    { /* エラー処理 */
+    {
     }
 }
 
+/**
+ * @brief 指定した効果音の再生を強制終了させます。
+ */
 void AudioManager::StopSE(const std::wstring& filePath)
 {
-    // マップから該当するインスタンスを探して停止・削除する
     auto it = m_seInstances.find(filePath);
     if (it != m_seInstances.end())
     {
         if (it->second)
-        {
-            it->second->Stop(); // 再生停止
-        }
-        m_seInstances.erase(it); // マップから削除
+            it->second->Stop();
+        m_seInstances.erase(it);
+    }
+}
+
+/**
+ * @brief 設定画面で音量が変更された際に、現在鳴っているBGMの音量を即座に更新します。
+ */
+void AudioManager::ApplyMasterVolume()
+{
+    if (m_bgmInstance)
+    {
+        m_bgmInstance->SetVolume(m_currentBgmBaseVolume * GameSettings::GetInstance().masterVolume);
     }
 }

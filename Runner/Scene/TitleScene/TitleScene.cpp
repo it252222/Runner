@@ -14,13 +14,31 @@
 
 using namespace DirectX;
 
-// 更新
+/**
+ * @brief シーンの更新処理を行います。
+ * @param sceneController シーン切り替え用コントローラー
+ * @param gameContext ゲーム全体の共有データ
+ */
 void TitleScene::Update(Imase::ISceneController<SceneId>& sceneController, GameContext& gameContext)
 {
-    sceneController;
-
+    if (m_isSettingsOpen)
+    {
+        auto res = m_settingsUI->Update(gameContext, false);
+        if (res == SettingsUI::Result::Close)
+        {
+            m_isSettingsOpen = false;
+            m_title.ResetSettingsClicked();
+        }
+        return;
+    }
 
     m_title.Update(gameContext);
+
+    if (m_title.IsSettingsClicked())
+    {
+        m_isSettingsOpen = true;
+        m_settingsUI->ResetState();
+    }
 
     Imase::DebugRenderer& debugRenderer = gameContext.debugRenderer;
 
@@ -55,28 +73,36 @@ void TitleScene::Update(Imase::ISceneController<SceneId>& sceneController, GameC
 
     if (m_isLoading)
     {
-        debugRenderer.DrawText({0.0f, 30.0f}, L"Loading Level & Resources...");
+        debugRenderer.DrawText({0.0f, LOADING_TEXT_OFFSET_Y}, L"Loading Level & Resources...");
     }
 }
 
-// 描画
+/**
+ * @brief シーンの描画処理を行います。
+ * @param gameContext ゲーム全体の共有データ
+ */
 void TitleScene::Render(GameContext& gameContext)
 {
-    gameContext;
     auto context3D = gameContext.deviceResources.GetD3DDeviceContext();
     auto rtv = gameContext.deviceResources.GetRenderTargetView();
     auto dsv = gameContext.deviceResources.GetDepthStencilView();
 
-    // タイトル画面用の背景色（黒）でクリア
-    const float clearColor[4] = {0.02f, 0.02f, 0.02f, 1.0f};
+    const float clearColor[4] = {CLEAR_COLOR_R, CLEAR_COLOR_G, CLEAR_COLOR_B, 1.0f};
     context3D->ClearRenderTargetView(rtv, clearColor);
     context3D->ClearDepthStencilView(dsv, D3D11_CLEAR_DEPTH, 1.0f, 0);
 
-    // メイン描画
     m_title.Render(gameContext, m_textRenderer.get(), m_titleTextRenderer.get());
+
+    if (m_isSettingsOpen && m_settingsUI)
+    {
+        m_settingsUI->Draw(gameContext, m_textRenderer.get(), false);
+    }
 }
 
-// シーン切り替え時に呼び出される関数
+/**
+ * @brief シーン切り替え時（開始時）に呼び出される初期化関数です。
+ * @param gameContext ゲーム全体の共有データ
+ */
 void TitleScene::OnEnter(GameContext& gameContext)
 {
     m_textRenderer = std::make_unique<TextRenderer>();
@@ -88,12 +114,15 @@ void TitleScene::OnEnter(GameContext& gameContext)
 
     m_title.Initialize(gameContext, m_textRenderer.get());
 
-    AudioManager::GetInstance().PlayBGM(L"Resources/Sounds/TitleBGM.wav", 0.3f);
+    m_settingsUI = std::make_unique<SettingsUI>();
+    m_settingsUI->Initialize(gameContext);
+    m_isSettingsOpen = false;
+
+    AudioManager::GetInstance().PlayBGM(L"Resources/Sounds/TitleBGM.wav", BGM_VOLUME);
 
     auto device = gameContext.deviceResources.GetD3DDevice();
     m_isLoading = true;
 
-    // ステージ生成のぱす
     std::vector<std::string> paths = {"Resources/Stage/Floor_1.csv", "Resources/Stage/Floor_2.csv",
                                       "Resources/Stage/Floor_3.csv", "Resources/Stage/Floor_4.csv"};
 
@@ -104,12 +133,10 @@ void TitleScene::OnEnter(GameContext& gameContext)
                                 DirectX::EffectFactory fx(device);
                                 fx.SetDirectory(L"Resources/Models");
 
-                                // キャラクターやアイテムのモデルをロード
                                 rm.GetModel(device, L"Resources/Models/Walking.sdkmesh", fx);
                                 rm.GetModel(device, L"Resources/Models/Utah_Teapot.sdkmesh", fx);
                                 rm.GetAnimation(L"Resources/Models/Walking.sdkmesh_anim");
 
-                                // ステージデータの構築をプレロード
                                 Stage tempStage;
                                 tempStage.Initialize(gameContext, paths);
                             });

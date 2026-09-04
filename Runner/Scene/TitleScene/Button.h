@@ -53,6 +53,12 @@ public:
         return m_rect;
     }
 
+    // ★追加: ボタンのテキストを取得する
+    const std::wstring& GetText() const
+    {
+        return m_text;
+    }
+
 private:
     RECT m_rect;         // ボタンの矩形領域
     std::wstring m_text; // ボタンに表示する文字

@@ -9,7 +9,7 @@ using namespace DirectX;
 std::vector<std::shared_ptr<Item>> GameManager::s_carriedItems;
 
 /**
- * @brief GameManagerクラスのコンストラクタ。
+ * @brief コンストラクタ。
  */
 GameManager::GameManager() : m_currentMapIndex(0), m_isPlayerEscaped(false)
 {
@@ -21,6 +21,9 @@ GameManager::GameManager() : m_currentMapIndex(0), m_isPlayerEscaped(false)
  */
 void GameManager::Initialize(GameContext& gameContext)
 {
+    // ★追加: 新しいゲームを始める際に、前回のプレイで持ち越したアイテム情報をリセットする
+    s_carriedItems.clear();
+
     LoadMapConfig("Resources/Map/MapConfig.json");
 
     if (m_mapDataList.empty())
@@ -81,6 +84,12 @@ void GameManager::Initialize(GameContext& gameContext)
     gameContext.deviceResources.GetD3DDevice()->CreateShaderResourceView(texture.Get(), nullptr,
                                                                          m_whiteTexture.GetAddressOf());
 
+    m_settingsUI = std::make_unique<SettingsUI>();
+    m_settingsUI->Initialize(gameContext);
+    m_isSettingsOpen = false;
+    m_prevEsc = false;
+    m_returnToTitle = false;
+
     m_isPlayerEscaped = false;
     m_prevF = false;
 }
@@ -105,9 +114,7 @@ void GameManager::LoadMapConfig(const std::string& jsonPath)
         data.name = mapObj["name"];
 
         for (const auto& path : mapObj["csvPaths"])
-        {
             data.csvPaths.push_back(path);
-        }
 
         data.playerStart = {mapObj["playerStart"]["x"], mapObj["playerStart"]["y"], mapObj["playerStart"]["z"]};
         data.playerStartYaw = mapObj.value("playerStartYaw", 0.0f);
@@ -119,9 +126,7 @@ void GameManager::LoadMapConfig(const std::string& jsonPath)
                 EnemyData eData;
                 eData.startPos = {eObj["start"]["x"], eObj["start"]["y"], eObj["start"]["z"]};
                 for (const auto& cp : eObj["checkpoints"])
-                {
                     eData.checkpoints.push_back({cp["x"], cp["y"], cp["z"]});
-                }
                 data.enemies.push_back(eData);
             }
         }
@@ -130,12 +135,9 @@ void GameManager::LoadMapConfig(const std::string& jsonPath)
             EnemyData eData;
             eData.startPos = {mapObj["enemyStart"]["x"], mapObj["enemyStart"]["y"], mapObj["enemyStart"]["z"]};
             for (const auto& cp : mapObj["enemyCheckpoints"])
-            {
                 eData.checkpoints.push_back({cp["x"], cp["y"], cp["z"]});
-            }
             data.enemies.push_back(eData);
         }
-
         m_mapDataList.push_back(data);
     }
 }
@@ -148,6 +150,29 @@ void GameManager::Update(GameContext& gameContext)
 {
     float dt = static_cast<float>(gameContext.timer.GetElapsedSeconds());
     auto state = DirectX::Keyboard::Get().GetState();
+
+    if (state.Escape && !m_prevEsc)
+    {
+        m_isSettingsOpen = !m_isSettingsOpen;
+        if (m_isSettingsOpen)
+        {
+            m_settingsUI->ResetState();
+        }
+    }
+    m_prevEsc = state.Escape;
+
+    if (m_isSettingsOpen)
+    {
+        while (ShowCursor(TRUE) < 0)
+            ;
+        auto res = m_settingsUI->Update(gameContext, true);
+        if (res == SettingsUI::Result::Close)
+            m_isSettingsOpen = false;
+        if (res == SettingsUI::Result::ReturnToTitle)
+            m_returnToTitle = true;
+        return;
+    }
+
     if (state.F3 && !m_prevF3)
         m_showHitboxes = !m_showHitboxes;
     m_prevF3 = state.F3;
@@ -158,7 +183,6 @@ void GameManager::Update(GameContext& gameContext)
     for (const auto& item : droppedItems)
     {
         DirectX::XMFLOAT3 dropPos = m_player->GetPosition();
-
         dropPos.y += ITEM_DROP_Y_OFFSET;
         dropPos.x += ((rand() % 100) / 100.0f - 0.5f) * ITEM_DROP_SCATTER;
         dropPos.z += ((rand() % 100) / 100.0f - 0.5f) * ITEM_DROP_SCATTER;
@@ -208,7 +232,6 @@ void GameManager::Update(GameContext& gameContext)
         enemyPositions.push_back(enemy->GetPosition());
 
     m_uiManager->Update(gameContext, m_player.get(), enemyPositions);
-
     m_canInteractElevator = false;
 
     if (m_player && m_stage && m_stage->GetElevator())
@@ -216,7 +239,6 @@ void GameManager::Update(GameContext& gameContext)
         m_stage->GetElevator()->Update(dt);
 
         DirectX::XMFLOAT3 cameraPos = m_player->GetCamera()->GetPosition();
-
         DirectX::XMMATRIX view = m_player->GetCamera()->GetViewMatrix();
         DirectX::XMFLOAT4X4 v;
         DirectX::XMStoreFloat4x4(&v, view);
@@ -246,7 +268,7 @@ void GameManager::Render(GameContext& gameContext)
 {
     auto context = gameContext.deviceResources.GetD3DDeviceContext();
     auto size = gameContext.deviceResources.GetOutputSize();
-    float aspectRatio = float(size.right) / float(size.bottom);
+    float aspectRatio = static_cast<float>(size.right) / static_cast<float>(size.bottom);
     XMMATRIX proj = XMMatrixPerspectiveFovLH(XMConvertToRadians(45.0f), aspectRatio, 0.1f, 100.0f);
 
     DirectX::XMFLOAT3 cameraPos = m_player->GetCamera()->GetPosition();
@@ -291,9 +313,14 @@ void GameManager::Render(GameContext& gameContext)
     m_player->Render(gameContext, mainView, proj, m_showHitboxes);
     m_uiManager->Render(gameContext, mainView, proj);
 
+    if (m_isSettingsOpen)
+    {
+        m_settingsUI->Draw(gameContext, m_textRenderer.get(), true);
+    }
+
     m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, gameContext.commonStates.NonPremultiplied());
 
-    if (m_canInteractElevator)
+    if (m_canInteractElevator && !m_isSettingsOpen)
     {
         auto outSize = gameContext.deviceResources.GetOutputSize();
         DirectX::SimpleMath::Viewport vp(0.0f, 0.0f, static_cast<float>(outSize.right - outSize.left),
@@ -348,7 +375,5 @@ bool GameManager::GetIsPlayerEscaped() const
 void GameManager::PrepareResultData()
 {
     if (m_player)
-    {
         s_carriedItems = m_player->GetInventory().GetItems();
-    }
 }
