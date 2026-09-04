@@ -1,12 +1,12 @@
 ﻿#pragma once
 #include "GameContext.h"
 #include "../Torch.h"
-#include "../Stage.h"
+#include "../Stage/Stage.h"
 #include "../Inventory.h"
 #include "../LootObject/Item.h"
 #include "../Effect/EffectManager.h"
 #include "Camera.h"
-#include "PlayerAnimator.h" // ★追加: アニメーターのヘッダーをインクルード
+#include "PlayerAnimator.h"
 #include <memory>
 #include <DirectXMath.h>
 #include <DirectXCollision.h>

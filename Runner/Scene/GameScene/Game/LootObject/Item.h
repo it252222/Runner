@@ -9,24 +9,20 @@
 #include <Effects.h>
 #include "../ResourceManager.h"
 
-// ゲーム内アイテムの情報
+/**
+ * @brief ゲーム内アイテムの基本情報と描画機能を持つ基底クラス。
+ */
 class Item
 {
 public:
-    Item
-    (
-        const std::string& name, const std::vector<std::vector<bool>>& shape, int value = 0,
+    Item(const std::string& name, const std::vector<std::vector<bool>>& shape, int value = 0,
          const std::wstring& modelPath = L"", float uiScale = 40.0f,
-         DirectX::SimpleMath::Vector3 uiRot = DirectX::SimpleMath::Vector3::Zero
-    )
-        : m_name(name)
-        , m_shape(shape)
-        , m_value(value)
-        , m_modelPath(modelPath)
-        , m_uiScale(uiScale)
-        , m_uiRotation(uiRot)
+         DirectX::SimpleMath::Vector3 uiRot = DirectX::SimpleMath::Vector3::Zero, const std::string& description = "")
+        : m_name(name), m_shape(shape), m_value(value), m_modelPath(modelPath), m_uiScale(uiScale), m_uiRotation(uiRot),
+          m_description(description)
     {
     }
+
     virtual ~Item() = default;
 
     const std::string& GetName() const
@@ -45,12 +41,18 @@ public:
     {
         return (int)m_shape.size();
     }
-
     int GetValue() const
     {
         return m_value;
     }
+    const std::string& GetDescription() const
+    {
+        return m_description;
+    }
 
+    /**
+     * @brief インベントリ内でアイテムの形状（マス目）を90度回転させます。
+     */
     void Rotate()
     {
         int oldHeight = GetHeight();
@@ -64,6 +66,9 @@ public:
         m_shape = newShape;
     }
 
+    /**
+     * @brief インベントリのマス目に収まるサイズで3Dアイコンとして描画します。
+     */
     void DrawIcon(ID3D11DeviceContext* context, DirectX::CommonStates& states, DirectX::SimpleMath::Matrix view,
                   DirectX::SimpleMath::Matrix proj, DirectX::SimpleMath::Vector3 screenPos)
     {
@@ -97,14 +102,40 @@ public:
                                                 DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(
                                                     m_uiRotation.y, m_uiRotation.x + DirectX::XM_PI, m_uiRotation.z) *
                                                 DirectX::SimpleMath::Matrix::CreateTranslation(screenPos);
-            m_model->Draw(context, states, world, view, proj);
+
+            m_model->Draw(context, states, world, view, proj, false,
+                          [&]() { context->RSSetState(states.CullClockwise()); });
+        }
+    }
+
+    /**
+     * @brief 詳細確認画面（Inspect）用に、大きなサイズで3Dモデルを描画します。
+     * @param rotationY アニメーション用のY軸回転角度
+     */
+    void DrawInspect(ID3D11DeviceContext* context, DirectX::CommonStates& states, DirectX::SimpleMath::Matrix view,
+                     DirectX::SimpleMath::Matrix proj, DirectX::SimpleMath::Vector3 screenPos, float rotationY)
+    {
+        if (m_model)
+        {
+            DirectX::SimpleMath::Matrix world =
+                DirectX::SimpleMath::Matrix::CreateScale(m_uiScale * INSPECT_MODEL_SCALE_MULTIPLIER) *
+                DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(rotationY, m_uiRotation.x + DirectX::XM_PI,
+                                                                    m_uiRotation.z) *
+                DirectX::SimpleMath::Matrix::CreateTranslation(screenPos);
+
+            m_model->Draw(context, states, world, view, proj, false,
+                          [&]() { context->RSSetState(states.CullClockwise()); });
         }
     }
 
 protected:
+    // 詳細画面(Inspect)で3Dモデルを描画する際の拡大倍率（アイコン時のスケールに乗算される）
+    static constexpr float INSPECT_MODEL_SCALE_MULTIPLIER = 3.5f;
+
     std::string m_name;
     std::vector<std::vector<bool>> m_shape;
     int m_value;
+    std::string m_description;
 
     std::wstring m_modelPath;
     float m_uiScale;
@@ -112,41 +143,30 @@ protected:
     std::shared_ptr<DirectX::Model> m_model;
 };
 
-// 派生クラスの作成
-
-// 金塊のアイテム情報
+/**
+ * @brief 金塊のアイテム情報
+ */
 class GoldenBarItem : public Item
 {
 public:
     GoldenBarItem()
-        : Item("Golden Bar", 
-            {
-                {true, true, true}, 
-                {true, true, true}
-            },
-            1500, 
-            L"Resources/Models/GoldenBar.cmo",
-            40.0f,
-            DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0))
+        : Item("Golden Bar", {{true, true, true}, {true, true, true}}, 1500, L"Resources/Models/GoldenBar.cmo", 40.0f,
+               DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0),
+               "A heavy bar of pure gold.\nIt shines brilliantly even in the dark.\nExtremely valuable.")
     {
     }
 };
 
-// ティーポットのアイテム情報
+/**
+ * @brief ティーポットのアイテム情報
+ */
 class UtahTeapotItem : public Item
 {
 public:
     UtahTeapotItem()
-        : Item("Utah_Teapot",
-            {
-                {true,true,true},
-                {true,true,true},
-                {true,true,true}
-            },
-            4000,
-            L"Resources/Models/Utah_Teapot.sdkmesh",
-            25.0f,
-            DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0))
+        : Item("Utah_Teapot", {{true, true, true}, {true, true, true}, {true, true, true}}, 4000,
+               L"Resources/Models/Utah_Teapot.sdkmesh", 25.0f, DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0),
+               "A legendary teapot.\nA timeless artifact of 3D graphics.\nIt emanates a strange aura.")
     {
     }
 };

@@ -2,15 +2,15 @@
 #include "GameContext.h"
 #include "Wall.h"
 #include "Floor.h"
-#include "Models/Shelf.h"
-#include "LootObject/GoldenBarObject.h"
-#include "LootObject/UtahTeapotObject.h"
+#include "../Models/Shelf.h"
+#include "../LootObject/GoldenBarObject.h"
+#include "../LootObject/UtahTeapotObject.h"
+#include "Elevator.h"
 #include <vector>
 #include <string>
 #include <memory>
 #include <DirectXMath.h>
 
-// スポーンさせるアイテムの候補リスト
 enum class SpawnItemType
 {
     GoldenBar,
@@ -20,7 +20,6 @@ enum class SpawnItemType
 class Stage
 {
 private:
-    // 定数パラメーター
     static constexpr float WALL_SIZE = 4.0f;
     static constexpr float FLOOR_HEIGHT = -2.0f;
     static constexpr float CEILING_HEIGHT = 2.0f;
@@ -32,7 +31,6 @@ private:
     static constexpr int ITEM_SPAWN_CHANCE = 60;
 
 public:
-    // 公開定数および公開変数
     static constexpr int TILE_NONE = 0;
     static constexpr int TILE_WALL = 1;
     static constexpr int TILE_EXIT = 2;
@@ -44,53 +42,44 @@ public:
     std::vector<std::unique_ptr<GoldenBarObject>> m_goldenBars;
     std::vector<std::unique_ptr<UtahTeapotObject>> m_utahTeapots;
 
-    // 公開関数
     Stage();
-
     void Initialize(GameContext& context, const std::vector<std::string>& csvPaths);
 
     void RenderWalls(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                      float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
                      DirectX::CXMMATRIX proj);
-
     void RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
                       const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj);
-
     void RenderCeilings(Floor* ceiling, GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
                         const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj);
-
     void RenderObjects(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                        float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
                        DirectX::CXMMATRIX proj, bool showHitboxes = false);
 
     bool CheckWallCollision(const DirectX::BoundingSphere& playerSphere) const;
-
     bool CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, float& outGroundY) const;
-
     bool RayCastWall(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3& end) const;
 
     int GetWidth() const
     {
         return m_width;
     }
-
     int GetHeight() const
     {
         return m_height;
     }
-
     int GetFloorIndex(float worldY) const;
-
     int GetTile(int floorIdx, int x, int y) const;
-
     bool IsWallForEnemy(int floorIdx, int x, int y) const;
-
     void WorldToGrid(const DirectX::XMFLOAT3& worldPos, int& gridX, int& gridY) const;
-
     DirectX::XMFLOAT3 GridToWorld(int gridX, int gridY) const;
 
+    Elevator* GetElevator() const
+    {
+        return m_elevator.get();
+    }
+
 private:
-    // 内部変数
     std::unique_ptr<Wall> m_wallResource;
     std::vector<DirectX::XMFLOAT4X4> m_wallTransforms;
     std::vector<DirectX::XMFLOAT4X4> m_floorTransforms;
@@ -106,4 +95,5 @@ private:
     int m_depth = 0;
 
     std::vector<std::unique_ptr<Shelf>> m_shelves;
+    std::unique_ptr<Elevator> m_elevator; // ★追加
 };

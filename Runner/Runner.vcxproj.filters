@@ -43,22 +43,13 @@
     <ClCompile Include="Scene\GameScene\Game\UI\MinimapUI.cpp">
       <Filter>Scene\GamesScene\Game\UI</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\GameScene\Game\Floor.cpp">
-      <Filter>Scene\GamesScene\Game</Filter>
-    </ClCompile>
     <ClCompile Include="Scene\GameScene\Game\GameManager.cpp">
       <Filter>Scene\GamesScene\Game</Filter>
     </ClCompile>
     <ClCompile Include="Scene\GameScene\Game\Inventory.cpp">
       <Filter>Scene\GamesScene\Game</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\GameScene\Game\Stage.cpp">
-      <Filter>Scene\GamesScene\Game</Filter>
-    </ClCompile>
     <ClCompile Include="Scene\GameScene\Game\Torch.cpp">
-      <Filter>Scene\GamesScene\Game</Filter>
-    </ClCompile>
-    <ClCompile Include="Scene\GameScene\Game\Wall.cpp">
       <Filter>Scene\GamesScene\Game</Filter>
     </ClCompile>
     <ClCompile Include="Scene\GameScene\GamesScene.cpp">
@@ -121,6 +112,18 @@
     <ClCompile Include="Scene\GameScene\Game\Player\PlayerAnimator.cpp">
       <Filter>Scene\GamesScene\Game\Player</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\Stage\Floor.cpp">
+      <Filter>Scene\GamesScene\Game\Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\Stage\Stage.cpp">
+      <Filter>Scene\GamesScene\Game\Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\Stage\Wall.cpp">
+      <Filter>Scene\GamesScene\Game\Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\Stage\Elevator.cpp">
+      <Filter>Scene\GamesScene\Game\Stage</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game.h" />
@@ -172,22 +175,13 @@
     <ClInclude Include="Scene\GameScene\Game\UI\MinimapUI.h">
       <Filter>Scene\GamesScene\Game\UI</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\GameScene\Game\Floor.h">
-      <Filter>Scene\GamesScene\Game</Filter>
-    </ClInclude>
     <ClInclude Include="Scene\GameScene\Game\GameManager.h">
       <Filter>Scene\GamesScene\Game</Filter>
     </ClInclude>
     <ClInclude Include="Scene\GameScene\Game\Inventory.h">
       <Filter>Scene\GamesScene\Game</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\GameScene\Game\Stage.h">
-      <Filter>Scene\GamesScene\Game</Filter>
-    </ClInclude>
     <ClInclude Include="Scene\GameScene\Game\Torch.h">
-      <Filter>Scene\GamesScene\Game</Filter>
-    </ClInclude>
-    <ClInclude Include="Scene\GameScene\Game\Wall.h">
       <Filter>Scene\GamesScene\Game</Filter>
     </ClInclude>
     <ClInclude Include="Scene\GameScene\GameScene.h">
@@ -252,6 +246,18 @@
     </ClInclude>
     <ClInclude Include="Scene\GameScene\Game\Player\PlayerAnimator.h">
       <Filter>Scene\GamesScene\Game\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\Stage\Floor.h">
+      <Filter>Scene\GamesScene\Game\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\Stage\Stage.h">
+      <Filter>Scene\GamesScene\Game\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\Stage\Wall.h">
+      <Filter>Scene\GamesScene\Game\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\Stage\Elevator.h">
+      <Filter>Scene\GamesScene\Game\Stage</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

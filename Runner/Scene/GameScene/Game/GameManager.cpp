@@ -2,18 +2,22 @@
 #include "GameManager.h"
 #include <fstream>
 #include <nlohmann/json.hpp>
-#include <cstdlib> // ランダム用に追加
+#include <cstdlib>
 
 using namespace DirectX;
 
 std::vector<std::shared_ptr<Item>> GameManager::s_carriedItems;
 
+/**
+ * @brief GameManagerクラスのコンストラクタ。
+ */
 GameManager::GameManager() : m_currentMapIndex(0), m_isPlayerEscaped(false)
 {
 }
 
 /**
- * @brief JSONを読み込みステージとキャラクターを初期化します。
+ * @brief JSONを読み込みステージとキャラクター、UIを初期化します。
+ * @param gameContext ゲーム全体の共有データ
  */
 void GameManager::Initialize(GameContext& gameContext)
 {
@@ -57,11 +61,33 @@ void GameManager::Initialize(GameContext& gameContext)
     m_uiManager = std::make_unique<UIManager>();
     m_uiManager->Initialize(gameContext, m_stage.get());
 
+    m_spriteBatch = std::make_unique<DirectX::SpriteBatch>(gameContext.deviceResources.GetD3DDeviceContext());
+    m_textRenderer = std::make_unique<TextRenderer>();
+    m_textRenderer->Initialize(gameContext.deviceResources.GetD3DDevice(), L"Resources/font/Lubrifont_18.spritefont");
+
+    D3D11_TEXTURE2D_DESC desc = {};
+    desc.Width = 1;
+    desc.Height = 1;
+    desc.MipLevels = 1;
+    desc.ArraySize = 1;
+    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc.SampleDesc.Count = 1;
+    desc.Usage = D3D11_USAGE_IMMUTABLE;
+    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    uint32_t color = 0xFFFFFFFF;
+    D3D11_SUBRESOURCE_DATA initData = {&color, sizeof(uint32_t), 0};
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
+    gameContext.deviceResources.GetD3DDevice()->CreateTexture2D(&desc, &initData, texture.GetAddressOf());
+    gameContext.deviceResources.GetD3DDevice()->CreateShaderResourceView(texture.Get(), nullptr,
+                                                                         m_whiteTexture.GetAddressOf());
+
     m_isPlayerEscaped = false;
+    m_prevF = false;
 }
 
 /**
  * @brief 指定されたJSONファイルからマップデータを読み込みます。
+ * @param jsonPath 読み込むJSONファイルのパス
  */
 void GameManager::LoadMapConfig(const std::string& jsonPath)
 {
@@ -115,10 +141,12 @@ void GameManager::LoadMapConfig(const std::string& jsonPath)
 }
 
 /**
- * @brief ゲーム全体の進行、接触判定、階層移動ギミック、およびUIの更新を行います。
+ * @brief ゲーム全体の進行、接触判定、UIの更新を行います。
+ * @param gameContext ゲーム全体の共有データ
  */
 void GameManager::Update(GameContext& gameContext)
 {
+    float dt = static_cast<float>(gameContext.timer.GetElapsedSeconds());
     auto state = DirectX::Keyboard::Get().GetState();
     if (state.F3 && !m_prevF3)
         m_showHitboxes = !m_showHitboxes;
@@ -126,21 +154,15 @@ void GameManager::Update(GameContext& gameContext)
 
     m_player->Update(gameContext, m_stage.get());
 
-    // ==========================================
-    // ★追加: 捨てられたアイテムを3D空間（足元）に再配置する
-    // ==========================================
     auto droppedItems = m_player->GetInventory().GetAndClearDroppedItems();
     for (const auto& item : droppedItems)
     {
-        // プレイヤーの現在位置をベースにする
         DirectX::XMFLOAT3 dropPos = m_player->GetPosition();
 
-        // 足元付近に出現させるため、少し上に浮かせて、ランダムに散らす（複数捨てた時の重なり防止）
-        dropPos.y += 0.5f;
-        dropPos.x += ((rand() % 100) / 100.0f - 0.5f) * 1.0f;
-        dropPos.z += ((rand() % 100) / 100.0f - 0.5f) * 1.0f;
+        dropPos.y += ITEM_DROP_Y_OFFSET;
+        dropPos.x += ((rand() % 100) / 100.0f - 0.5f) * ITEM_DROP_SCATTER;
+        dropPos.z += ((rand() % 100) / 100.0f - 0.5f) * ITEM_DROP_SCATTER;
 
-        // アイテムの名前に応じてステージのリストに3Dオブジェクトとして追加
         if (item->GetName() == "Golden Bar")
         {
             auto bar = std::make_unique<GoldenBarObject>();
@@ -187,19 +209,38 @@ void GameManager::Update(GameContext& gameContext)
 
     m_uiManager->Update(gameContext, m_player.get(), enemyPositions);
 
-    if (m_player && m_stage)
-    {
-        int gridX = 0, gridY = 0;
-        int floorIdx = m_stage->GetFloorIndex(m_player->GetPosition().y);
-        m_stage->WorldToGrid(m_player->GetPosition(), gridX, gridY);
+    m_canInteractElevator = false;
 
-        if (m_stage->GetTile(floorIdx, gridX, gridY) == Stage::TILE_EXIT)
+    if (m_player && m_stage && m_stage->GetElevator())
+    {
+        m_stage->GetElevator()->Update(dt);
+
+        DirectX::XMFLOAT3 cameraPos = m_player->GetCamera()->GetPosition();
+
+        DirectX::XMMATRIX view = m_player->GetCamera()->GetViewMatrix();
+        DirectX::XMFLOAT4X4 v;
+        DirectX::XMStoreFloat4x4(&v, view);
+        DirectX::SimpleMath::Vector3 camForward(v._13, v._23, v._33);
+
+        m_canInteractElevator = m_stage->GetElevator()->IsLookingAtButton(cameraPos, camForward);
+
+        if (state.F && !m_prevF && m_canInteractElevator)
+        {
+            m_stage->GetElevator()->TryInteract(cameraPos, camForward);
+        }
+
+        if (m_stage->GetElevator()->GetFadeAlpha() >= 1.0f)
+        {
             m_isPlayerEscaped = true;
+        }
     }
+
+    m_prevF = state.F;
 }
 
 /**
- * @brief 3D空間全体と多層のマップを描画し、最後にUIレイヤーを描画します。
+ * @brief 3D空間全体とUIレイヤーを描画します。
+ * @param gameContext ゲーム全体の共有データ
  */
 void GameManager::Render(GameContext& gameContext)
 {
@@ -249,10 +290,43 @@ void GameManager::Render(GameContext& gameContext)
 
     m_player->Render(gameContext, mainView, proj, m_showHitboxes);
     m_uiManager->Render(gameContext, mainView, proj);
+
+    m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, gameContext.commonStates.NonPremultiplied());
+
+    if (m_canInteractElevator)
+    {
+        auto outSize = gameContext.deviceResources.GetOutputSize();
+        DirectX::SimpleMath::Viewport vp(0.0f, 0.0f, static_cast<float>(outSize.right - outSize.left),
+                                         static_cast<float>(outSize.bottom - outSize.top));
+
+        DirectX::SimpleMath::Vector3 buttonPos = m_stage->GetElevator()->GetButtonWorldPosition();
+        DirectX::SimpleMath::Vector3 screenPos =
+            vp.Project(buttonPos, proj, mainView, DirectX::SimpleMath::Matrix::Identity);
+
+        float tx = screenPos.x;
+        float ty = screenPos.y - POPUP_TEXT_OFFSET_Y;
+
+        RECT textRect = {(LONG)(tx - POPUP_TEXT_HALF_WIDTH), (LONG)(ty - POPUP_TEXT_HALF_HEIGHT),
+                         (LONG)(tx + POPUP_TEXT_HALF_WIDTH), (LONG)(ty + POPUP_TEXT_HALF_HEIGHT)};
+        m_textRenderer->DrawStringInRect(m_spriteBatch.get(), L"[F] Exit", textRect,
+                                         DirectX::SimpleMath::Color(1.f, 1.f, 1.f, 1.f), TextAlignment::Center,
+                                         POPUP_TEXT_SCALE);
+    }
+
+    float fadeAlpha = m_stage->GetElevator() ? m_stage->GetElevator()->GetFadeAlpha() : 0.0f;
+    if (fadeAlpha > 0.0f)
+    {
+        auto outSize = gameContext.deviceResources.GetOutputSize();
+        RECT rect = {0, 0, outSize.right - outSize.left, outSize.bottom - outSize.top};
+        m_spriteBatch->Draw(m_whiteTexture.Get(), rect, DirectX::SimpleMath::Color(0.f, 0.f, 0.f, fadeAlpha));
+    }
+
+    m_spriteBatch->End();
 }
 
 /**
  * @brief プレイヤーが死亡したかどうかを取得します。
+ * @return プレイヤーが死亡している場合は true を返します。
  */
 bool GameManager::GetIsPlayerDead() const
 {
@@ -261,6 +335,7 @@ bool GameManager::GetIsPlayerDead() const
 
 /**
  * @brief プレイヤーが出口に到達し、ゲームをクリアしたかを取得します。
+ * @return プレイヤーが脱出済みの場合は true を返します。
  */
 bool GameManager::GetIsPlayerEscaped() const
 {
@@ -268,7 +343,7 @@ bool GameManager::GetIsPlayerEscaped() const
 }
 
 /**
- * @brief プレイヤーが脱出した際、インベントリの中身をリザルト用の静的変数に保存します。
+ * @brief プレイヤーが脱出した際、インベントリの中身をリザルト用に保存します。
  */
 void GameManager::PrepareResultData()
 {

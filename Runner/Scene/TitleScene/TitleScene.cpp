@@ -10,7 +10,7 @@
 #include "TitleScene.h"
 #include "TextRenderer.h"
 #include "../GameScene/Game/ResourceManager.h"
-#include "../GameScene/Game/Stage.h"
+#include "../GameScene/Game/Stage/Stage.h"
 
 using namespace DirectX;
 

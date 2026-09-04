@@ -1,7 +1,7 @@
 ﻿#pragma once
 #include "pch.h"
 #include "GameContext.h"
-#include "../Stage.h"
+#include "../Stage/Stage.h"
 #include <SpriteBatch.h>
 #include <CommonStates.h>
 #include <SimpleMath.h>

@@ -114,7 +114,6 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                     XMStoreFloat4x4(&stairMatrix, scale * rotX * rotYMat * trans);
                     m_stairTransforms.push_back(stairMatrix);
 
-                    // 階段の横から落ちないように見えない壁を追加
                     float wallThickness = 0.2f;
                     float wallHeight = FLOOR_SPACING * 2.0f;
                     float wallY = yOffset + FLOOR_SPACING / 2.0f;
@@ -156,6 +155,25 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                     DirectX::BoundingBox floorBox(DirectX::XMFLOAT3(cx, FLOOR_HEIGHT + yOffset - 0.05f, cz),
                                                   DirectX::XMFLOAT3(halfSize, 0.05f, halfSize));
                     m_floorColliders.push_back(floorBox);
+
+                    // ゴールマスならエレベーターを生成して配置する
+                    if (tile == TILE_EXIT)
+                    {
+                        float rotY = 0.0f;
+                        // 通路側に開口部が向くように自動回転（向きを反転して正常化）
+                        if (y + 1 < m_height && m_grid3D[f][y + 1][x] != TILE_WALL)
+                            rotY = 180.0f;
+                        else if (y - 1 >= 0 && m_grid3D[f][y - 1][x] != TILE_WALL)
+                            rotY = 0.0f;
+                        else if (x + 1 < m_width && m_grid3D[f][y][x + 1] != TILE_WALL)
+                            rotY = -90.0f;
+                        else if (x - 1 >= 0 && m_grid3D[f][y][x - 1] != TILE_WALL)
+                            rotY = 90.0f;
+
+                        m_elevator = std::make_unique<Elevator>();
+                        m_elevator->Initialize(context, DirectX::SimpleMath::Vector3(cx, FLOOR_HEIGHT + yOffset, cz),
+                                               rotY);
+                    }
                 }
 
                 if (tile != TILE_WALL && !(tile >= TILE_STAIRS_N && tile <= TILE_STAIRS_W))
@@ -273,18 +291,14 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                           DirectX::SimpleMath::Vector3(0.0f, XMConvertToRadians(chosen.rotationY), 0.0f));
         m_shelves.push_back(std::move(shelf));
 
-        // アイテムのスポーン抽選
         if (rand() % 100 < ITEM_SPAWN_CHANCE)
         {
-            // アイテムのスポーンリスト
             std::vector<SpawnItemType> spawnList = {SpawnItemType::GoldenBar, SpawnItemType::UtahTeapot};
-
             SpawnItemType chosenItem = spawnList[rand() % spawnList.size()];
 
             DirectX::SimpleMath::Vector3 itemPos(pos.x, pos.y + ITEM_Y_OFFSET, pos.z);
             DirectX::SimpleMath::Vector3 itemRot(0.0f, XMConvertToRadians(chosen.rotationY + 90.0f), 0.0f);
 
-            // 選ばれたアイテムに応じて生成するオブジェクトを分ける
             if (chosenItem == SpawnItemType::GoldenBar)
             {
                 auto bar = std::make_unique<GoldenBarObject>();
@@ -324,7 +338,6 @@ void Stage::RenderWalls(GameContext& gameContext, const DirectX::XMFLOAT3& torch
         if (dx * dx + dz * dz > 40.0f * 40.0f)
             continue;
 
-        // カメラの背後（Z座標がマイナス）にある場合はスキップ
         DirectX::XMVECTOR posVec = DirectX::XMVectorSet(transform._41, transform._42, transform._43, 1.0f);
         if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < -4.0f)
             continue;
@@ -342,7 +355,6 @@ void Stage::RenderWalls(GameContext& gameContext, const DirectX::XMFLOAT3& torch
  * @param cameraPos カメラのワールド座標（カリングに使用）
  * @param view ビュー行列
  * @param proj プロジェクション行列
- * @param reflectionSRV 反射用のシェーダーリソースビュー
  */
 void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
                          const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
@@ -356,7 +368,6 @@ void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::
         if (dx * dx + dz * dz > 40.0f * 40.0f)
             continue;
 
-        // カメラの背後をスキップ
         DirectX::XMVECTOR posVec = DirectX::XMVectorSet(transform._41, transform._42, transform._43, 1.0f);
         if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < -4.0f)
             continue;
@@ -371,7 +382,6 @@ void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::
         if (dx * dx + dz * dz > 40.0f * 40.0f)
             continue;
 
-        // カメラの背後をスキップ
         DirectX::XMVECTOR posVec = DirectX::XMVectorSet(transform._41, transform._42, transform._43, 1.0f);
         if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < -4.0f)
             continue;
@@ -401,19 +411,17 @@ void Stage::RenderCeilings(Floor* ceiling, GameContext& gameContext, const Direc
         if (dx * dx + dz * dz > 40.0f * 40.0f)
             continue;
 
-        // カメラの背後をスキップ
         DirectX::XMVECTOR posVec = DirectX::XMVectorSet(transform._41, transform._42, transform._43, 1.0f);
         if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < -4.0f)
             continue;
 
-        ceiling->Render(gameContext, torchPos, {1, 1, 1}, 10.0f, cameraPos, view, proj, XMLoadFloat4x4(&transform),
-                        nullptr);
+        ceiling->Render(gameContext, torchPos, {1, 1, 1}, 10.0f, cameraPos, view, proj, XMLoadFloat4x4(&transform));
     }
 }
 
 /**
- * @brief ステージ上のオブジェクト（棚や金塊など）を描画します。
- * @param gameContext ゲーム全体の共有データ
+ * @brief ステージ上のオブジェクト（棚や金塊、エレベーターなど）を描画します。
+ * @param context ゲーム全体の共有データ
  * @param torchPos 光源（松明）のワールド座標
  * @param torchColor 光源（松明）のカラー
  * @param torchRange 光が届く範囲
@@ -428,7 +436,6 @@ void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& torchPo
 {
     int playerFloor = GetFloorIndex(cameraPos.y);
 
-    // 棚の描画
     for (auto it = m_shelves.begin(); it != m_shelves.end(); ++it)
     {
         DirectX::XMFLOAT3 pos = (*it)->GetCollider().Center;
@@ -437,8 +444,6 @@ void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& torchPo
         float dx = pos.x - cameraPos.x, dz = pos.z - cameraPos.z;
         if (dx * dx + dz * dz > 40.0f * 40.0f)
             continue;
-
-        // カメラの背後をスキップ
         DirectX::XMVECTOR posVec = DirectX::XMVectorSet(pos.x, pos.y, pos.z, 1.0f);
         if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < -2.0f)
             continue;
@@ -446,7 +451,6 @@ void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& torchPo
         (*it)->Render(context, torchPos, torchColor, torchRange, cameraPos, view, proj, showHitboxes);
     }
 
-    // 金塊の描画
     for (auto it = m_goldenBars.begin(); it != m_goldenBars.end(); ++it)
     {
         DirectX::XMFLOAT3 pos = (*it)->GetCollider().Center;
@@ -455,8 +459,6 @@ void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& torchPo
         float dx = pos.x - cameraPos.x, dz = pos.z - cameraPos.z;
         if (dx * dx + dz * dz > 40.0f * 40.0f)
             continue;
-
-        // カメラの背後をスキップ
         DirectX::XMVECTOR posVec = DirectX::XMVectorSet(pos.x, pos.y, pos.z, 1.0f);
         if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < -2.0f)
             continue;
@@ -464,7 +466,6 @@ void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& torchPo
         (*it)->Render(context, torchPos, torchColor, torchRange, cameraPos, view, proj, showHitboxes);
     }
 
-    // ティーポットの描画
     for (auto it = m_utahTeapots.begin(); it != m_utahTeapots.end(); ++it)
     {
         DirectX::XMFLOAT3 pos = (*it)->GetCollider().Center;
@@ -473,13 +474,16 @@ void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& torchPo
         float dx = pos.x - cameraPos.x, dz = pos.z - cameraPos.z;
         if (dx * dx + dz * dz > 40.0f * 40.0f)
             continue;
-
-        // カメラの背後をスキップ
         DirectX::XMVECTOR posVec = DirectX::XMVectorSet(pos.x, pos.y, pos.z, 1.0f);
         if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < -2.0f)
             continue;
 
         (*it)->Render(context, torchPos, torchColor, torchRange, cameraPos, view, proj, showHitboxes);
+    }
+
+    if (m_elevator)
+    {
+        m_elevator->Render(context, view, proj);
     }
 }
 
@@ -514,10 +518,16 @@ bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) cons
     {
         if (shelf->GetCollider().Intersects(playerSphere))
         {
-            // 棚も通常の壁と同じく、当たったら無条件でtrueを返すように変更（すり抜け防止）
             return true;
         }
     }
+
+    // ★追加: エレベーターの壁との当たり判定
+    if (m_elevator && m_elevator->CheckCollision(playerSphere))
+    {
+        return true;
+    }
+
     return false;
 }
 
@@ -632,6 +642,13 @@ bool Stage::RayCastWall(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3&
         if (box.Intersects(vStart, vDirNorm, dist) && dist < length)
             return true;
     }
+
+    // ★追加: エレベーターの壁とのレイキャスト判定
+    if (m_elevator && m_elevator->RayCast(start, end))
+    {
+        return true;
+    }
+
     return false;
 }
 

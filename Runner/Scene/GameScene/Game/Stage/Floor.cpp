@@ -1,33 +1,32 @@
 ﻿#include "pch.h"
 #include "Floor.h"
-#include "ResourceManager.h"
+#include "../ResourceManager.h"
 #include <d3dcompiler.h>
 
 #pragma comment(lib, "d3dcompiler.lib")
 
 using namespace DirectX::SimpleMath;
 
-Floor::Floor() 
-    : m_parallaxScale(0.03f)
-    , m_isCeiling(false)
+/**
+ * @brief Floorクラスのコンストラクタ。
+ */
+Floor::Floor() : m_parallaxScale(0.03f), m_isCeiling(false)
 {
 }
 
 /**
- * @brief 床または天井の初期化
+ * @brief 床（または天井）のモデルデータ、シェーダー、テクスチャを初期化します。
  * @param device リソースを生成するためのDirect3Dデバイス
  * @param context 描画命令を発行するためのデバイスコンテキスト
- * @param isCeiling trueの場合は天井モードとして初期化し、水たまりの表現を無効化します。
+ * @param isCeiling 天井として配置するかどうかのフラグ
  */
 void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool isCeiling)
 {
     (void)context;
     m_isCeiling = isCeiling;
-
-    float h = 0.01f; // 床の厚みを追加して重厚感を出す
+    float h = 0.01f;
 
     Vertex vertices[] = {
-        // 上面
         {Vector3(-2.0f, 0.0f, 2.0f), Vector2(0.0f, 0.0f), Vector3(0.0f, 1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f)},
         {Vector3(2.0f, 0.0f, 2.0f), Vector2(1.0f, 0.0f), Vector3(0.0f, 1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f)},
         {Vector3(-2.0f, 0.0f, -2.0f), Vector2(0.0f, 1.0f), Vector3(0.0f, 1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f)},
@@ -35,7 +34,6 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
         {Vector3(2.0f, 0.0f, 2.0f), Vector2(1.0f, 0.0f), Vector3(0.0f, 1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f)},
         {Vector3(2.0f, 0.0f, -2.0f), Vector2(1.0f, 1.0f), Vector3(0.0f, 1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f)},
 
-        // 前面
         {Vector3(-2.0f, 0.0f, -2.0f), Vector2(0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f), Vector3(1.0f, 0.0f, 0.0f)},
         {Vector3(2.0f, 0.0f, -2.0f), Vector2(1.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f), Vector3(1.0f, 0.0f, 0.0f)},
         {Vector3(-2.0f, -h, -2.0f), Vector2(0.0f, 1.0f), Vector3(0.0f, 0.0f, -1.0f), Vector3(1.0f, 0.0f, 0.0f)},
@@ -43,7 +41,6 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
         {Vector3(2.0f, 0.0f, -2.0f), Vector2(1.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f), Vector3(1.0f, 0.0f, 0.0f)},
         {Vector3(2.0f, -h, -2.0f), Vector2(1.0f, 1.0f), Vector3(0.0f, 0.0f, -1.0f), Vector3(1.0f, 0.0f, 0.0f)},
 
-        // 後面
         {Vector3(2.0f, 0.0f, 2.0f), Vector2(0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f)},
         {Vector3(-2.0f, 0.0f, 2.0f), Vector2(1.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f)},
         {Vector3(2.0f, -h, 2.0f), Vector2(0.0f, 1.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f)},
@@ -51,7 +48,6 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
         {Vector3(-2.0f, 0.0f, 2.0f), Vector2(1.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f)},
         {Vector3(-2.0f, -h, 2.0f), Vector2(1.0f, 1.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f)},
 
-        // 左面
         {Vector3(-2.0f, 0.0f, 2.0f), Vector2(0.0f, 0.0f), Vector3(-1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f)},
         {Vector3(-2.0f, 0.0f, -2.0f), Vector2(1.0f, 0.0f), Vector3(-1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f)},
         {Vector3(-2.0f, -h, 2.0f), Vector2(0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f)},
@@ -59,7 +55,6 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
         {Vector3(-2.0f, 0.0f, -2.0f), Vector2(1.0f, 0.0f), Vector3(-1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f)},
         {Vector3(-2.0f, -h, -2.0f), Vector2(1.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f)},
 
-        // 右面
         {Vector3(2.0f, 0.0f, -2.0f), Vector2(0.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f)},
         {Vector3(2.0f, 0.0f, 2.0f), Vector2(1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f)},
         {Vector3(2.0f, -h, -2.0f), Vector2(0.0f, 1.0f), Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f)},
@@ -85,14 +80,12 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
     device->CreateBuffer(&cbd, nullptr, m_lightCB.GetAddressOf());
 
     Microsoft::WRL::ComPtr<ID3DBlob> vsBlob, psBlob;
-    HRESULT hr = D3DReadFileToBlob(L"Resources/Shaders/ObjectVS.cso", vsBlob.GetAddressOf());
-    if (FAILED(hr))
+    if (FAILED(D3DReadFileToBlob(L"Resources/Shaders/ObjectVS.cso", vsBlob.GetAddressOf())))
         return;
     device->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr,
                                m_vertexShader.GetAddressOf());
 
-    hr = D3DReadFileToBlob(L"Resources/Shaders/FloorPS.cso", psBlob.GetAddressOf());
-    if (FAILED(hr))
+    if (FAILED(D3DReadFileToBlob(L"Resources/Shaders/FloorPS.cso", psBlob.GetAddressOf())))
         return;
     device->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr,
                               m_pixelShader.GetAddressOf());
@@ -114,8 +107,7 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
 }
 
 /**
- * @brief 床または天井を描画
- * 
+ * @brief 床を3D空間に描画します。
  * @param gameContext ゲーム全体の共有データ
  * @param torchPos 松明のワールド座標
  * @param torchColor 松明の光の色
@@ -124,11 +116,10 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
  * @param view ビュー行列
  * @param proj プロジェクション行列
  * @param world ワールド行列
- * @param reflectionSRV 動的に生成された反射テクスチャへのポインタ
  */
 void Floor::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                    float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
-                   DirectX::CXMMATRIX proj, DirectX::CXMMATRIX world, ID3D11ShaderResourceView* reflectionSRV)
+                   DirectX::CXMMATRIX proj, DirectX::CXMMATRIX world)
 {
     if (!m_vertexBuffer || !m_transformCB || !m_lightCB || !m_colorSRV || !m_normalSRV || !m_heightSRV || !m_aoSRV)
         return;
@@ -170,14 +161,12 @@ void Floor::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, 
     context->VSSetConstantBuffers(0, 1, m_transformCB.GetAddressOf());
 
     context->PSSetShader(m_pixelShader.Get(), nullptr, 0);
-    context->PSSetConstantBuffers(1, 1, m_lightCB.GetAddressOf());
 
-    ID3D11ShaderResourceView* srvs[] = {
-        m_colorSRV.Get(),
-        m_normalSRV.Get(),
-        m_heightSRV.Get(),
-        m_aoSRV.Get(),
-    };
+    // カメラの向き（View行列）を取得するため、ピクセルシェーダーにも TransformBuffer を渡す
+    ID3D11Buffer* psCbs[] = {m_transformCB.Get(), m_lightCB.Get()};
+    context->PSSetConstantBuffers(0, 2, psCbs);
+
+    ID3D11ShaderResourceView* srvs[] = {m_colorSRV.Get(), m_normalSRV.Get(), m_heightSRV.Get(), m_aoSRV.Get()};
     context->PSSetShaderResources(0, 4, srvs);
 
     auto sampler = gameContext.commonStates.LinearWrap();

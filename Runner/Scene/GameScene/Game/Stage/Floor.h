@@ -5,6 +5,7 @@
 #include <DirectXMath.h>
 #include <SimpleMath.h>
 
+// 床および天井の描画を管理するクラス
 class Floor
 {
 private:
@@ -42,14 +43,13 @@ public:
     // 描画処理
     void Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                 float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
-                DirectX::CXMMATRIX world, ID3D11ShaderResourceView* reflectionSRV = nullptr);
+                DirectX::CXMMATRIX world);
 
 private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_vertexBuffer;
     Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader;
     Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pixelShader;
     Microsoft::WRL::ComPtr<ID3D11InputLayout> m_inputLayout;
-
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_transformCB;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_lightCB;
 

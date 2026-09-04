@@ -1,6 +1,6 @@
 ﻿#include "pch.h"
 #include "Wall.h"
-#include "ResourceManager.h"
+#include "../ResourceManager.h"
 #include <d3dcompiler.h>
 
 #pragma comment(lib, "d3dcompiler.lib")
@@ -84,7 +84,6 @@ void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
     device->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr,
                               m_pixelShader.GetAddressOf());
 
-    //  テクスチャの読み込みを全て ResourceManager 経由する
     auto& rm = ResourceManager::GetInstance();
     m_colorSRV = rm.GetTexture(device, L"Resources/Textures/wall_diffuse.png");
     m_normalSRV = rm.GetTexture(device, L"Resources/Textures/wall_normal.png");
@@ -106,7 +105,7 @@ void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
  */
 void Wall::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                   float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
-                  DirectX::CXMMATRIX proj, DirectX::CXMMATRIX world, ID3D11ShaderResourceView* reflectionSRV)
+                  DirectX::CXMMATRIX proj, DirectX::CXMMATRIX world)
 {
     if (!m_colorSRV || !m_normalSRV || !m_heightSRV || !m_aoSRV)
         return;
@@ -151,12 +150,13 @@ void Wall::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, c
 
     context->PSSetShader(m_pixelShader.Get(), nullptr, 0);
 
-    ID3D11Buffer* psCbs[] = {m_lightCB.Get()};
-    context->PSSetConstantBuffers(1, 1, psCbs);
+    // カメラの向き（View行列）を取得するため、ピクセルシェーダーにも TransformBuffer を渡す
+    ID3D11Buffer* psCbs[] = {m_transformCB.Get(), m_lightCB.Get()};
+    context->PSSetConstantBuffers(0, 2, psCbs);
 
-    ID3D11ShaderResourceView* srvs[] = {m_colorSRV.Get(), m_normalSRV.Get(), m_heightSRV.Get(),
-                                        m_aoSRV.Get(),    m_dripSRV.Get(),   reflectionSRV};
-    context->PSSetShaderResources(0, 6, srvs);
+    ID3D11ShaderResourceView* srvs[] = {m_colorSRV.Get(), m_normalSRV.Get(), m_heightSRV.Get(), m_aoSRV.Get(),
+                                        m_dripSRV.Get()};
+    context->PSSetShaderResources(0, 5, srvs);
 
     auto sampler = gameContext.commonStates.LinearWrap();
     ID3D11SamplerState* samplers[] = {sampler};

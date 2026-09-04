@@ -1,7 +1,7 @@
 ﻿#pragma once
 #include "GameContext.h"
 #include "../Player/Player.h"
-#include "../Stage.h"
+#include "../Stage/Stage.h"
 #include "InteractUI.h"
 #include "MinimapUI.h"
 #include "StaminaUI.h"

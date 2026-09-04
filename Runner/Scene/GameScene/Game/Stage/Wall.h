@@ -17,7 +17,7 @@ public:
     // 描画処理
     void Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                 float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
-                DirectX::CXMMATRIX world, ID3D11ShaderResourceView* reflectionSRV = nullptr);
+                DirectX::CXMMATRIX world);
 
 private:
     struct Vertex
