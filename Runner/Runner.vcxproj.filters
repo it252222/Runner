@@ -4,8 +4,7 @@
     <Manifest Include="settings.manifest" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Game.cpp" />
-    <ClCompile Include="Main.cpp" />
+    <ClCompile Include="RunnerGame.cpp" />
     <ClCompile Include="pch.cpp" />
     <ClCompile Include="ImaseLib\DebugCamera.cpp">
       <Filter>Context</Filter>
@@ -14,9 +13,6 @@
       <Filter>Context</Filter>
     </ClCompile>
     <ClCompile Include="ImaseLib\DebugRenderer.cpp">
-      <Filter>Context</Filter>
-    </ClCompile>
-    <ClCompile Include="Common\DeviceResources.cpp">
       <Filter>Context</Filter>
     </ClCompile>
     <ClCompile Include="ImaseLib\GridFloor.cpp">
@@ -127,7 +123,7 @@
     <ClCompile Include="SettingsUI.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Game.h" />
+    <ClInclude Include="RunnerGame.h" />
     <ClInclude Include="GameContext.h" />
     <ClInclude Include="ImaseLib\SceneManager.h" />
     <ClInclude Include="pch.h" />
@@ -143,13 +139,7 @@
     <ClInclude Include="ImaseLib\DebugRenderer.h">
       <Filter>Context</Filter>
     </ClInclude>
-    <ClInclude Include="Common\DeviceResources.h">
-      <Filter>Context</Filter>
-    </ClInclude>
     <ClInclude Include="ImaseLib\GridFloor.h">
-      <Filter>ImaseLib</Filter>
-    </ClInclude>
-    <ClInclude Include="Common\StepTimer.h">
       <Filter>ImaseLib</Filter>
     </ClInclude>
     <ClInclude Include="Scene\BaseScene\BaseScene.h">

@@ -6,7 +6,7 @@
 #pragma comment(lib, "d3dcompiler.lib")
 
 /**
- * @brief 金塊オブジェクトを初期化し、共有リソースからモデルを読み込みます。
+ * @brief 金塊オブジェクトを初期化し、共有リソースからモデルを読み込む
  */
 void UtahTeapotObject::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 position,
                                   DirectX::SimpleMath::Vector3 rotation)

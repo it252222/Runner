@@ -24,6 +24,12 @@
 
 #include <CommonStates.h>   // CommonStates
 
+#include <Effects.h>
+#include <PrimitiveBatch.h>
+#include <VertexTypes.h>
+
+#include <SimpleMath.h>
+
 
 
 // クラス定義 =================================================================

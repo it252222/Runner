@@ -122,7 +122,6 @@ void PlayerAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, 
         }
     }
 
-    // ★分離描画を削除！EnemyAnimatorと同じくDrawSkinnedだけで一発描画します
     size_t nbones = m_model->bones.size();
     m_model->DrawSkinned(context, states, nbones, m_bone.get(), world, view, proj);
 }
