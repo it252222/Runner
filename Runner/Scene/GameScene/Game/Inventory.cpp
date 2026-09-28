@@ -1,5 +1,6 @@
 ﻿#include "pch.h"
 #include "Inventory.h"
+#include "InputManager.h"
 #include <Mouse.h>
 #include <cmath>
 
@@ -52,10 +53,10 @@ void Inventory::Update(GameContext& context)
 {
     float dt = static_cast<float>(context.timer.GetElapsedSeconds());
 
-    auto mouseState = Mouse::Get().GetState();
+    auto mouseState = InputManager::GetInstance().GetMouseState();
+    auto kbState = InputManager::GetInstance().GetKeyboardState();
     bool isLeftPressed = mouseState.leftButton;
     bool isRightPressed = mouseState.rightButton;
-    auto kbState = DirectX::Keyboard::Get().GetState();
 
     HWND hwnd = context.deviceResources.GetWindow();
     RECT clientRect;

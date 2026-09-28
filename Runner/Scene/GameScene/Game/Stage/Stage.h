@@ -49,9 +49,11 @@ public:
                      float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
                      DirectX::CXMMATRIX proj);
     void RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
-                      const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj);
+                      const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
+                      DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj);
     void RenderCeilings(Floor* ceiling, GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
-                        const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj);
+                        const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
+                        DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj);
     void RenderObjects(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                        float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
                        DirectX::CXMMATRIX proj, bool showHitboxes = false);

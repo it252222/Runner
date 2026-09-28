@@ -8,17 +8,20 @@
 //--------------------------------------------------------------------------------------
 #include "pch.h"
 #include "ResulutScene.h"
+#include "InputManager.h"
 
 using namespace DirectX;
 
 // 更新
 void ResulutScene::Update(Imase::ISceneController<SceneId>& sceneController, GameContext& gameContext)
 {
+    auto& keyboardTracker = InputManager::GetInstance().GetKeyboardTracker();
+
     sceneController;
 
 	Imase::DebugRenderer& debugRenderer = gameContext.debugRenderer;
 
-	if (gameContext.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Space))
+	if (keyboardTracker.IsKeyPressed(DirectX::Keyboard::Space))
 	{
         sceneController.RequestSwitch(SceneId::TitleScene);
 	}

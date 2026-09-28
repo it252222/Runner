@@ -9,6 +9,8 @@
 #include "pch.h"
 #include "StageEditorScene.h"
 
+#include "InputManager.h"
+
 using namespace DirectX;
 
 // 更新
@@ -16,11 +18,13 @@ void StageEditorScene::Update(Imase::ISceneController<SceneId>& sceneController,
 {
     sceneController;
 
+	auto& keyboardTracker = InputManager::GetInstance().GetKeyboardTracker();
+
 	Imase::DebugRenderer& debugRenderer = gameContext.debugRenderer;
 
 	m_stageEditor->Update(gameContext);
 
-	if (gameContext.keyboardTracker.pressed.Escape)
+	if (keyboardTracker.pressed.Escape)
     {
        sceneController.RequestSwitch(SceneId::TitleScene);
     }

@@ -4,6 +4,8 @@
 #include "AudioManager.h"
 #include <Mouse.h>
 
+#include "InputManager.h"
+
 using namespace DirectX;
 using namespace DirectX::SimpleMath;
 
@@ -48,9 +50,9 @@ void SettingsUI::Initialize(GameContext& context)
 void SettingsUI::ResetState()
 {
     m_state = State::Main;
-    m_prevLeftButton = Mouse::Get().GetState().leftButton;
+    m_prevLeftButton = InputManager::GetInstance().GetMouseState().leftButton;
 
-    // ★追加: 画面を開いた瞬間にマウスボタンが押されていたら、直後の「離す」操作を1回無視する
+    // 画面を開いた瞬間にマウスボタンが押されていたら、直後の「離す」操作を1回無視する
     m_ignoreNextRelease = m_prevLeftButton;
 }
 
@@ -62,7 +64,7 @@ void SettingsUI::ResetState()
  */
 SettingsUI::Result SettingsUI::Update(GameContext& context, bool inGame)
 {
-    auto mouseState = Mouse::Get().GetState();
+    auto mouseState = InputManager::GetInstance().GetMouseState();
     bool isLeftPressed = mouseState.leftButton;
     bool isLeftReleased = !isLeftPressed && m_prevLeftButton;
 

@@ -46,6 +46,8 @@ public:
         return DirectX::XMFLOAT3(m_position.x, m_position.y + FACE_HEIGHT_OFFSET, m_position.z);
     }
 
+    void SetPosition(const DirectX::XMFLOAT3& pos) { m_position = pos; };
+
 private:
     EnemyState m_state;           // 現在の状態
     DirectX::XMFLOAT3 m_position; // 現在座標

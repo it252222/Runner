@@ -104,6 +104,8 @@ public:
         return m_inventory;
     }
 
+    void SetPosition(const DirectX::XMFLOAT3& pos) { m_position = pos; };
+
 private:
     // 内部変数
     DirectX::XMFLOAT3 m_position;

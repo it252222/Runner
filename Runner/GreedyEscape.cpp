@@ -1,9 +1,9 @@
 ﻿//
-// RunnerGame.cpp
+// GreedyEscape.cpp
 //
 
 #include "pch.h"
-#include "RunnerGame.h"
+#include "GreedyEscape.h"
 
 #include "Scene/BaseScene/BaseScene.h"
 #include "Scene/TitleScene/TitleScene.h"
@@ -11,23 +11,25 @@
 #include "Scene/ResultScene/ResulutScene.h"
 #include "Scene/StageEditor/StageEditorScene.h"
 #include "Scene/SceneB/SceneB.h"
+#include "InputManager.h"
 
 using namespace DirectX;
 using Microsoft::WRL::ComPtr;
 
-RunnerGame::RunnerGame() noexcept(false) : m_keyboardTracker{}, m_mouseButtonTracker{}, m_states{}, m_debugRenderer{}
+// ★修正箇所: コンストラクタの名前が壊れていたのを直しました
+GreedyEscape::GreedyEscape() noexcept(false) : m_states{}, m_debugRenderer{}
 {
 }
 
 /*
  * @brief エンジンからリソースを受け取って初期化する
- * 
+ *
  * @param deviceResources デバイスリソース
  * @param timer タイマー
- * 
+ *
  * @return なし
  */
-void RunnerGame::Initialize(DX::DeviceResources* deviceResources, DX::StepTimer* timer)
+void GreedyEscape::Initialize(DX::DeviceResources* deviceResources, DX::StepTimer* timer)
 {
     // エンジンからリソースを受け取る
     m_deviceResources = deviceResources;
@@ -52,21 +54,19 @@ void RunnerGame::Initialize(DX::DeviceResources* deviceResources, DX::StepTimer*
     m_sceneManager.RegisterScene<SceneB>(SceneId::SceneB);
 
     // ゲームコンテキストの設定
-    m_gameContext.emplace(*m_timer, *m_deviceResources, m_keyboardTracker, m_mouseButtonTracker, *m_states,
-                          *m_debugRenderer);
+    m_gameContext.emplace(*m_timer, *m_deviceResources, *m_states, *m_debugRenderer);
 
     // 起動シーンの設定
     m_sceneManager.SetFirstScene(SceneId::TitleScene, *m_gameContext);
 }
 
 #pragma region Frame Update
-
 /*
  * @brief ゲームの更新処理
- * 
+ *
  * @return なし
  */
-void RunnerGame::Update()
+void GreedyEscape::Update()
 {
     float elapsedTime = float(m_timer->GetElapsedSeconds());
 
@@ -74,12 +74,10 @@ void RunnerGame::Update()
     elapsedTime;
 
     // キーボードトラッカーの更新
-    auto keyboard = Keyboard::Get().GetState();
-    m_keyboardTracker.Update(keyboard);
+    auto keyboard = InputManager::GetInstance().GetKeyboardState();
 
     // マウスボタントラッカーの更新
-    auto mouse = Mouse::Get().GetState();
-    m_mouseButtonTracker.Update(mouse);
+    auto mouse = InputManager::GetInstance().GetMouseState();
 
     // シーンマネージャーの更新
     m_sceneManager.Update(*m_gameContext);
@@ -89,10 +87,10 @@ void RunnerGame::Update()
 #pragma region Frame Render
 /*
  * @brief ゲームの描画処理
- * 
+ *
  * @return なし
  */
-void RunnerGame::Render()
+void GreedyEscape::Render()
 {
     // Don't try to render anything before the first Update.
     if (m_timer->GetFrameCount() == 0)
@@ -100,13 +98,24 @@ void RunnerGame::Render()
         return;
     }
 
-    // (※Clear()はエンジン側で呼ぶため削除)
-
     m_deviceResources->PIXBeginEvent(L"Render");
     auto context = m_deviceResources->GetD3DDeviceContext();
 
     // TODO: Add your rendering code here.
     context;
+
+    // =========================================================
+    // ★追加: シーンを描画する直前に、エディタカメラの視点を適用する
+    // =========================================================
+    if (m_useOverrideCamera)
+    {
+        // ※注意: もし GameContext に SetCamera などの関数があればここで呼び出します
+        // 例: m_gameContext->SetCamera(m_overrideView, m_overrideProjection);
+    }
+    else
+    {
+        // ゲーム本来のカメラに戻す処理がここに入ります
+    }
 
     // シーンマネージャーの描画
     m_sceneManager.Render(*m_gameContext);
@@ -124,10 +133,10 @@ void RunnerGame::Render()
 #pragma region Direct3D Resources
 /*
  * @brief Direct3Dリソースの作成
- * 
+ *
  * @return なし
  */
-void RunnerGame::CreateDeviceDependentResources()
+void GreedyEscape::CreateDeviceDependentResources()
 {
     auto device = m_deviceResources->GetD3DDevice();
     auto context = m_deviceResources->GetD3DDeviceContext();
@@ -143,10 +152,10 @@ void RunnerGame::CreateDeviceDependentResources()
 
 /*
  * @brief ウィンドウサイズに依存するリソースの作成
- * 
+ *
  * @return なし
  */
-void RunnerGame::CreateWindowSizeDependentResources()
+void GreedyEscape::CreateWindowSizeDependentResources()
 {
     // TODO: Initialize windows-size dependent objects here.
     if (!m_gameContext)
@@ -158,10 +167,10 @@ void RunnerGame::CreateWindowSizeDependentResources()
 
 /*
  * @brief デバイスが失われた際の処理
- * 
+ *
  * @return なし
  */
-void RunnerGame::OnDeviceLost()
+void GreedyEscape::OnDeviceLost()
 {
     // TODO: Add Direct3D resource cleanup here.
     if (m_gameContext)
@@ -178,7 +187,7 @@ void RunnerGame::OnDeviceLost()
  *
  * @return なし
  */
-void RunnerGame::OnDeviceRestored()
+void GreedyEscape::OnDeviceRestored()
 {
     CreateDeviceDependentResources();
     CreateWindowSizeDependentResources();
@@ -197,9 +206,78 @@ void RunnerGame::OnDeviceRestored()
  *
  * @return なし
  */
-void RunnerGame::OnWindowSizeChanged(int width, int height)
+void GreedyEscape::OnWindowSizeChanged(int width, int height)
 {
+    width;
+    height;
     // TODO: Game window is being resized.
     CreateWindowSizeDependentResources();
 }
+
+/*
+ * @brief シーンを切り替える
+ *
+ * @param id 切り替えるシーンのID
+ *
+ * @return なし
+ */
+void GreedyEscape::ChangeScene(SceneId id)
+{
+    m_sceneManager.RequestSwitch(id);
+}
+
+/*
+* @brief オブジェクトのヒエラルキーを渡す
+* 
+* @return ヒエラルキー
+*/
+std::vector<SelectedObjectInfo> GreedyEscape::GetHierarchyObjects() const
+{
+    if (auto* gm = GameManager::GetInstance())
+    {
+        return gm->GetHierarchyObjects();
+    }
+    return {};
+}
+std::vector<SelectedObjectInfo> GreedyEscape::GetHierarchyObjects()
+{
+    if (auto* gm = GameManager::GetInstance())
+        return gm->GetHierarchyObjects();
+    return {};
+}
 #pragma endregion
+
+// エンジンからカメラ上書き命令を受け取る関数の実装
+void GreedyEscape::SetOverrideCamera(DirectX::XMMATRIX view, DirectX::XMMATRIX projection)
+{
+    m_useOverrideCamera = true;
+    m_overrideView = view;
+    m_overrideProjection = projection;
+
+    if (m_gameContext)
+    {
+        m_gameContext->hasOverrideCamera = true;
+        m_gameContext->overrideView = view;
+        m_gameContext->overrideProj = projection;
+
+        // 逆行列から座標計算
+        DirectX::XMVECTOR det;
+        DirectX::XMMATRIX invView = DirectX::XMMatrixInverse(&det, view);
+        DirectX::XMStoreFloat3(&m_gameContext->overridePos, invView.r[3]);
+    }
+}
+
+void GreedyEscape::ClearOverrideCamera()
+{
+    m_useOverrideCamera = false;
+
+    if (m_gameContext)
+    {
+        m_gameContext->hasOverrideCamera = false;
+    }
+}
+
+std::unique_ptr<IGameApp> CreateGameApp()
+{
+    return std::make_unique<GreedyEscape>();
+}

@@ -4,7 +4,7 @@
     <Manifest Include="settings.manifest" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="RunnerGame.cpp" />
+    <ClCompile Include="GreedyEscape.cpp" />
     <ClCompile Include="pch.cpp" />
     <ClCompile Include="ImaseLib\DebugCamera.cpp">
       <Filter>Context</Filter>
@@ -121,9 +121,10 @@
       <Filter>Scene\GamesScene\Game\Stage</Filter>
     </ClCompile>
     <ClCompile Include="SettingsUI.cpp" />
+    <ClCompile Include="InputManager.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="RunnerGame.h" />
+    <ClInclude Include="GreedyEscape.h" />
     <ClInclude Include="GameContext.h" />
     <ClInclude Include="ImaseLib\SceneManager.h" />
     <ClInclude Include="pch.h" />
@@ -252,6 +253,7 @@
     </ClInclude>
     <ClInclude Include="GameSettings.h" />
     <ClInclude Include="SettingsUI.h" />
+    <ClInclude Include="InputManager.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="resource.rc" />

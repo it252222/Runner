@@ -1,8 +1,8 @@
 ﻿#include "pch.h"
 #include "Player.h"
 #include <cmath>
-#include <Mouse.h>
 #include <cstdlib>
+#include "InputManager.h"
 #include "../../../../AudioManager.h"
 
 using namespace DirectX;
@@ -96,8 +96,8 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     }
 
     // キーボードマウスの入力受け
-    auto state = DirectX::Keyboard::Get().GetState();
-    auto mouseState = Mouse::Get().GetState();
+    auto state = InputManager::GetInstance().GetKeyboardState();
+    auto mouseState = InputManager::GetInstance().GetMouseState();
     HWND hwnd = gameContext.deviceResources.GetWindow();
 
     // インベントリの処理
@@ -126,28 +126,42 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
             return;
         }
 
-        RECT rect;
-        GetClientRect(hwnd, &rect);
-        int centerX = (rect.right - rect.left) / 2;
-        int centerY = (rect.bottom - rect.top) / 2;
+        // escキーでマウスポインタを表示する
+        if (state.Escape)
+        {
+            while (ShowCursor(TRUE) < 0)
+                ;
+            m_inventory.Update(gameContext);
+            return;
+        }
 
-        // ポインタの場所
+        // エディタ向け対応：ImGuiのUIを触れるように、カーソルは常に表示しておく
+        while (ShowCursor(TRUE) < 0)
+            ;
+
+        // 前回のマウス座標を記憶
+        static int prevMouseX = mouseState.x;
+        static int prevMouseY = mouseState.y;
+
         if (justClosed)
         {
-            POINT pt = {centerX, centerY};
-            ClientToScreen(hwnd, &pt);
-            SetCursorPos(pt.x, pt.y);
+            // インベントリを閉じた直後は視点を飛ばさない
+            prevMouseX = mouseState.x;
+            prevMouseY = mouseState.y;
         }
         else
         {
-            mouseDx = float(mouseState.x - centerX);
-            mouseDy = float(mouseState.y - centerY);
-            POINT pt = {centerX, centerY};
-            ClientToScreen(hwnd, &pt);
-            SetCursorPos(pt.x, pt.y);
+            // エディタライクな操作：右クリックを押している間だけ視点を動かす
+            if (mouseState.rightButton)
+            {
+                mouseDx = float(mouseState.x - prevMouseX);
+                mouseDy = float(mouseState.y - prevMouseY);
+            }
         }
-        while (ShowCursor(FALSE) >= 0)
-            ;
+
+        // 次のフレームのために現在の座標を保存
+        prevMouseX = mouseState.x;
+        prevMouseY = mouseState.y;
     }
     else
     {

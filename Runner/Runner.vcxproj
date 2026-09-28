@@ -189,7 +189,8 @@
     <ClInclude Include="Animation.h" />
     <ClInclude Include="AudioManager.h" />
     <ClInclude Include="DirectXTK_Utilities\DebugDraw.h" />
-    <ClInclude Include="RunnerGame.h" />
+    <ClInclude Include="InputManager.h" />
+    <ClInclude Include="GreedyEscape.h" />
     <ClInclude Include="GameContext.h" />
     <ClInclude Include="ImaseLib\DebugCamera.h" />
     <ClInclude Include="ImaseLib\DebugRenderer.h" />
@@ -243,7 +244,8 @@
     </ClCompile>
     <ClCompile Include="AudioManager.cpp" />
     <ClCompile Include="DirectXTK_Utilities\DebugDraw.cpp" />
-    <ClCompile Include="RunnerGame.cpp" />
+    <ClCompile Include="InputManager.cpp" />
+    <ClCompile Include="GreedyEscape.cpp" />
     <ClCompile Include="ImaseLib\DebugCamera.cpp" />
     <ClCompile Include="ImaseLib\DebugRenderer.cpp" />
     <ClCompile Include="ImaseLib\GridFloor.cpp" />

@@ -4,15 +4,31 @@
 #include <nlohmann/json.hpp>
 #include <cstdlib>
 
+
 using namespace DirectX;
 
 std::vector<std::shared_ptr<Item>> GameManager::s_carriedItems;
+
+// 外部からアクセスするためのインスタンス実体
+GameManager* GameManager::s_instance = nullptr;
 
 /**
  * @brief コンストラクタ。
  */
 GameManager::GameManager() : m_currentMapIndex(0), m_isPlayerEscaped(false)
 {
+    s_instance = this; // アクティブなインスタンスとして登録
+}
+
+/**
+ * @brief デストラクタ。
+ */
+GameManager::~GameManager()
+{
+    if (s_instance == this)
+    {
+        s_instance = nullptr;
+    }
 }
 
 /**
@@ -21,7 +37,7 @@ GameManager::GameManager() : m_currentMapIndex(0), m_isPlayerEscaped(false)
  */
 void GameManager::Initialize(GameContext& gameContext)
 {
-    // ★追加: 新しいゲームを始める際に、前回のプレイで持ち越したアイテム情報をリセットする
+    // 新しいゲームを始める際に、前回のプレイで持ち越したアイテム情報をリセットする
     s_carriedItems.clear();
 
     LoadMapConfig("Resources/Map/MapConfig.json");
@@ -148,6 +164,12 @@ void GameManager::LoadMapConfig(const std::string& jsonPath)
  */
 void GameManager::Update(GameContext& gameContext)
 {
+    // ★ 修正: 自身がポーズ状態なら処理をスキップする
+    if (m_isPaused)
+    {
+        return;
+    }
+
     float dt = static_cast<float>(gameContext.timer.GetElapsedSeconds());
     auto state = DirectX::Keyboard::Get().GetState();
 
@@ -267,28 +289,53 @@ void GameManager::Update(GameContext& gameContext)
 void GameManager::Render(GameContext& gameContext)
 {
     auto context = gameContext.deviceResources.GetD3DDeviceContext();
-    auto size = gameContext.deviceResources.GetOutputSize();
-    float aspectRatio = static_cast<float>(size.right) / static_cast<float>(size.bottom);
-    XMMATRIX proj = XMMatrixPerspectiveFovLH(XMConvertToRadians(45.0f), aspectRatio, 0.1f, 100.0f);
 
-    DirectX::XMFLOAT3 cameraPos = m_player->GetCamera()->GetPosition();
-    XMMATRIX mainView = m_player->GetCamera()->GetViewMatrix();
-    Torch* torch = m_player->GetTorch();
-    DirectX::XMFLOAT3 torchPos = torch->GetPosition();
+    XMMATRIX proj;
+    XMMATRIX mainView;
+    DirectX::XMFLOAT3 cameraPos;
+    DirectX::XMFLOAT3 lightPos;
+    DirectX::XMFLOAT3 lightColor;
+    float lightRange;
+
+    // 外部からカメラ行列が設定されていればそれを使う
+    if (gameContext.hasOverrideCamera)
+    {
+        mainView = gameContext.overrideView;
+        proj = gameContext.overrideProj;
+        cameraPos = gameContext.overridePos;
+
+        // オーバーライド視点用の光
+        lightPos = m_overridePos;
+        lightColor = DirectX::XMFLOAT3(1.0f, 1.0f, 1.0f);
+        lightRange = 1000.0f;
+    }
+    else
+    {
+        // 通常のプレイヤーカメラを使う
+        auto size = gameContext.deviceResources.GetOutputSize();
+        float aspectRatio = static_cast<float>(size.right) / static_cast<float>(size.bottom);
+
+        proj = XMMatrixPerspectiveFovLH(XMConvertToRadians(45.0f), aspectRatio, 0.1f, 100.0f);
+        mainView = m_player->GetCamera()->GetViewMatrix();
+        cameraPos = m_player->GetCamera()->GetPosition();
+
+        Torch* torch = m_player->GetTorch();
+        lightPos = torch->GetPosition();
+        lightColor = torch->GetColor();
+        lightRange = torch->GetRange();
+    }
 
     int floorIdx = m_stage->GetFloorIndex(cameraPos.y);
 
     context->OMSetDepthStencilState(gameContext.commonStates.DepthDefault(), 0);
     context->RSSetState(gameContext.commonStates.CullNone());
 
-    m_stage->RenderWalls(gameContext, torchPos, torch->GetColor(), torch->GetRange(), cameraPos, mainView, proj);
-    torch->DrawDebug(mainView, proj);
+    m_stage->RenderWalls(gameContext, lightPos, lightColor, lightRange, cameraPos, mainView, proj);
 
-    m_stage->RenderFloors(m_floor.get(), gameContext, torchPos, cameraPos, mainView, proj);
-    m_stage->RenderCeilings(m_ceiling.get(), gameContext, torchPos, cameraPos, mainView, proj);
+    m_stage->RenderFloors(m_floor.get(), gameContext, lightPos, lightColor, lightRange, cameraPos, mainView, proj);
+    m_stage->RenderCeilings(m_ceiling.get(), gameContext, lightPos, lightColor, lightRange, cameraPos, mainView, proj);
 
-    m_stage->RenderObjects(gameContext, torchPos, torch->GetColor(), torch->GetRange(), cameraPos, mainView, proj,
-                           m_showHitboxes);
+    m_stage->RenderObjects(gameContext, lightPos, lightColor, lightRange, cameraPos, mainView, proj, m_showHitboxes);
 
     ID3D11ShaderResourceView* nullSRV = nullptr;
     context->PSSetShaderResources(4, 1, &nullSRV);
@@ -352,6 +399,74 @@ void GameManager::Render(GameContext& gameContext)
 }
 
 /**
+ * @brief 指定されたRayとステージ上のオブジェクトとの当たり判定を行います。
+ */
+bool GameManager::Raycast(const DirectX::XMFLOAT3& origin, const DirectX::XMFLOAT3& dir, float& outDist,
+                          std::string& outName, DirectX::XMFLOAT3& outPos)
+{
+    DirectX::XMVECTOR origVec = DirectX::XMLoadFloat3(&origin);
+    DirectX::XMVECTOR dirVec = DirectX::XMLoadFloat3(&dir);
+    float closestDist = FLT_MAX;
+    bool hasHit = false;
+
+    // 1. 金塊（GoldenBar）との当たり判定
+    for (const auto& bar : m_stage->m_goldenBars)
+    {
+        float dist = 0.0f;
+        if (bar->GetCollider().Intersects(origVec, dirVec, dist))
+        {
+            if (dist < closestDist)
+            {
+                closestDist = dist;
+                outName = "Golden Bar";
+                outPos = bar->GetCollider().Center;
+                hasHit = true;
+            }
+        }
+    }
+
+    // 2. ティーポットとの当たり判定
+    for (const auto& teapot : m_stage->m_utahTeapots)
+    {
+        float dist = 0.0f;
+        if (teapot->GetCollider().Intersects(origVec, dirVec, dist))
+        {
+            if (dist < closestDist)
+            {
+                closestDist = dist;
+                outName = "Utah Teapot";
+                outPos = teapot->GetCollider().Center;
+                hasHit = true;
+            }
+        }
+    }
+
+    // 3. 敵（Enemy）との当たり判定
+    for (const auto& enemy : m_enemies)
+    {
+        DirectX::BoundingSphere enemySphere(enemy->GetPosition(), 1.0f);
+        float dist = 0.0f;
+        if (enemySphere.Intersects(origVec, dirVec, dist))
+        {
+            if (dist < closestDist)
+            {
+                closestDist = dist;
+                outName = "Enemy";
+                outPos = enemy->GetPosition();
+                hasHit = true;
+            }
+        }
+    }
+
+    if (hasHit)
+    {
+        outDist = closestDist;
+        return true;
+    }
+    return false;
+}
+
+/**
  * @brief プレイヤーが死亡したかどうかを取得します。
  * @return プレイヤーが死亡している場合は true を返します。
  */
@@ -376,4 +491,108 @@ void GameManager::PrepareResultData()
 {
     if (m_player)
         s_carriedItems = m_player->GetInventory().GetItems();
+}
+
+std::vector<SelectedObjectInfo> GameManager::GetHierarchyObjects()
+{
+    std::vector<SelectedObjectInfo> result;
+
+    if (m_player)
+    {
+        SelectedObjectInfo info;
+        info.name = "Player";
+        info.position = m_player->GetPosition();
+
+        Player* playerPtr = m_player.get();
+        info.setPosition = [playerPtr](const DirectX::XMFLOAT3& pos) { playerPtr->SetPosition(pos); };
+        info.saveToFile = [this]() { SaveCurrentPlayerStart(); };
+
+        result.push_back(info);
+    }
+
+    for (size_t i = 0; i < m_enemies.size(); ++i)
+    {
+        SelectedObjectInfo info;
+        info.name = "Enemy " + std::to_string(i);
+        info.position = m_enemies[i]->GetPosition();
+
+        Enemy* enemyPtr = m_enemies[i].get();
+        info.setPosition = [enemyPtr](const DirectX::XMFLOAT3& pos) { enemyPtr->SetPosition(pos); };
+        info.saveToFile = [this, i]() { SaveEnemyStart(i); };
+
+        result.push_back(info);
+    }
+
+    if (m_stage)
+    {
+    }
+
+    return result;
+}
+
+void GameManager::SaveCurrentPlayerStart()
+{
+    if (m_mapDataList.empty() || !m_player)
+        return;
+
+    m_mapDataList[m_currentMapIndex].playerStart = m_player->GetPosition();
+    SaveMapConfig();
+}
+
+void GameManager::SaveEnemyStart(size_t index)
+{
+    if (m_mapDataList.empty() || index >= m_enemies.size())
+        return;
+
+    auto& mapData = m_mapDataList[m_currentMapIndex];
+    if (index >= mapData.enemies.size())
+        return;
+
+    mapData.enemies[index].startPos = m_enemies[index]->GetPosition();
+    SaveMapConfig();
+}
+
+void GameManager::SaveMapConfig()
+{
+    const std::string jsonPath = "Resources/Map/MapConfig.json";
+
+    std::ifstream inFile(jsonPath);
+    if (!inFile.is_open())
+        return;
+
+    nlohmann::json j;
+    inFile >> j;
+    inFile.close();
+
+    if (m_currentMapIndex < 0 || static_cast<size_t>(m_currentMapIndex) >= j["maps"].size())
+        return;
+
+    auto& mapObj = j["maps"][m_currentMapIndex];
+    const auto& mapData = m_mapDataList[m_currentMapIndex];
+
+    mapObj["playerStart"]["x"] = mapData.playerStart.x;
+    mapObj["playerStart"]["y"] = mapData.playerStart.y;
+    mapObj["playerStart"]["z"] = mapData.playerStart.z;
+
+    if (mapObj.contains("enemies"))
+    {
+        for (size_t i = 0; i < mapData.enemies.size() && i < mapObj["enemies"].size(); ++i)
+        {
+            mapObj["enemies"][i]["start"]["x"] = mapData.enemies[i].startPos.x;
+            mapObj["enemies"][i]["start"]["y"] = mapData.enemies[i].startPos.y;
+            mapObj["enemies"][i]["start"]["z"] = mapData.enemies[i].startPos.z;
+        }
+    }
+    else if (mapObj.contains("enemyStart") && !mapData.enemies.empty())
+    {
+        mapObj["enemyStart"]["x"] = mapData.enemies[0].startPos.x;
+        mapObj["enemyStart"]["y"] = mapData.enemies[0].startPos.y;
+        mapObj["enemyStart"]["z"] = mapData.enemies[0].startPos.z;
+    }
+
+    std::ofstream outFile(jsonPath);
+    if (outFile.is_open())
+    {
+        outFile << j.dump(4);
+    }
 }

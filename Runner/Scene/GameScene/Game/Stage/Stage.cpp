@@ -20,7 +20,7 @@ Stage::Stage()
 /**
  * @brief CSVファイルからマップデータを読み込み、ステージの3Dグリッドとコライダーを構築し、アイテムを配置します。
  * @param context ゲーム全体の共有データ
- * @param csvPaths 読み込むマップデータのCSVファイルパスのリスト（階層順）
+ * @param csvPaths 読み込むマップデータのCSVファイルパスのリスト
  */
 void Stage::Initialize(GameContext& context, const std::vector<std::string>& csvPaths)
 {
@@ -355,7 +355,8 @@ void Stage::RenderWalls(GameContext& gameContext, const DirectX::XMFLOAT3& torch
  * @param proj プロジェクション行列
  */
 void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
-                         const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
+                         const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
+                         DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
 {
     int playerFloor = GetFloorIndex(cameraPos.y);
     for (const auto& transform : m_floorTransforms)
@@ -370,7 +371,7 @@ void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::
         if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < -4.0f)
             continue;
 
-        floor->Render(gameContext, torchPos, {1, 1, 1}, 10.0f, cameraPos, view, proj, XMLoadFloat4x4(&transform));
+        floor->Render(gameContext, torchPos, torchColor, torchRange, cameraPos, view, proj, XMLoadFloat4x4(&transform));
     }
     for (const auto& transform : m_stairTransforms)
     {
@@ -384,7 +385,7 @@ void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::
         if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < -4.0f)
             continue;
 
-        floor->Render(gameContext, torchPos, {1, 1, 1}, 10.0f, cameraPos, view, proj, XMLoadFloat4x4(&transform));
+        floor->Render(gameContext, torchPos, torchColor, torchRange, cameraPos, view, proj, XMLoadFloat4x4(&transform));
     }
 }
 
@@ -398,7 +399,8 @@ void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::
  * @param proj プロジェクション行列
  */
 void Stage::RenderCeilings(Floor* ceiling, GameContext& gameContext, const DirectX::XMFLOAT3& torchPos,
-                           const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
+                           const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
+                           DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
 {
     int playerFloor = GetFloorIndex(cameraPos.y);
     for (const auto& transform : m_ceilingTransforms)
@@ -413,7 +415,7 @@ void Stage::RenderCeilings(Floor* ceiling, GameContext& gameContext, const Direc
         if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < -4.0f)
             continue;
 
-        ceiling->Render(gameContext, torchPos, {1, 1, 1}, 10.0f, cameraPos, view, proj, XMLoadFloat4x4(&transform));
+        ceiling->Render(gameContext, torchPos, torchColor, torchRange, cameraPos, view, proj, XMLoadFloat4x4(&transform));
     }
 }
 

@@ -15,15 +15,47 @@
 #include "TextRenderer.h"
 #include <SpriteBatch.h>
 #include "../../../SettingsUI.h"
+#include "EditorSelection.h"
 
 class GameManager
 {
 public:
+    // ★ 外部からアクティブなインスタンスへアクセスするための窓口
+    static GameManager* GetInstance()
+    {
+        return s_instance;
+    }
+
     GameManager();
+    ~GameManager(); // デストラクタを追加
 
     void Initialize(GameContext& gameContext);
     void Update(GameContext& gameContext);
+
+    // 引数を追加（デフォルト引数 = nullptr を指定）
     void Render(GameContext& gameContext);
+
+    // 外部からゲームを操作するための純粋なAPI
+    void SetPaused(bool paused)
+    {
+        m_isPaused = paused;
+    }
+
+    void SetOverrideCamera(DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, DirectX::XMFLOAT3 pos)
+    {
+        m_overrideView = view;
+        m_overrideProj = proj;
+        m_overridePos = pos;
+        m_hasOverrideCamera = true;
+    }
+
+    void ClearOverrideCamera()
+    {
+        m_hasOverrideCamera = false;
+    }
+
+    bool Raycast(const DirectX::XMFLOAT3& origin, const DirectX::XMFLOAT3& dir, float& outDist, std::string& outName,
+                 DirectX::XMFLOAT3& outPos);
 
     bool GetIsPlayerDead() const;
     bool GetIsPlayerEscaped() const;
@@ -33,8 +65,12 @@ public:
         return m_returnToTitle;
     }
 
+    std::vector<SelectedObjectInfo> GetHierarchyObjects();
+
     static std::vector<std::shared_ptr<Item>> s_carriedItems;
     void PrepareResultData();
+
+    std::vector<SelectedObjectInfo> GetHierarchyObjects() const;
 
 private:
     void LoadMapConfig(const std::string& jsonPath);
@@ -74,4 +110,15 @@ private:
     bool m_isSettingsOpen = false;
     bool m_prevEsc = false;
     bool m_returnToTitle = false;
+
+    static GameManager* s_instance;
+    bool m_isPaused = false;
+    bool m_hasOverrideCamera = false;
+    DirectX::XMMATRIX m_overrideView = DirectX::XMMatrixIdentity();
+    DirectX::XMMATRIX m_overrideProj = DirectX::XMMatrixIdentity();
+    DirectX::XMFLOAT3 m_overridePos = {0, 0, 0};
+
+    void SaveCurrentPlayerStart();
+    void SaveEnemyStart(size_t index);
+    void SaveMapConfig();
 };

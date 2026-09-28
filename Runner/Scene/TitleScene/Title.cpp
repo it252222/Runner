@@ -1,7 +1,6 @@
 ﻿#include "pch.h"
 #include "Title.h"
-#include <Keyboard.h>
-#include <Mouse.h>
+#include "InputManager.h"
 #include <cmath>
 #include <algorithm>
 
@@ -15,6 +14,8 @@ using namespace DirectX::SimpleMath;
  */
 void Title::Initialize(GameContext& context, TextRenderer* textRenderer)
 {
+    textRenderer;
+
     auto device = context.deviceResources.GetD3DDevice();
     auto context3D = context.deviceResources.GetD3DDeviceContext();
 
@@ -101,14 +102,18 @@ void Title::Update(GameContext& context)
         return;
     }
 
-    auto mouse = Mouse::Get().GetState();
+auto mouse = InputManager::GetInstance().GetMouseState();
+    auto& kbTracker = InputManager::GetInstance().GetKeyboardTracker();
 
-    bool upPressed = (context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Up) ||
-                      context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::W));
-    bool downPressed = (context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Down) ||
-                        context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::S));
-    bool enterPressed = (context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Enter) ||
-                         context.keyboardTracker.IsKeyPressed(DirectX::Keyboard::Space));
+    bool upPressed = 
+        (   kbTracker.IsKeyPressed(DirectX::Keyboard::Up) || 
+            kbTracker.IsKeyPressed(DirectX::Keyboard::W));
+    bool downPressed =
+        (   kbTracker.IsKeyPressed(DirectX::Keyboard::Down) || 
+            kbTracker.IsKeyPressed(DirectX::Keyboard::S));
+    bool enterPressed =
+        (   kbTracker.IsKeyPressed(DirectX::Keyboard::Enter) || 
+            kbTracker.IsKeyPressed(DirectX::Keyboard::Space));
 
     if (upPressed && !m_prevUp)
     {
@@ -133,8 +138,8 @@ void Title::Update(GameContext& context)
     float screenW = static_cast<float>(size.right - size.left);
     float screenH = static_cast<float>(size.bottom - size.top);
 
-    int mouseX = static_cast<int>(mouse.x * (screenW / clientW));
-    int mouseY = static_cast<int>(mouse.y * (screenH / clientH));
+    int mouseX = mouse.x;
+    int mouseY = mouse.y;
 
     if (mouseY != m_prevMouseY)
     {

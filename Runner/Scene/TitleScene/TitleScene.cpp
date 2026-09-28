@@ -11,6 +11,7 @@
 #include "TextRenderer.h"
 #include "../GameScene/Game/ResourceManager.h"
 #include "../GameScene/Game/Stage/Stage.h"
+#include "EngineRenderState.h"
 
 using namespace DirectX;
 

@@ -21,22 +21,28 @@
 // 各シーンに渡す共通リソースを記述してください
 struct GameContext
 {
-	// ステップタイマー
-	DX::StepTimer& timer;
+    // ステップタイマー
+    DX::StepTimer& timer;
 
-	// デバイスリソース
-	DX::DeviceResources& deviceResources;
+    // デバイスリソース
+    DX::DeviceResources& deviceResources;
 
-	// キーボードステートトラッカー
-	DirectX::Keyboard::KeyboardStateTracker& keyboardTracker;
+    //// キーボードステートトラッカー
+    // DirectX::Keyboard::KeyboardStateTracker& keyboardTracker;
 
-	// マウスステートトラッカー
-	DirectX::Mouse::ButtonStateTracker& mouseButtonTracker;
+    //// マウスステートトラッカー
+    // DirectX::Mouse::ButtonStateTracker& mouseButtonTracker;
 
-	// コモンステート
-	DirectX::CommonStates& commonStates;
+    // コモンステート
+    DirectX::CommonStates& commonStates;
 
-	// デバッグ用の描画セット
-	Imase::DebugRenderer& debugRenderer;
+    // デバッグ用の描画セット
+    Imase::DebugRenderer& debugRenderer;
+
+    // オーバーライドカメラ情報
+    bool hasOverrideCamera = false;
+    DirectX::XMMATRIX overrideView = DirectX::XMMatrixIdentity();
+    DirectX::XMMATRIX overrideProj = DirectX::XMMatrixIdentity();
+    DirectX::XMFLOAT3 overridePos = {0, 0, 0};
 };
 
