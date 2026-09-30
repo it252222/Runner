@@ -7,11 +7,12 @@
 #include "../Effect/EffectManager.h"
 #include "Camera.h"
 #include "PlayerAnimator.h"
+#include "Engine/Component/ComponentOwner.h" 
 #include <memory>
 #include <DirectXMath.h>
 #include <DirectXCollision.h>
 
-class Player
+class Player : public ComponentOwner
 {
 private:
     // 定数パラメーター
@@ -104,14 +105,23 @@ public:
         return m_inventory;
     }
 
-    void SetPosition(const DirectX::XMFLOAT3& pos) { m_position = pos; };
+    void SetPosition(const DirectX::XMFLOAT3& pos)
+    {
+        m_position = pos;
+    };
+
+    // エフェクトへのアクセサ
+    EffectManager* GetEffectManager() const
+    {
+        return m_effectManager.get();
+    }
 
 private:
     // 内部変数
     DirectX::XMFLOAT3 m_position;
     DirectX::XMFLOAT3 m_velocity;
-    float m_radius;
     float m_height;
+    float m_radius;
 
     std::unique_ptr<Camera> m_camera;
     std::unique_ptr<Torch> m_torch;
@@ -120,6 +130,7 @@ private:
     bool m_prevTabState = false;
 
     bool m_prevF5 = false;
+    bool m_prevF = false;
 
     std::unique_ptr<EffectManager> m_effectManager;
 

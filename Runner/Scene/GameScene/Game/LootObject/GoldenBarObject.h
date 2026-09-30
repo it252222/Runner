@@ -1,28 +1,30 @@
 ﻿#pragma once
 #include "pch.h"
 #include "GameContext.h"
-#include <DirectXCollision.h>
+#include "Engine/Component/GameObject.h"
+#include "Engine/Component/SphereColliderComponent.h" // コンポーネントを使うためにインクルード
 #include <wrl/client.h>
 #include <memory>
 #include <GeometricPrimitive.h>
 
-class GoldenBarObject
+// GameObject を継承させる
+class GoldenBarObject : public GameObject
 {
 public:
+    // コンストラクタで名前を設定
+    GoldenBarObject(const std::string& name = "GoldenBar") : GameObject(name)
+    {
+    }
+
     void Initialize(GameContext& context, DirectX::SimpleMath::Vector3 position,
                     DirectX::SimpleMath::Vector3 rotation = DirectX::SimpleMath::Vector3::Zero);
+
     void Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
-                float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, bool showHitboxes = false);
-    const DirectX::BoundingSphere& GetCollider() const
-    {
-        return m_collider;
-    }
+                float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
+                bool showHitboxes = false);
 
 private:
     std::shared_ptr<DirectX::Model> m_model;
-    DirectX::SimpleMath::Vector3 m_position;
-    DirectX::SimpleMath::Vector3 m_rotation;
-    DirectX::BoundingSphere m_collider;
 
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_texture;
     Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader;

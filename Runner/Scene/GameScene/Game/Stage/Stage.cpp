@@ -7,6 +7,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <algorithm>
+#include "Engine/Component/SphereColliderComponent.h"
+#include "Engine/System/PrefabManager.h"
 
 using namespace DirectX;
 
@@ -265,10 +267,13 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
     }
 
     m_shelves.clear();
-    m_goldenBars.clear();
-    m_utahTeapots.clear();
+    m_dynamicObjects.clear();
 
     int totalShelvesToSpawn = MAX_SHELVES * m_depth;
+
+    // オブジェクトの連番をつけるためのカウンタ
+    int goldenBarCount = 0;
+    int utahTeapotCount = 0;
 
     for (int i = 0; i < totalShelvesToSpawn; ++i)
     {
@@ -297,17 +302,21 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
             DirectX::SimpleMath::Vector3 itemPos(pos.x, pos.y + ITEM_Y_OFFSET, pos.z);
             DirectX::SimpleMath::Vector3 itemRot(0.0f, XMConvertToRadians(chosen.rotationY + 90.0f), 0.0f);
 
-            if (chosenItem == SpawnItemType::GoldenBar)
+            if (chosenItem == SpawnItemType::GoldenBar) // 金塊を拾った場合
             {
-                auto bar = std::make_unique<GoldenBarObject>();
-                bar->Initialize(context, itemPos, itemRot);
-                m_goldenBars.push_back(std::move(bar));
+                if (auto prefab = PrefabManager::GetInstance().Instantiate(context, "Golden Bar", itemPos))
+                {
+                    prefab->SetRotation(itemRot);
+                    m_dynamicObjects.push_back(std::move(prefab));
+                }
             }
-            else if (chosenItem == SpawnItemType::UtahTeapot)
+            else if (chosenItem == SpawnItemType::UtahTeapot) // ティーポットを拾った場合
             {
-                auto teapot = std::make_unique<UtahTeapotObject>();
-                teapot->Initialize(context, itemPos, itemRot);
-                m_utahTeapots.push_back(std::move(teapot));
+                if (auto prefab = PrefabManager::GetInstance().Instantiate(context, "Utah_Teapot", itemPos))
+                {
+                    prefab->SetRotation(itemRot);
+                    m_dynamicObjects.push_back(std::move(prefab));
+                }
             }
         }
     }
@@ -415,7 +424,8 @@ void Stage::RenderCeilings(Floor* ceiling, GameContext& gameContext, const Direc
         if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < -4.0f)
             continue;
 
-        ceiling->Render(gameContext, torchPos, torchColor, torchRange, cameraPos, view, proj, XMLoadFloat4x4(&transform));
+        ceiling->Render(gameContext, torchPos, torchColor, torchRange, cameraPos, view, proj,
+                        XMLoadFloat4x4(&transform));
     }
 }
 
@@ -450,10 +460,10 @@ void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& torchPo
 
         (*it)->Render(context, torchPos, torchColor, torchRange, cameraPos, view, proj, showHitboxes);
     }
-
-    for (auto it = m_goldenBars.begin(); it != m_goldenBars.end(); ++it)
+    // アイテムの描画判定
+    for (auto& obj : m_dynamicObjects)
     {
-        DirectX::XMFLOAT3 pos = (*it)->GetCollider().Center;
+        DirectX::XMFLOAT3 pos = obj->GetPosition();
         if (std::abs(GetFloorIndex(pos.y) - playerFloor) > 1)
             continue;
         float dx = pos.x - cameraPos.x, dz = pos.z - cameraPos.z;
@@ -463,22 +473,7 @@ void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& torchPo
         if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < -2.0f)
             continue;
 
-        (*it)->Render(context, torchPos, torchColor, torchRange, cameraPos, view, proj, showHitboxes);
-    }
-
-    for (auto it = m_utahTeapots.begin(); it != m_utahTeapots.end(); ++it)
-    {
-        DirectX::XMFLOAT3 pos = (*it)->GetCollider().Center;
-        if (std::abs(GetFloorIndex(pos.y) - playerFloor) > 1)
-            continue;
-        float dx = pos.x - cameraPos.x, dz = pos.z - cameraPos.z;
-        if (dx * dx + dz * dz > 40.0f * 40.0f)
-            continue;
-        DirectX::XMVECTOR posVec = DirectX::XMVectorSet(pos.x, pos.y, pos.z, 1.0f);
-        if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < -2.0f)
-            continue;
-
-        (*it)->Render(context, torchPos, torchColor, torchRange, cameraPos, view, proj, showHitboxes);
+        obj->Render(context, torchPos, torchColor, torchRange, cameraPos, view, proj, showHitboxes);
     }
 
     if (m_elevator)
@@ -689,7 +684,7 @@ int Stage::GetTile(int floorIdx, int x, int y) const
 bool Stage::IsWallForEnemy(int floorIdx, int x, int y) const
 {
     int tile = GetTile(floorIdx, x, y);
-    // ★修正: 出口（エレベーター）も敵にとっての壁（進入不可）として扱う
+    // 出口（エレベーター）も敵にとっての壁（進入不可）として扱う
     return tile == TILE_WALL || tile == TILE_EXIT || tile == -1;
 }
 

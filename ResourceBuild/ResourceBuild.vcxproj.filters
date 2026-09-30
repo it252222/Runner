@@ -28,4 +28,15 @@
       <Filter>Textures</Filter>
     </Image>
   </ItemGroup>
+  <ItemGroup>
+    <MeshContentTask Include="Textures\Door.obj">
+      <Filter>Textures</Filter>
+    </MeshContentTask>
+    <MeshContentTask Include="Textures\DoorOut.obj">
+      <Filter>Textures</Filter>
+    </MeshContentTask>
+    <MeshContentTask Include="Textures\Fuse.obj">
+      <Filter>Textures</Filter>
+    </MeshContentTask>
+  </ItemGroup>
 </Project>

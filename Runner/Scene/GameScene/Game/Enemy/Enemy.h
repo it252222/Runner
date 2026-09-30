@@ -3,6 +3,7 @@
 #include "../Player/Player.h"
 #include "../Stage/Stage.h"
 #include "EnemyAnimator.h"
+#include "Engine/Component/ComponentOwner.h"
 #include <vector>
 #include <queue>
 #include <unordered_map>
@@ -15,7 +16,7 @@ enum class EnemyState
     Chase       // プレイヤーを追跡
 };
 
-class Enemy // 敵キャラクターのAIおよび制御クラス
+class Enemy : public ComponentOwner // 敵キャラクターのAIおよび制御クラス
 {
 private:
     // 定数パラメーター（調整用）
@@ -34,9 +35,6 @@ public:
     void Update(GameContext& context, const Stage* stage, const Player* player);
     void Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, bool showHitboxes = false);
 
-    // 巡回ルートの設定（互換性のため残しますが、内部では無視してランダム巡回します）
-    void SetCheckpoints(const std::vector<DirectX::XMFLOAT3>& points);
-
     DirectX::XMFLOAT3 GetPosition() const
     {
         return m_position;
@@ -46,7 +44,10 @@ public:
         return DirectX::XMFLOAT3(m_position.x, m_position.y + FACE_HEIGHT_OFFSET, m_position.z);
     }
 
-    void SetPosition(const DirectX::XMFLOAT3& pos) { m_position = pos; };
+    void SetPosition(const DirectX::XMFLOAT3& pos)
+    {
+        m_position = pos;
+    };
 
 private:
     EnemyState m_state;           // 現在の状態
@@ -67,9 +68,9 @@ private:
     DirectX::XMFLOAT3 m_lastKnownPlayerPos; // 最後に確認したプレイヤーの座標
     float m_loseTimer;                      // プレイヤーを見失ってからの経過時間
 
-    std::vector<DirectX::XMFLOAT3> m_currentPath; // 現在の移動経路（A*結果）
+    std::vector<DirectX::XMFLOAT3> m_currentPath; // 現在の移動経路
 
-    // ★追加: マップ内からランダムな目的地を決定する
+    // マップ内からランダムな目的地を決定する
     void ChooseRandomPatrolTarget(const Stage* stage);
 
     std::vector<DirectX::XMFLOAT3> CalculatePath(DirectX::XMFLOAT3 start, DirectX::XMFLOAT3 goal, const Stage* stage);

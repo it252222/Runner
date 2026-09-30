@@ -1,23 +1,24 @@
 ﻿#include "pch.h"
 #include "UtahTeapotObject.h"
-#include "../ResourceManager.h"
+#include "Engine/System/ResourceManager.h"
 #include <Effects.h>
 #include <d3dcompiler.h>
 #pragma comment(lib, "d3dcompiler.lib")
 
 /**
- * @brief 金塊オブジェクトを初期化し、共有リソースからモデルを読み込む
+ * @brief ティーポットオブジェクトを初期化し、共有リソースからモデルを読み込む
  */
 void UtahTeapotObject::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 position,
                                   DirectX::SimpleMath::Vector3 rotation)
 {
+    // 基底クラスの座標と回転を設定
     m_position = position;
     m_rotation = rotation;
 
-    DirectX::SimpleMath::Vector3 colliderCenter = position;
-    colliderCenter.y += 0.2f;
-
-    m_collider = DirectX::BoundingSphere(colliderCenter, 0.35f);
+    // コンポーネントを追加する
+    auto* collider = AddComponent<SphereColliderComponent>();
+    collider->radius = 0.35f;
+    collider->offset = {0.0f, 0.2f, 0.0f};
 
     auto device = context.deviceResources.GetD3DDevice();
     DirectX::EffectFactory fx(device);
@@ -66,12 +67,10 @@ void UtahTeapotObject::Initialize(GameContext& context, DirectX::SimpleMath::Vec
 }
 
 /**
- * @brief 金塊オブジェクトを3D空間に描画します。
+ * @brief ティーポットオブジェクトを3D空間に描画します。
  */
-void UtahTeapotObject::Render
-(
-    GameContext& context, const DirectX::XMFLOAT3& torchPos,
-    const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
+void UtahTeapotObject::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos,
+                              const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
                               DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, bool showHitboxes)
 {
     if (m_model)
@@ -130,11 +129,18 @@ void UtahTeapotObject::Render
                       });
     }
 
+    // コンポーネントからコライダーを取得してデバッグ描画する
     if (showHitboxes && m_debugSphere)
     {
-        auto debugWorld = DirectX::SimpleMath::Matrix::CreateScale(m_collider.Radius * 2.0f) *
-                          DirectX::SimpleMath::Matrix::CreateTranslation(m_collider.Center);
+        auto* collider = GetComponent<SphereColliderComponent>();
+        if (collider && collider->enabled)
+        {
+            DirectX::BoundingSphere sphere = collider->GetWorldSphere(m_position);
 
-        m_debugSphere->Draw(debugWorld, view, proj, DirectX::Colors::Yellow, nullptr, true);
+            auto debugWorld = DirectX::SimpleMath::Matrix::CreateScale(sphere.Radius * 2.0f) *
+                              DirectX::SimpleMath::Matrix::CreateTranslation(sphere.Center);
+
+            m_debugSphere->Draw(debugWorld, view, proj, DirectX::Colors::Yellow, nullptr, true);
+        }
     }
 }

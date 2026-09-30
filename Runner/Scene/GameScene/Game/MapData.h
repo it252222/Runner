@@ -18,8 +18,15 @@ struct EnemyData
 struct MapData
 {
     std::string name;                  // マップの名称
-    std::vector<std::string> csvPaths; // 複数の階層（1F, 2F...）のCSVファイルパスのリスト
+    std::vector<std::string> csvPaths; // 複数の階層のCSVファイルパスのリスト
     DirectX::XMFLOAT3 playerStart;     // プレイヤーの初期配置座標
     float playerStartYaw;              // プレイヤーの初期の向き（度数法）
     std::vector<EnemyData> enemies;    // マップ内に存在するすべての敵のリスト
+
+    struct PrefabSpawnInfo
+    {
+        std::string name;
+        DirectX::XMFLOAT3 position;
+    };
+    std::vector<PrefabSpawnInfo> prefabs;
 };

@@ -4,6 +4,11 @@
 #include <cstdlib>
 #include "InputManager.h"
 #include "../../../../AudioManager.h"
+#include "EditorSelection.h"
+#include "Engine/Component/SphereColliderComponent.h"
+#include "../GameManager.h"
+#include "Scene/GameScene/Game/Component/ItemComponent.h"
+#include "Scene/GameScene/Game/Component/DoorComponent.h" // ★追加: DoorComponent のインクルード（パスはプロジェクトに合わせて調整してください）
 
 using namespace DirectX;
 
@@ -11,7 +16,12 @@ Player::Player()
     : m_position(0, 0, 0), m_velocity(0, 0, 0), m_radius(0.4f), m_height(1.6f), m_interactTargetPos(0.0f, 0.0f, 0.0f),
       m_stamina(MAX_STAMINA), m_isDashing(false), m_isExhausted(false)
 {
+    // デフォルトの球コライダーをコンポーネントとしてアタッチしておく
+    auto* col = AddComponent<SphereColliderComponent>();
+    col->offset = DirectX::XMFLOAT3(0.0f, m_radius, 0.0f);
+    col->radius = m_radius;
 }
+
 Player::~Player()
 {
     while (ShowCursor(TRUE) < 0)
@@ -45,7 +55,7 @@ void Player::Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos, fl
     m_effectManager->Initialize(gameContext.deviceResources.GetD3DDevice(),
                                 gameContext.deviceResources.GetD3DDeviceContext());
 
-    // ★追加: プレイヤーアニメーターの初期化
+    // プレイヤーアニメーターの初期化
     m_animator.Initialize(gameContext.deviceResources.GetD3DDevice(),
                           gameContext.deviceResources.GetD3DDeviceContext());
 
@@ -68,7 +78,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     if (m_isDying)
     {
         m_deathTimer += dt;
-        // カメラのジャンプすケアをつける
+        // カメラのジャンプスケアをつける
         m_camera->UpdateJumpScare(dt, m_position, m_height, m_enemyFacePos, m_deathTimer, JUMP_SCARE_DURATION);
 
         XMVECTOR torchOffset = XMVectorSet(0.3f, m_height * 0.7f, 1.0f, 0.0f);
@@ -87,7 +97,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
 
         m_animator.Update(dt);
 
-        // ジャンプ数ケアが終わったらこうする
+        // ジャンプスケアが終わったらこうする
         if (m_deathTimer > JUMP_SCARE_DURATION)
         {
             m_isDead = true;
@@ -135,7 +145,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
             return;
         }
 
-        // エディタ向け対応：ImGuiのUIを触れるように、カーソルは常に表示しておく
+        // ImGuiのUIを触れるよう、カーソルは常に表示しておく
         while (ShowCursor(TRUE) < 0)
             ;
 
@@ -151,7 +161,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         }
         else
         {
-            // エディタライクな操作：右クリックを押している間だけ視点を動かす
+            // 右クリックを押している間だけ視点を動かす
             if (mouseState.rightButton)
             {
                 mouseDx = float(mouseState.x - prevMouseX);
@@ -233,32 +243,46 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     float finalMoveX = localMoveX * currentSpeed * dt;
     float finalMoveZ = localMoveZ * currentSpeed * dt;
 
+    // 球コライダーコンポーネント経由で当たり判定を行う
+    auto* collider = GetComponent<SphereColliderComponent>();
+
     m_position.x += finalMoveX;
-    BoundingSphere sphereX(XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z), m_radius);
-    if (stage->CheckWallCollision(sphereX))
-        m_position.x -= finalMoveX;
+    if (collider && collider->enabled)
+    {
+        auto sphereX = collider->GetWorldSphere(m_position);
+        if (stage->CheckWallCollision(sphereX))
+            m_position.x -= finalMoveX;
+    }
 
     m_position.z += finalMoveZ;
-    BoundingSphere sphereZ(XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z), m_radius);
-    if (stage->CheckWallCollision(sphereZ))
-        m_position.z -= finalMoveZ;
+    if (collider && collider->enabled)
+    {
+        auto sphereZ = collider->GetWorldSphere(m_position);
+        if (stage->CheckWallCollision(sphereZ))
+            m_position.z -= finalMoveZ;
+    }
 
     m_velocity.y -= GRAVITY * dt;
     m_position.y += m_velocity.y * dt;
-    BoundingSphere sphereY(XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z), m_radius);
-    float groundY = 0.0f;
+
     bool isGrounded = false;
 
     // 平らな床や階段の斜面との当たり判定を行い、Y座標を調整する
-    if (stage->CheckFloorCollision(sphereY, groundY))
+    if (collider && collider->enabled)
     {
-        if (m_position.y < groundY)
+        auto sphereY = collider->GetWorldSphere(m_position);
+        float groundY = 0.0f;
+
+        if (stage->CheckFloorCollision(sphereY, groundY))
         {
-            m_position.y = groundY;
-            m_velocity.y = 0.0f;
-            isGrounded = true;
-            if (state.Space)
-                m_velocity.y = JUMP_SPEED;
+            if (m_position.y < groundY)
+            {
+                m_position.y = groundY;
+                m_velocity.y = 0.0f;
+                isGrounded = true;
+                if (state.Space)
+                    m_velocity.y = JUMP_SPEED;
+            }
         }
     }
 
@@ -323,83 +347,66 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     float minDistance = INTERACT_DISTANCE;
     Stage* mutableStage = const_cast<Stage*>(stage);
 
-    auto targetGoldenBarIt = mutableStage->m_goldenBars.end();
-    auto targetTeapotIt = mutableStage->m_utahTeapots.end();
-    int targetType = -1;
+    auto targetObjIt = mutableStage->m_dynamicObjects.end();
+    ItemComponent* foundItemComp = nullptr; // 見つけたアイテムコンポーネントを記憶
+    DoorComponent* foundDoorComp = nullptr; // ★追加: 見つけたドアコンポーネントを記憶
 
-    // 金塊との当たり判定
-    for (auto it = mutableStage->m_goldenBars.begin(); it != mutableStage->m_goldenBars.end(); ++it)
+    // コンポーネント経由でアイテムとの当たり判定を取る
+    for (auto it = mutableStage->m_dynamicObjects.begin(); it != mutableStage->m_dynamicObjects.end(); ++it)
     {
-        float dist = 0.0f;
-        if ((*it)->GetCollider().Intersects(camPosVec, fwdVec, dist))
+        auto* itemCollider = (*it)->GetComponent<SphereColliderComponent>();
+        if (itemCollider && itemCollider->enabled)
         {
-            if (dist < minDistance)
+            float dist = 0.0f;
+            DirectX::BoundingSphere sphere = itemCollider->GetWorldSphere((*it)->GetPosition());
+
+            if (sphere.Intersects(camPosVec, fwdVec, dist))
             {
-                minDistance = dist;
-                m_canInteract = true;
-                m_interactTargetPos = (*it)->GetCollider().Center;
-                targetGoldenBarIt = it;
-                targetType = 0;
+                if (dist < minDistance)
+                {
+                    minDistance = dist;
+                    m_canInteract = true;
+                    m_interactTargetPos = sphere.Center;
+                    targetObjIt = it;
+
+                    // オブジェクトが ItemComponent か DoorComponent を持っているかチェック
+                    foundItemComp = (*it)->GetComponent<ItemComponent>();
+                    foundDoorComp = (*it)->GetComponent<DoorComponent>();
+                }
             }
         }
     }
 
-    // ティーポットとの当たり判定
-    for (auto it = mutableStage->m_utahTeapots.begin(); it != mutableStage->m_utahTeapots.end(); ++it)
+    // プレイヤーが [F] キーを押して、かつインタラクト可能な場合の処理
+    if (state.F && !m_prevF && m_canInteract && targetObjIt != mutableStage->m_dynamicObjects.end())
     {
-        float dist = 0.0f;
-        if ((*it)->GetCollider().Intersects(camPosVec, fwdVec, dist))
+        if (foundItemComp)
         {
-            if (dist < minDistance)
-            {
-                minDistance = dist;
-                m_canInteract = true;
-                m_interactTargetPos = (*it)->GetCollider().Center;
-                targetTeapotIt = it;
-                targetType = 1;
-            }
-        }
-    }
+            DirectX::SimpleMath::Vector3 itemPos = (*targetObjIt)->GetPosition();
+            bool added = foundItemComp->OnPickedUp(m_inventory, m_effectManager.get(), itemPos);
 
-    // 取得処理
-    if (state.F && m_canInteract)
-    {
-        bool added = false;
-
-        // 金塊を拾う場合
-        if (targetType == 0 && targetGoldenBarIt != mutableStage->m_goldenBars.end())
-        {
-            added = m_inventory.AutoAddItem(std::make_shared<GoldenBarItem>());
-            AudioManager::GetInstance().PlaySE(L"Resources/Sounds/ItemGet.wav", 0.5f);
-
+            // インベントリへの追加に成功した場合、ワールドからオブジェクトを消去する
             if (added)
             {
-                mutableStage->m_goldenBars.erase(targetGoldenBarIt);
+                mutableStage->m_dynamicObjects.erase(targetObjIt);
+
+                if (auto* gm = GameManager::GetInstance())
+                {
+                    // マップセーブ処理等
+                }
+
+                m_canInteract = false;
+                foundItemComp = nullptr;
             }
         }
-        // ティーポットを拾う場合
-        else if (targetType == 1 && targetTeapotIt != mutableStage->m_utahTeapots.end())
+        else if (foundDoorComp)
         {
-            added = m_inventory.AutoAddItem(std::make_shared<UtahTeapotItem>());
-            AudioManager::GetInstance().PlaySE(L"Resources/Sounds/ItemGet.wav", 0.5f);
-
-            if (added)
-            {
-                mutableStage->m_utahTeapots.erase(targetTeapotIt);
-            }
-        }
-
-        // アイテムの取得に成功した場合
-        if (added)
-        {
-            if (m_effectManager)
-            {
-                m_effectManager->PlayEffect(m_interactTargetPos, EffectPresets::Fountain,
-                                            DirectX::SimpleMath::Color(DirectX::Colors::Aqua));
-            }
-            m_canInteract = false;
+            // ★追加: 相手がドアならドアの開閉・ヒューズ着脱ロジックを呼ぶ
+            foundDoorComp->OnInteract(this);
         }
     }
+
+    m_prevF = state.F;
 }
 
 /**
@@ -419,6 +426,33 @@ void Player::Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::
                           m_torch->GetRange());
     }
 
+    if (gameContext.hasOverrideCamera && m_debugSphere)
+    {
+        auto markerWorld =
+            DirectX::SimpleMath::Matrix::CreateScale(0.3f) *
+            DirectX::SimpleMath::Matrix::CreateTranslation(m_position.x, m_position.y + m_height * 0.5f, m_position.z);
+
+        m_debugSphere->Draw(markerWorld, view, proj, DirectX::Colors::DeepSkyBlue);
+    }
+
+    bool isSelected = false;
+    const auto& sel = EditorSelection::GetInstance().GetSelectedObject();
+    if (sel.has_value() && sel->name == "Player")
+        isSelected = true;
+
+    // コンポーネントが持つ情報を使ってワイヤーフレームを描画する
+    if (gameContext.hasOverrideCamera && isSelected && m_debugSphere)
+    {
+        if (auto* collider = GetComponent<SphereColliderComponent>())
+        {
+            auto sphere = collider->GetWorldSphere(m_position);
+            auto colliderWorld = DirectX::SimpleMath::Matrix::CreateScale(sphere.Radius * 2.0f) *
+                                 DirectX::SimpleMath::Matrix::CreateTranslation(sphere.Center);
+
+            m_debugSphere->Draw(colliderWorld, view, proj, DirectX::Colors::LimeGreen, nullptr, true /*wireframe*/);
+        }
+    }
+
     // エフェクトの描画
     if (m_effectManager)
     {
@@ -431,13 +465,17 @@ void Player::Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::
         m_inventory.Draw(gameContext);
     }
 
+    // デバッグ用当たり判定の描画もコンポーネントから取得する
     if (showHitboxes && m_debugSphere)
     {
-        auto debugWorld =
-            DirectX::SimpleMath::Matrix::CreateScale(m_radius * 2.0f) *
-            DirectX::SimpleMath::Matrix::CreateTranslation(m_position.x, m_position.y + m_radius, m_position.z);
+        if (auto* collider = GetComponent<SphereColliderComponent>())
+        {
+            auto sphere = collider->GetWorldSphere(m_position);
+            auto debugWorld = DirectX::SimpleMath::Matrix::CreateScale(sphere.Radius * 2.0f) *
+                              DirectX::SimpleMath::Matrix::CreateTranslation(sphere.Center);
 
-        m_debugSphere->Draw(debugWorld, view, proj, DirectX::Colors::LimeGreen, nullptr, true);
+            m_debugSphere->Draw(debugWorld, view, proj, DirectX::Colors::LimeGreen, nullptr, true);
+        }
     }
 }
 
@@ -448,7 +486,7 @@ void Player::Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::
  */
 void Player::CatchByEnemy(DirectX::XMFLOAT3 enemyFacePos)
 {
-    // 塚なったら敵の顔を強制的に向く
+    // 捕まったら敵の顔を強制的に向く
     if (!m_isDying && !m_isDead)
     {
         m_isDying = true;

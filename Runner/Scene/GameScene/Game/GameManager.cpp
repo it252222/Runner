@@ -1,9 +1,17 @@
 ﻿#include "pch.h"
 #include "GameManager.h"
 #include <fstream>
+#include <filesystem> // ★追加: Prefabの読み込みに必要
 #include <nlohmann/json.hpp>
 #include <cstdlib>
 
+#include "Engine/Component/SphereColliderComponent.h"
+#include "EngineRenderState.h"
+
+#include "Engine/System/PrefabManager.h"
+#include "Engine/Component/RigidBodyComponent.h"
+#include "Engine/Component/SphereColliderComponent.h"
+#include "Engine/Component/MeshRendererComponent.h"
 
 using namespace DirectX;
 
@@ -37,6 +45,33 @@ GameManager::~GameManager()
  */
 void GameManager::Initialize(GameContext& gameContext)
 {
+    PrefabManager::GetInstance().RegisterComponent("RigidBody",
+                                                   []() { return std::make_unique<RigidBodyComponent>(); });
+    PrefabManager::GetInstance().RegisterComponent("Sphere Collider",
+                                                   []() { return std::make_unique<SphereColliderComponent>(); });
+    PrefabManager::GetInstance().RegisterComponent("Mesh Renderer",
+                                                   []() { return std::make_unique<MeshRendererComponent>(); });
+
+    // ★追加: ディスクに保存されている全Prefab(設計図)をメモリにロードする
+    namespace fs = std::filesystem;
+    fs::path prefabDir = fs::current_path() / "Runner" / "Resources" / "PrefabData";
+    if (!fs::exists(prefabDir))
+    {
+        prefabDir = fs::current_path() / "Resources" / "PrefabData";
+    }
+
+    if (fs::exists(prefabDir))
+    {
+        for (const auto& entry : fs::directory_iterator(prefabDir))
+        {
+            if (entry.path().extension() == ".json")
+            {
+                std::string prefabName = entry.path().stem().string(); // 拡張子抜きの名前
+                PrefabManager::GetInstance().LoadPrefab(prefabName, entry.path().string());
+            }
+        }
+    }
+
     // 新しいゲームを始める際に、前回のプレイで持ち越したアイテム情報をリセットする
     s_carriedItems.clear();
 
@@ -73,8 +108,16 @@ void GameManager::Initialize(GameContext& gameContext)
     {
         auto enemy = std::make_unique<Enemy>();
         enemy->Initialize(gameContext, enemyData.startPos);
-        enemy->SetCheckpoints(enemyData.checkpoints);
         m_enemies.push_back(std::move(enemy));
+    }
+
+    // ★MapConfigに保存された情報をもとに、Prefabから実体を生成する
+    for (const auto& pInfo : currentMap.prefabs)
+    {
+        if (auto prefab = PrefabManager::GetInstance().Instantiate(gameContext, pInfo.name, pInfo.position))
+        {
+            m_stage->m_dynamicObjects.push_back(std::move(prefab));
+        }
     }
 
     m_uiManager = std::make_unique<UIManager>();
@@ -154,6 +197,18 @@ void GameManager::LoadMapConfig(const std::string& jsonPath)
                 eData.checkpoints.push_back({cp["x"], cp["y"], cp["z"]});
             data.enemies.push_back(eData);
         }
+
+        // プレハブの配置情報を読み込む
+        if (mapObj.contains("prefabs"))
+        {
+            for (const auto& pObj : mapObj["prefabs"])
+            {
+                MapData::PrefabSpawnInfo pData;
+                pData.name = pObj.value("name", "");
+                pData.position = {pObj["pos"]["x"], pObj["pos"]["y"], pObj["pos"]["z"]};
+                data.prefabs.push_back(pData);
+            }
+        }
         m_mapDataList.push_back(data);
     }
 }
@@ -164,13 +219,29 @@ void GameManager::LoadMapConfig(const std::string& jsonPath)
  */
 void GameManager::Update(GameContext& gameContext)
 {
-    // ★ 修正: 自身がポーズ状態なら処理をスキップする
+    // エディタがPlay状態ではない場合は、ゲームロジックの更新を完全にスキップする。
+    if (!EngineRenderState::GetInstance().IsPlaying())
+    {
+        return;
+    }
+
+    // 自身がポーズ状態なら処理をスキップする
     if (m_isPaused)
     {
         return;
     }
 
     float dt = static_cast<float>(gameContext.timer.GetElapsedSeconds());
+
+    // コンポーネント（RigidBodyなど）の更新
+    if (m_stage)
+    {
+        for (auto& obj : m_stage->m_dynamicObjects)
+        {
+            obj->Update(dt, m_stage.get());
+        }
+    }
+
     auto state = DirectX::Keyboard::Get().GetState();
 
     if (state.Escape && !m_prevEsc)
@@ -209,17 +280,10 @@ void GameManager::Update(GameContext& gameContext)
         dropPos.x += ((rand() % 100) / 100.0f - 0.5f) * ITEM_DROP_SCATTER;
         dropPos.z += ((rand() % 100) / 100.0f - 0.5f) * ITEM_DROP_SCATTER;
 
-        if (item->GetName() == "Golden Bar")
+        auto prefab = PrefabManager::GetInstance().Instantiate(gameContext, item->GetName(), dropPos);
+        if (prefab)
         {
-            auto bar = std::make_unique<GoldenBarObject>();
-            bar->Initialize(gameContext, dropPos);
-            m_stage->m_goldenBars.push_back(std::move(bar));
-        }
-        else if (item->GetName() == "Utah_Teapot")
-        {
-            auto teapot = std::make_unique<UtahTeapotObject>();
-            teapot->Initialize(gameContext, dropPos);
-            m_stage->m_utahTeapots.push_back(std::move(teapot));
+            m_stage->m_dynamicObjects.push_back(std::move(prefab));
         }
     }
 
@@ -409,39 +473,26 @@ bool GameManager::Raycast(const DirectX::XMFLOAT3& origin, const DirectX::XMFLOA
     float closestDist = FLT_MAX;
     bool hasHit = false;
 
-    // 1. 金塊（GoldenBar）との当たり判定
-    for (const auto& bar : m_stage->m_goldenBars)
+    for (const auto& obj : m_stage->m_dynamicObjects)
     {
-        float dist = 0.0f;
-        if (bar->GetCollider().Intersects(origVec, dirVec, dist))
+        auto* collider = obj->GetComponent<SphereColliderComponent>();
+        if (collider && collider->enabled)
         {
-            if (dist < closestDist)
+            float dist = 0.0f;
+            DirectX::BoundingSphere sphere = collider->GetWorldSphere(obj->GetPosition());
+
+            if (sphere.Intersects(origVec, dirVec, dist))
             {
-                closestDist = dist;
-                outName = "Golden Bar";
-                outPos = bar->GetCollider().Center;
-                hasHit = true;
+                if (dist < closestDist)
+                {
+                    closestDist = dist;
+                    outName = obj->GetName();
+                    outPos = sphere.Center;
+                    hasHit = true;
+                }
             }
         }
     }
-
-    // 2. ティーポットとの当たり判定
-    for (const auto& teapot : m_stage->m_utahTeapots)
-    {
-        float dist = 0.0f;
-        if (teapot->GetCollider().Intersects(origVec, dirVec, dist))
-        {
-            if (dist < closestDist)
-            {
-                closestDist = dist;
-                outName = "Utah Teapot";
-                outPos = teapot->GetCollider().Center;
-                hasHit = true;
-            }
-        }
-    }
-
-    // 3. 敵（Enemy）との当たり判定
     for (const auto& enemy : m_enemies)
     {
         DirectX::BoundingSphere enemySphere(enemy->GetPosition(), 1.0f);
@@ -466,27 +517,42 @@ bool GameManager::Raycast(const DirectX::XMFLOAT3& origin, const DirectX::XMFLOA
     return false;
 }
 
-/**
- * @brief プレイヤーが死亡したかどうかを取得します。
- * @return プレイヤーが死亡している場合は true を返します。
- */
+void GameManager::CreateEmptyObject()
+{
+    if (!m_stage)
+        return;
+
+    static int newObjectCount = 0;
+    std::string newName = "New Object " + std::to_string(newObjectCount++);
+
+    auto newObj = std::make_unique<GameObject>(newName);
+    // ★追加: 生成時に確実に名前を設定してHierarchyへの表示漏れを防ぐ
+    newObj->SetName(newName);
+
+    // プレイヤーがいればその少し前に、いなければ原点に生成
+    DirectX::XMFLOAT3 spawnPos = {0.0f, 0.0f, 0.0f};
+    if (m_player)
+    {
+        spawnPos = m_player->GetPosition();
+        spawnPos.y += 1.0f; // 少し浮かせる
+        spawnPos.z += 2.0f; // 前方へ
+    }
+    newObj->SetPosition(spawnPos);
+
+    // ステージの動的リストに追加して世界に実体化させる
+    m_stage->m_dynamicObjects.push_back(std::move(newObj));
+}
+
 bool GameManager::GetIsPlayerDead() const
 {
     return m_player ? m_player->GetIsDead() : false;
 }
 
-/**
- * @brief プレイヤーが出口に到達し、ゲームをクリアしたかを取得します。
- * @return プレイヤーが脱出済みの場合は true を返します。
- */
 bool GameManager::GetIsPlayerEscaped() const
 {
     return m_isPlayerEscaped;
 }
 
-/**
- * @brief プレイヤーが脱出した際、インベントリの中身をリザルト用に保存します。
- */
 void GameManager::PrepareResultData()
 {
     if (m_player)
@@ -506,6 +572,7 @@ std::vector<SelectedObjectInfo> GameManager::GetHierarchyObjects()
         Player* playerPtr = m_player.get();
         info.setPosition = [playerPtr](const DirectX::XMFLOAT3& pos) { playerPtr->SetPosition(pos); };
         info.saveToFile = [this]() { SaveCurrentPlayerStart(); };
+        info.componentOwner = playerPtr;
 
         result.push_back(info);
     }
@@ -519,12 +586,47 @@ std::vector<SelectedObjectInfo> GameManager::GetHierarchyObjects()
         Enemy* enemyPtr = m_enemies[i].get();
         info.setPosition = [enemyPtr](const DirectX::XMFLOAT3& pos) { enemyPtr->SetPosition(pos); };
         info.saveToFile = [this, i]() { SaveEnemyStart(i); };
+        info.componentOwner = enemyPtr;
 
         result.push_back(info);
     }
 
     if (m_stage)
     {
+        for (size_t i = 0; i < m_stage->m_dynamicObjects.size(); ++i)
+        {
+            SelectedObjectInfo info;
+            auto* objPtr = m_stage->m_dynamicObjects[i].get();
+
+            // 名前が空だった場合のフォールバックを追加
+            std::string objName = objPtr->GetName();
+            if (objName.empty())
+                objName = "Unnamed Object";
+
+            info.name = objName;
+            info.position = objPtr->GetPosition();
+            info.setPosition = [objPtr](const DirectX::XMFLOAT3& pos)
+            { objPtr->SetPosition(DirectX::SimpleMath::Vector3(pos.x, pos.y, pos.z)); };
+            info.componentOwner = objPtr;
+
+            info.setName = [objPtr](const std::string& newName) { objPtr->SetName(newName); };
+            info.saveToFile = [this]() { SaveMapConfig(); };
+
+            // ★追加: オブジェクトを削除し、マップ設定も自動保存するパイプ
+            info.deleteObject = [this, objPtr]()
+            {
+                if (m_stage)
+                {
+                    auto& objs = m_stage->m_dynamicObjects;
+                    objs.erase(std::remove_if(objs.begin(), objs.end(), [objPtr](const std::unique_ptr<GameObject>& p)
+                                              { return p.get() == objPtr; }),
+                               objs.end());
+                    SaveMapConfig();
+                }
+            };
+
+            result.push_back(info);
+        }
     }
 
     return result;
@@ -589,6 +691,21 @@ void GameManager::SaveMapConfig()
         mapObj["enemyStart"]["y"] = mapData.enemies[0].startPos.y;
         mapObj["enemyStart"]["z"] = mapData.enemies[0].startPos.z;
     }
+
+    // 現在ステージ上にあるすべての動的オブジェクトの配置を保存する
+    nlohmann::json prefabsJson = nlohmann::json::array();
+    if (m_stage)
+    {
+        for (const auto& obj : m_stage->m_dynamicObjects)
+        {
+            nlohmann::json pObj;
+            pObj["name"] = obj->GetName(); // プレハブの名前
+            auto pos = obj->GetPosition();
+            pObj["pos"] = {{"x", pos.x}, {"y", pos.y}, {"z", pos.z}};
+            prefabsJson.push_back(pObj);
+        }
+    }
+    mapObj["prefabs"] = prefabsJson;
 
     std::ofstream outFile(jsonPath);
     if (outFile.is_open())

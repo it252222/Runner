@@ -7,7 +7,7 @@
 #include <Model.h>
 #include <CommonStates.h>
 #include <Effects.h>
-#include "../ResourceManager.h"
+#include "Engine/System/ResourceManager.h"
 
 /**
  * @brief ゲーム内アイテムの基本情報と描画機能を持つ基底クラス。

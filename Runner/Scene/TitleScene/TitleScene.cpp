@@ -9,7 +9,7 @@
 #include "pch.h"
 #include "TitleScene.h"
 #include "TextRenderer.h"
-#include "../GameScene/Game/ResourceManager.h"
+#include "Engine/System/ResourceManager.h"
 #include "../GameScene/Game/Stage/Stage.h"
 #include "EngineRenderState.h"
 

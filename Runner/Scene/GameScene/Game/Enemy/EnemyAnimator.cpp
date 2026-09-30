@@ -1,6 +1,6 @@
 ﻿#include "pch.h"
 #include "EnemyAnimator.h"
-#include "../ResourceManager.h"
+#include "Engine/System/ResourceManager.h"
 #include <algorithm>
 #include <cmath>
 

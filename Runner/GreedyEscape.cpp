@@ -5,6 +5,7 @@
 #include "pch.h"
 #include "GreedyEscape.h"
 
+#include "Scene/GameScene/Game/GameManager.h"
 #include "Scene/BaseScene/BaseScene.h"
 #include "Scene/TitleScene/TitleScene.h"
 #include "Scene/GameScene/GameScene.h"
@@ -12,11 +13,12 @@
 #include "Scene/StageEditor/StageEditorScene.h"
 #include "Scene/SceneB/SceneB.h"
 #include "InputManager.h"
+#include "Scene/GameScene/Game/Component/ItemComponent.h"
 
 using namespace DirectX;
 using Microsoft::WRL::ComPtr;
 
-// ★修正箇所: コンストラクタの名前が壊れていたのを直しました
+// コンストラクタの名前が壊れていたのを直しました
 GreedyEscape::GreedyEscape() noexcept(false) : m_states{}, m_debugRenderer{}
 {
 }
@@ -58,6 +60,8 @@ void GreedyEscape::Initialize(DX::DeviceResources* deviceResources, DX::StepTime
 
     // 起動シーンの設定
     m_sceneManager.SetFirstScene(SceneId::TitleScene, *m_gameContext);
+
+    PrefabManager::GetInstance().RegisterComponent("Item", []() { return std::make_unique<ItemComponent>(); });
 }
 
 #pragma region Frame Update
@@ -104,9 +108,7 @@ void GreedyEscape::Render()
     // TODO: Add your rendering code here.
     context;
 
-    // =========================================================
-    // ★追加: シーンを描画する直前に、エディタカメラの視点を適用する
-    // =========================================================
+    // シーンを描画する直前に、エディタカメラの視点を適用する
     if (m_useOverrideCamera)
     {
         // ※注意: もし GameContext に SetCamera などの関数があればここで呼び出します
@@ -124,9 +126,6 @@ void GreedyEscape::Render()
     m_debugRenderer->Render(context, m_states.get());
 
     m_deviceResources->PIXEndEvent();
-
-    // Show the new frame.
-    // (※Present()はエンジン側で呼ぶため削除)
 }
 #pragma endregion
 
@@ -212,6 +211,20 @@ void GreedyEscape::OnWindowSizeChanged(int width, int height)
     height;
     // TODO: Game window is being resized.
     CreateWindowSizeDependentResources();
+}
+
+/*
+* @brief 空のオブジェクトを生成する
+* 
+* @return 無し
+*/
+void GreedyEscape::CreateEmptyObject()
+{
+    // GameManager が生きていれば、実際の生成処理を依頼する
+    if (GameManager::GetInstance())
+    {
+        GameManager::GetInstance()->CreateEmptyObject();
+    }
 }
 
 /*

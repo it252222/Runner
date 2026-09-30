@@ -5,6 +5,7 @@
 #include <tuple>
 #include "../../../../AudioManager.h"
 #include <cstdlib>
+#include "Engine/Component/SphereColliderComponent.h" // ★追加: パスは実際の階層に合わせてください
 
 using namespace DirectX;
 
@@ -16,6 +17,10 @@ Enemy::Enemy()
       m_chaseSpeed(4.5f), m_radius(0.4f), m_lookTimer(0.0f), m_baseYaw(0.0f), m_lastKnownPlayerPos(0.0f, 0.0f, 0.0f),
       m_loseTimer(0.0f), m_repathTimer(0.0f), m_patrolTarget(0, 0, 0), m_hasPatrolTarget(false)
 {
+    // デフォルトの球コライダーをコンポーネントとしてアタッチしておく
+    auto* col = AddComponent<SphereColliderComponent>();
+    col->offset = DirectX::XMFLOAT3(0.0f, m_radius, 0.0f);
+    col->radius = m_radius;
 }
 
 /**
@@ -34,18 +39,9 @@ void Enemy::Initialize(GameContext& context, XMFLOAT3 startPos)
     auto device = context.deviceResources.GetD3DDevice();
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
 
-    // アニメーターの初期化（視界範囲と視野角を渡す）
+    // アニメーターの初期化
     m_animator.Initialize(device, deviceContext, SIGHT_RANGE, SIGHT_ANGLE);
     m_debugSphere = DirectX::GeometricPrimitive::CreateSphere(context.deviceResources.GetD3DDeviceContext(), 1.0f, 8);
-}
-
-/**
- * @brief ランダム巡回に変更したため、外部からのルート指定は無視します。
- * @param points チェックポイントのワールド座標リスト（未使用）
- */
-void Enemy::SetCheckpoints(const std::vector<DirectX::XMFLOAT3>& points)
-{
-    // 何も行いません
 }
 
 /**
@@ -69,7 +65,7 @@ void Enemy::ChooseRandomPatrolTarget(const Stage* stage)
 
     const int MAX_ATTEMPTS = 20;
 
-    // なるべく現在地から離れた場所（4マス以上）を探す
+    // MAX_ATTEMPTS内の現在地から離れた場所を探す
     for (int i = 0; i < MAX_ATTEMPTS; ++i)
     {
         int rx = rand() % width;
@@ -117,7 +113,7 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
 {
     float dt = float(context.timer.GetElapsedSeconds());
 
-    // プレイヤーの松明情報を取得（描画時に使用）
+    // プレイヤーの松明情報を取得
     if (player && player->GetTorch())
     {
         m_torchPos = player->GetTorch()->GetPosition();
@@ -290,12 +286,16 @@ void Enemy::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMA
     m_animator.Render(deviceContext, context.commonStates, view, proj, m_position, m_yaw, m_torchPos, m_torchColor,
                       m_torchRange);
 
+    //　コンポーネントが持つ情報を使ってデバッグ球を描画する
     if (showHitboxes && m_debugSphere)
     {
-        auto debugWorld =
-            DirectX::SimpleMath::Matrix::CreateScale(m_radius * 2.0f) *
-            DirectX::SimpleMath::Matrix::CreateTranslation(m_position.x, m_position.y + m_radius, m_position.z);
-        m_debugSphere->Draw(debugWorld, view, proj, DirectX::Colors::Red, nullptr, true);
+        if (auto* collider = GetComponent<SphereColliderComponent>())
+        {
+            auto sphere = collider->GetWorldSphere(m_position);
+            auto debugWorld = DirectX::SimpleMath::Matrix::CreateScale(sphere.Radius * 2.0f) *
+                              DirectX::SimpleMath::Matrix::CreateTranslation(sphere.Center);
+            m_debugSphere->Draw(debugWorld, view, proj, DirectX::Colors::Red, nullptr, true);
+        }
     }
 }
 
@@ -531,6 +531,9 @@ bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
  */
 void Enemy::MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, const Stage* stage)
 {
+    // 球コライダーコンポーネント経由で当たり判定を行う
+    auto* collider = GetComponent<SphereColliderComponent>();
+
     float dx = targetPos.x - m_position.x;
     float dz = targetPos.z - m_position.z;
     float dist = sqrt(dx * dx + dz * dz);
@@ -542,29 +545,37 @@ void Enemy::MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, cons
         float moveZ = (dz / dist) * speed * dt;
 
         m_position.x += moveX;
-        DirectX::BoundingSphere sphereX(DirectX::XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z),
-                                        m_radius);
-        if (stage->CheckWallCollision(sphereX))
-            m_position.x -= moveX;
+        if (collider && collider->enabled)
+        {
+            auto sphereX = collider->GetWorldSphere(m_position);
+            if (stage->CheckWallCollision(sphereX))
+                m_position.x -= moveX;
+        }
 
         m_position.z += moveZ;
-        DirectX::BoundingSphere sphereZ(DirectX::XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z),
-                                        m_radius);
-        if (stage->CheckWallCollision(sphereZ))
-            m_position.z -= moveZ;
+        if (collider && collider->enabled)
+        {
+            auto sphereZ = collider->GetWorldSphere(m_position);
+            if (stage->CheckWallCollision(sphereZ))
+                m_position.z -= moveZ;
+        }
     }
 
     m_velocityY -= GRAVITY * dt;
     m_position.y += m_velocityY * dt;
-    DirectX::BoundingSphere sphereY(DirectX::XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z), m_radius);
-    float groundY = 0.0f;
 
-    if (stage->CheckFloorCollision(sphereY, groundY))
+    if (collider && collider->enabled)
     {
-        if (m_position.y < groundY)
+        auto sphereY = collider->GetWorldSphere(m_position);
+        float groundY = 0.0f;
+
+        if (stage->CheckFloorCollision(sphereY, groundY))
         {
-            m_position.y = groundY;
-            m_velocityY = 0.0f;
+            if (m_position.y < groundY)
+            {
+                m_position.y = groundY;
+                m_velocityY = 0.0f;
+            }
         }
     }
 }

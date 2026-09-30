@@ -1,6 +1,6 @@
 ﻿#include "pch.h"
 #include "InteractUI.h"
-#include "../ResourceManager.h" // ★追加
+#include "Engine/System/ResourceManager.h"
 #include <Effects.h>
 #include <d3dcompiler.h>
 #include <DirectXColors.h>
@@ -15,7 +15,7 @@ void InteractUI::Initialize(GameContext& context)
     DirectX::EffectFactory fx(device);
     fx.SetDirectory(L"Resources/Models");
 
-    // ★軽量化: ResourceManagerを使用
+    // ResourceManagerを使用
     m_model = ResourceManager::GetInstance().GetModelCMO(device, L"Resources/Models/Arrow.cmo", fx);
 
     DirectX::SimpleMath::Color pixelColor(DirectX::Colors::Red);

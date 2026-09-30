@@ -6,6 +6,7 @@
 #include "../LootObject/GoldenBarObject.h"
 #include "../LootObject/UtahTeapotObject.h"
 #include "Elevator.h"
+#include "Engine/Physics/ICollisionSource.h"
 #include <vector>
 #include <string>
 #include <memory>
@@ -17,7 +18,7 @@ enum class SpawnItemType
     UtahTeapot
 };
 
-class Stage
+class Stage :public ICollisionSource
 {
 private:
     static constexpr float WALL_SIZE = 4.0f;
@@ -39,8 +40,7 @@ public:
     static constexpr int TILE_STAIRS_S = 5;
     static constexpr int TILE_STAIRS_W = 6;
 
-    std::vector<std::unique_ptr<GoldenBarObject>> m_goldenBars;
-    std::vector<std::unique_ptr<UtahTeapotObject>> m_utahTeapots;
+    std::vector<std::unique_ptr<GameObject>> m_dynamicObjects; // アイテムのリスト
 
     Stage();
     void Initialize(GameContext& context, const std::vector<std::string>& csvPaths);
@@ -58,8 +58,8 @@ public:
                        float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
                        DirectX::CXMMATRIX proj, bool showHitboxes = false);
 
-    bool CheckWallCollision(const DirectX::BoundingSphere& playerSphere) const;
-    bool CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, float& outGroundY) const;
+   bool CheckWallCollision(const DirectX::BoundingSphere& playerSphere) const override;
+    bool CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, float& outGroundY) const override;
     bool RayCastWall(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3& end) const;
 
     int GetWidth() const

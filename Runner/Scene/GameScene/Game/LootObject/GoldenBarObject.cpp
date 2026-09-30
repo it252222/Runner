@@ -1,6 +1,6 @@
 ﻿#include "pch.h"
 #include "GoldenBarObject.h"
-#include "../ResourceManager.h"
+#include "Engine/System/ResourceManager.h"
 #include <Effects.h>
 #include <d3dcompiler.h>
 #pragma comment(lib, "d3dcompiler.lib")
@@ -11,13 +11,15 @@
 void GoldenBarObject::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 position,
                                  DirectX::SimpleMath::Vector3 rotation)
 {
+    // 基底クラス(GameObject)の座標と回転を設定
     m_position = position;
     m_rotation = rotation;
 
-    DirectX::SimpleMath::Vector3 colliderCenter = position;
-    colliderCenter.y += 0.2f;
-
-    m_collider = DirectX::BoundingSphere(colliderCenter, 0.35f);
+    // コンポーネントを追加する
+    auto* collider = AddComponent<SphereColliderComponent>();
+    collider->radius = 0.35f;
+    // 場所のオフセット
+    collider->offset = {0.0f, 0.2f, 0.0f};
 
     auto device = context.deviceResources.GetD3DDevice();
     DirectX::EffectFactory fx(device);
@@ -125,12 +127,19 @@ void GoldenBarObject::Render(GameContext& context, const DirectX::XMFLOAT3& torc
                       });
     }
 
+    // コンポーネントからコライダーを取得してデバッグ描画する
     if (showHitboxes && m_debugSphere)
     {
-        // コライダー（BoundingSphere）の座標と半径をそのまま使う
-        auto debugWorld = DirectX::SimpleMath::Matrix::CreateScale(m_collider.Radius * 2.0f) *
-                          DirectX::SimpleMath::Matrix::CreateTranslation(m_collider.Center);
+        auto* collider = GetComponent<SphereColliderComponent>();
+        if (collider && collider->enabled)
+        {
+            // GetWorldSphereを使って最新のワールド空間の球を取得
+            DirectX::BoundingSphere sphere = collider->GetWorldSphere(m_position);
 
-        m_debugSphere->Draw(debugWorld, view, proj, DirectX::Colors::Yellow, nullptr, true);
+            auto debugWorld = DirectX::SimpleMath::Matrix::CreateScale(sphere.Radius * 2.0f) *
+                              DirectX::SimpleMath::Matrix::CreateTranslation(sphere.Center);
+
+            m_debugSphere->Draw(debugWorld, view, proj, DirectX::Colors::Yellow, nullptr, true);
+        }
     }
 }

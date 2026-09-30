@@ -31,6 +31,9 @@ public:
     void OnDeviceRestored() override;
     void OnWindowSizeChanged(int width, int height) override;
 
+    // 空のオブジェクトの生成
+    void CreateEmptyObject() override;
+
     // エンジンからエディタカメラの行列を受け取る関数
     void SetOverrideCamera(DirectX::XMMATRIX view, DirectX::XMMATRIX projection) override;
     void ClearOverrideCamera() override;

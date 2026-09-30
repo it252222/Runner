@@ -24,6 +24,11 @@
   <ItemGroup>
     <Image Include="Models\mokume_natural01.png" />
   </ItemGroup>
+  <ItemGroup>
+    <MeshContentTask Include="Textures\Door.obj" />
+    <MeshContentTask Include="Textures\DoorOut.obj" />
+    <MeshContentTask Include="Textures\Fuse.obj" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>18.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>

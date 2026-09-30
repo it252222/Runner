@@ -1,4 +1,5 @@
-﻿//
+﻿
+//
 // pch.h
 // Header for standard system include files.
 //
@@ -34,10 +35,8 @@
 #undef DrawText
 
 #include <wrl/client.h>
-
 #include <d3d11_1.h>
 #include <dxgi1_6.h>
-
 #include <DirectXMath.h>
 #include <DirectXColors.h>
 
@@ -57,6 +56,9 @@
 #include <dxgidebug.h>
 #endif
 
+#ifndef DX_COM_EXCEPTION_DEFINED
+#define DX_COM_EXCEPTION_DEFINED
+
 namespace DX
 {
     // Helper class for COM exceptions
@@ -65,6 +67,7 @@ namespace DX
     public:
         com_exception(HRESULT hr) noexcept : result(hr) {}
 
+        // 修正: const char* what() に修正
         const char* what() const noexcept override
         {
             static char s_str[64] = {};
@@ -86,6 +89,24 @@ namespace DX
     }
 }
 
+#endif
+
+// DirectXTK
+#include "Keyboard.h"
+#include "Mouse.h"
+#include "SimpleMath.h"
+#include "CommonStates.h"
+#include "Effects.h"
+#include "DDSTextureLoader.h"
+#include "SpriteBatch.h"
+#include "SpriteFont.h"
+#include "Model.h"
+#include "PrimitiveBatch.h"
+#include "VertexTypes.h"
+#include "DirectXHelpers.h"
+
+// DirectXTK_Utilities
+#include "DirectXTK_Utilities/DebugDraw.h"
 // DirectXTK
 #include "Keyboard.h"
 #include "Mouse.h"

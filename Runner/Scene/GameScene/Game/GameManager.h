@@ -12,6 +12,7 @@
 #include "UI/UIManager.h"
 #include "MapData.h"
 #include "Stage/ReflectionMap.h"
+#include "Engine/System/PrefabManager.h"
 #include "TextRenderer.h"
 #include <SpriteBatch.h>
 #include "../../../SettingsUI.h"
@@ -20,7 +21,7 @@
 class GameManager
 {
 public:
-    // ★ 外部からアクティブなインスタンスへアクセスするための窓口
+    // 外部からアクティブなインスタンスへアクセスするための窓口
     static GameManager* GetInstance()
     {
         return s_instance;
@@ -31,8 +32,6 @@ public:
 
     void Initialize(GameContext& gameContext);
     void Update(GameContext& gameContext);
-
-    // 引数を追加（デフォルト引数 = nullptr を指定）
     void Render(GameContext& gameContext);
 
     // 外部からゲームを操作するための純粋なAPI
@@ -57,6 +56,8 @@ public:
     bool Raycast(const DirectX::XMFLOAT3& origin, const DirectX::XMFLOAT3& dir, float& outDist, std::string& outName,
                  DirectX::XMFLOAT3& outPos);
 
+    void CreateEmptyObject();
+
     bool GetIsPlayerDead() const;
     bool GetIsPlayerEscaped() const;
 
@@ -69,8 +70,6 @@ public:
 
     static std::vector<std::shared_ptr<Item>> s_carriedItems;
     void PrepareResultData();
-
-    std::vector<SelectedObjectInfo> GetHierarchyObjects() const;
 
 private:
     void LoadMapConfig(const std::string& jsonPath);

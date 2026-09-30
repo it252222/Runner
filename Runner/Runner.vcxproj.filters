@@ -95,9 +95,6 @@
     <ClCompile Include="Scene\SceneB\SdkmeshTest.cpp">
       <Filter>Scene\SceneB</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\GameScene\Game\ResourceManager.cpp">
-      <Filter>Scene\GamesScene\Game</Filter>
-    </ClCompile>
     <ClCompile Include="Scene\ResultScene\Result.cpp">
       <Filter>Scene\ResultScene</Filter>
     </ClCompile>
@@ -122,6 +119,9 @@
     </ClCompile>
     <ClCompile Include="SettingsUI.cpp" />
     <ClCompile Include="InputManager.cpp" />
+    <ClCompile Include="Scene\GameScene\Game\System\ItemGenerator.cpp">
+      <Filter>Scene\GamesScene\Game\System</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="GreedyEscape.h" />
@@ -226,9 +226,6 @@
     <ClInclude Include="Scene\SceneB\SdkmeshTest.h">
       <Filter>Scene\SceneB</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\GameScene\Game\ResourceManager.h">
-      <Filter>Scene\GamesScene\Game</Filter>
-    </ClInclude>
     <ClInclude Include="Scene\ResultScene\Result.h">
       <Filter>Scene\ResultScene</Filter>
     </ClInclude>
@@ -254,6 +251,15 @@
     <ClInclude Include="GameSettings.h" />
     <ClInclude Include="SettingsUI.h" />
     <ClInclude Include="InputManager.h" />
+    <ClInclude Include="Scene\GameScene\Game\System\ItemGenerator.h">
+      <Filter>Scene\GamesScene\Game\System</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\Component\ItemComponent.h">
+      <Filter>Scene\GamesScene\Game\Component</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\Component\DoorComponent.h">
+      <Filter>Scene\GamesScene\Game\Component</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="resource.rc" />
@@ -324,6 +330,12 @@
     </Filter>
     <Filter Include="Scene\GamesScene\Game\Stage">
       <UniqueIdentifier>{4c64c149-8482-41e9-8e53-ab83789f44f5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\GamesScene\Game\System">
+      <UniqueIdentifier>{648a850f-c8e5-4a88-8e4e-553da413ab41}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\GamesScene\Game\Component">
+      <UniqueIdentifier>{a70a1739-6f14-4417-a6e9-eb635d12879d}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
