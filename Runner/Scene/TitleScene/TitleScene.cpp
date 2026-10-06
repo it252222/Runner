@@ -9,9 +9,9 @@
 #include "pch.h"
 #include "TitleScene.h"
 #include "TextRenderer.h"
-#include "Engine/System/ResourceManager.h"
+#include "../GameEngine/Engine/System/ResourceManager.h"
 #include "../GameScene/Game/Stage/Stage.h"
-#include "EngineRenderState.h"
+#include "../GameEngine/EngineRenderState.h"
 
 using namespace DirectX;
 

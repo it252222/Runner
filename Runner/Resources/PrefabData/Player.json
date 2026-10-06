@@ -1,0 +1,33 @@
+{
+    "components": [
+        {
+            "enabled": true,
+            "offset": [
+                0.0,
+                0.4000000059604645,
+                0.0
+            ],
+            "radius": 0.4000000059604645,
+            "type": "Sphere Collider"
+        },
+        {
+            "color": [
+                1.0,
+                1.0,
+                0.8999999761581421
+            ],
+            "direction": [
+                0.0,
+                0.0,
+                1.0
+            ],
+            "innerAngle": 0.2617993950843811,
+            "intensity": 2.0,
+            "lightType": 0,
+            "outerAngle": 0.5235987901687622,
+            "range": 28.5,
+            "type": "Light"
+        }
+    ],
+    "name": "Player"
+}

@@ -12,11 +12,11 @@
 #include "UI/UIManager.h"
 #include "MapData.h"
 #include "Stage/ReflectionMap.h"
-#include "Engine/System/PrefabManager.h"
+#include "../GameEngine/Engine/System/PrefabManager.h"
 #include "TextRenderer.h"
 #include <SpriteBatch.h>
 #include "../../../SettingsUI.h"
-#include "EditorSelection.h"
+#include "../GameEngine/EditorSelection.h"
 
 class GameManager
 {

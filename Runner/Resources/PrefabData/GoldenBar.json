@@ -1,0 +1,32 @@
+{
+    "components": [
+        {
+            "type": "RigidBody"
+        },
+        {
+            "modelPath": "Resources/Models/GoldenBar.cmo ",
+            "scale": [
+                0.30000001192092896,
+                0.30000001192092896,
+                0.30000001192092896
+            ],
+            "texturePath": "Resources/Models/GoldenBer.jpg.dds",
+            "type": "Mesh Renderer"
+        },
+        {
+            "enabled": true,
+            "offset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "radius": 0.4000000059604645,
+            "type": "Sphere Collider"
+        },
+        {
+            "itemName": "Golden Bar",
+            "type": "Item"
+        }
+    ],
+    "name": "GoldenBar"
+}

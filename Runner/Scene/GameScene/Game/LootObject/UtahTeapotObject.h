@@ -1,8 +1,8 @@
 ﻿#pragma once
 #include "pch.h"
 #include "GameContext.h"
-#include "Engine/Component/GameObject.h"
-#include "Engine/Component/SphereColliderComponent.h"
+#include "../GameEngine/Engine/Component/GameObject.h"
+#include "../GameEngine/Engine/Component/SphereColliderComponent.h"
 #include <wrl/client.h>
 #include <memory>
 #include <GeometricPrimitive.h>

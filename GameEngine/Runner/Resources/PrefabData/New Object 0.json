@@ -1,0 +1,15 @@
+{
+    "components": [
+        {
+            "modelPath": "Resources/Models/DoorOut.cmo",
+            "scale": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "texturePath": "",
+            "type": "Mesh Renderer"
+        }
+    ],
+    "name": "New Object 0"
+}

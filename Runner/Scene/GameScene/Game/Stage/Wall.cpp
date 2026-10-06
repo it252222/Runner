@@ -1,6 +1,6 @@
 ﻿#include "pch.h"
 #include "Wall.h"
-#include "Engine/System/ResourceManager.h"
+#include "../GameEngine/Engine/System/ResourceManager.h"
 #include <d3dcompiler.h>
 
 #pragma comment(lib, "d3dcompiler.lib")

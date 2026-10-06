@@ -1,0 +1,32 @@
+{
+    "components": [
+        {
+            "modelPath": "Resources/Models/Fuse.cmo",
+            "scale": [
+                2.0,
+                2.0,
+                2.0
+            ],
+            "texturePath": "",
+            "type": "Mesh Renderer"
+        },
+        {
+            "enabled": true,
+            "offset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "radius": 0.4000000059604645,
+            "type": "Sphere Collider"
+        },
+        {
+            "type": "RigidBody"
+        },
+        {
+            "itemName": "Fuse",
+            "type": "Item"
+        }
+    ],
+    "name": "Fuse"
+}

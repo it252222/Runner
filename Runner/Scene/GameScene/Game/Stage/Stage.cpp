@@ -7,8 +7,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <algorithm>
-#include "Engine/Component/SphereColliderComponent.h"
-#include "Engine/System/PrefabManager.h"
+#include "../GameEngine/Engine/Component/SphereColliderComponent.h"
+#include "../GameEngine/Engine/System/PrefabManager.h"
 
 using namespace DirectX;
 

@@ -4,11 +4,11 @@
 #include <cstdlib>
 #include "InputManager.h"
 #include "../../../../AudioManager.h"
-#include "EditorSelection.h"
-#include "Engine/Component/SphereColliderComponent.h"
+#include "../GameEngine/EditorSelection.h"
+#include "../GameEngine/Engine/Component/SphereColliderComponent.h"
 #include "../GameManager.h"
 #include "Scene/GameScene/Game/Component/ItemComponent.h"
-#include "Scene/GameScene/Game/Component/DoorComponent.h" // ★追加: DoorComponent のインクルード（パスはプロジェクトに合わせて調整してください）
+#include "Scene/GameScene/Game/Component/DoorComponent.h"
 
 using namespace DirectX;
 

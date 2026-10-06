@@ -1,17 +1,17 @@
 ﻿#include "pch.h"
 #include "GameManager.h"
 #include <fstream>
-#include <filesystem> // ★追加: Prefabの読み込みに必要
+#include <filesystem>
 #include <nlohmann/json.hpp>
 #include <cstdlib>
 
-#include "Engine/Component/SphereColliderComponent.h"
-#include "EngineRenderState.h"
+#include "../GameEngine/Engine/Component/SphereColliderComponent.h"
+#include "../GameEngine/EngineRenderState.h"
 
-#include "Engine/System/PrefabManager.h"
-#include "Engine/Component/RigidBodyComponent.h"
-#include "Engine/Component/SphereColliderComponent.h"
-#include "Engine/Component/MeshRendererComponent.h"
+#include "../GameEngine/Engine/System/PrefabManager.h"
+#include "../GameEngine/Engine/Component/RigidBodyComponent.h"
+#include "../GameEngine/Engine/Component/SphereColliderComponent.h"
+#include "../GameEngine/Engine/Component/MeshRendererComponent.h"
 
 using namespace DirectX;
 

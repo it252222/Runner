@@ -1,0 +1,50 @@
+{
+    "components": [
+        {
+            "modelPath": "Resources/Models/Door.cmo",
+            "scale": [
+                2.0,
+                2.0,
+                1.2999999523162842
+            ],
+            "texturePath": "",
+            "type": "Mesh Renderer"
+        },
+        {
+            "enabled": true,
+            "extents": [
+                0.800000011920929,
+                2.049999952316284,
+                0.05999999865889549
+            ],
+            "moveWithDoor": true,
+            "offset": [
+                0.0,
+                2.0,
+                0.0
+            ],
+            "type": "Box Collider"
+        },
+        {
+            "doorOpenOffset": [
+                -1.5,
+                0.0,
+                0.0
+            ],
+            "doorPrefab": "Door",
+            "fuseOffset": [
+                1.0,
+                0.5,
+                0.0
+            ],
+            "fusePrefab": "",
+            "scale": [
+                1.0,
+                2.0,
+                1.0
+            ],
+            "type": "Door"
+        }
+    ],
+    "name": "Door"
+}

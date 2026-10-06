@@ -5,7 +5,7 @@
 #include <tuple>
 #include "../../../../AudioManager.h"
 #include <cstdlib>
-#include "Engine/Component/SphereColliderComponent.h" // ★追加: パスは実際の階層に合わせてください
+#include "../GameEngine/Engine/Component/SphereColliderComponent.h"
 
 using namespace DirectX;
 

@@ -1,8 +1,8 @@
 ﻿#pragma once
-#include "Engine/Component/IComponent.h"
+#include "../GameEngine/Engine/Component/IComponent.h"
 #include <string>
 #include <memory>
-#include "ImGui/imgui.h"
+#include "../GameEngine/ImGui/imgui.h"
 #include "Scene/GameScene/Game/Inventory.h"
 #include "Scene/GameScene/Game/Effect/EffectManager.h"
 #include "../../../../AudioManager.h"

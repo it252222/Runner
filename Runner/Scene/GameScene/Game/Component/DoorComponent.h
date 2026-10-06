@@ -1,8 +1,8 @@
 ﻿#pragma once
-#include "Engine/Component/IComponent.h"
-#include "Engine/Component/GameObject.h"
-#include "Engine/Component/SphereColliderComponent.h"
-#include "Engine/System/ResourceManager.h"
+#include "../GameEngine/Engine/Component/IComponent.h"
+#include "../GameEngine/Engine/Component/GameObject.h"
+#include "../GameEngine/Engine/Component/SphereColliderComponent.h"
+#include "../GameEngine/Engine/System/ResourceManager.h"
 #include "Scene/GameScene/Game/Player/Player.h"
 #include "../../../../AudioManager.h"
 #include <DirectXMath.h>

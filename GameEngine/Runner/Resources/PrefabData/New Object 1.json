@@ -1,0 +1,25 @@
+{
+    "components": [
+        {
+            "modelPath": "Resources/Models/DoorOut.cmo",
+            "scale": [
+                2.0,
+                2.0,
+                1.0
+            ],
+            "texturePath": "",
+            "type": "Mesh Renderer"
+        },
+        {
+            "enabled": true,
+            "offset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "radius": 0.4000000059604645,
+            "type": "Sphere Collider"
+        }
+    ],
+    "name": "New Object 1"
+}

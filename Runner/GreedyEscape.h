@@ -1,8 +1,8 @@
 ﻿#pragma once
 
-#include "IGameApp.h"
-#include "DeviceResources.h"
-#include "StepTimer.h"
+#include "../GameEngine/IGameApp.h"
+#include "../GameEngine/DeviceResources.h"
+#include "../GameEngine/StepTimer.h"
 
 #include <memory>
 #include <optional>

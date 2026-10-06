@@ -3,7 +3,7 @@
 #include "../Player/Player.h"
 #include "../Stage/Stage.h"
 #include "EnemyAnimator.h"
-#include "Engine/Component/ComponentOwner.h"
+#include "../GameEngine/Engine/Component/ComponentOwner.h"
 #include <vector>
 #include <queue>
 #include <unordered_map>

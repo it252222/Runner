@@ -1,6 +1,6 @@
 ﻿#include "pch.h"
 #include "Shelf.h"
-#include "Engine/System/ResourceManager.h"
+#include "../GameEngine/Engine/System/ResourceManager.h"
 #include <Effects.h>
 #include <d3dcompiler.h>
 #include <DirectXColors.h>

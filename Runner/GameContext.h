@@ -8,8 +8,8 @@
 //--------------------------------------------------------------------------------------
 #pragma once
 
-#include "StepTimer.h"
-#include "DeviceResources.h"
+#include "../GameEngine/StepTimer.h"
+#include "../GameEngine/DeviceResources.h"
 #include "ImaseLib/DebugRenderer.h"
 #include "ImaseLib/DebugCamera.h"
 #include "ImaseLib/GridFloor.h"
