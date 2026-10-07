@@ -33,6 +33,7 @@ public:
 
     // 空のオブジェクトの生成
     void CreateEmptyObject() override;
+    void SpawnPrefabInScene(const std::string& prefabName) override;
 
     // エンジンからエディタカメラの行列を受け取る関数
     void SetOverrideCamera(DirectX::XMMATRIX view, DirectX::XMMATRIX projection) override;

@@ -18,7 +18,7 @@ enum class SpawnItemType
     UtahTeapot
 };
 
-class Stage :public ICollisionSource
+class Stage : public ICollisionSource
 {
 private:
     static constexpr float WALL_SIZE = 4.0f;
@@ -30,6 +30,8 @@ private:
     static constexpr float ITEM_Y_OFFSET = 1.07f;
     static constexpr int MAX_SHELVES = 10;
     static constexpr int ITEM_SPAWN_CHANCE = 60;
+
+    static constexpr int MAX_DOORS_PER_FLOOR = 4;
 
 public:
     static constexpr int TILE_NONE = 0;
@@ -58,7 +60,7 @@ public:
                        float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
                        DirectX::CXMMATRIX proj, bool showHitboxes = false);
 
-   bool CheckWallCollision(const DirectX::BoundingSphere& playerSphere) const override;
+    bool CheckWallCollision(const DirectX::BoundingSphere& playerSphere) const override;
     bool CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, float& outGroundY) const override;
     bool RayCastWall(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3& end) const;
 
@@ -82,6 +84,9 @@ public:
     }
 
 private:
+    void GenerateShelvesAndItems(GameContext& context);
+    void GenerateDoors(GameContext& context);
+
     std::unique_ptr<Wall> m_wallResource;
     std::vector<DirectX::XMFLOAT4X4> m_wallTransforms;
     std::vector<DirectX::XMFLOAT4X4> m_floorTransforms;
@@ -97,5 +102,5 @@ private:
     int m_depth = 0;
 
     std::vector<std::unique_ptr<Shelf>> m_shelves;
-    std::unique_ptr<Elevator> m_elevator; // ★追加
+    std::unique_ptr<Elevator> m_elevator;
 };

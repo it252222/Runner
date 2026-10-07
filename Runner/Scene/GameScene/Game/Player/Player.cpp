@@ -2,10 +2,12 @@
 #include "Player.h"
 #include <cmath>
 #include <cstdlib>
+#include <algorithm>
 #include "InputManager.h"
 #include "../../../../AudioManager.h"
 #include "../GameEngine/EditorSelection.h"
 #include "../GameEngine/Engine/Component/SphereColliderComponent.h"
+#include "../GameEngine/Engine/Component/BoxColliderComponent.h"
 #include "../GameManager.h"
 #include "Scene/GameScene/Game/Component/ItemComponent.h"
 #include "Scene/GameScene/Game/Component/DoorComponent.h"
@@ -124,38 +126,31 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     float mouseDx = 0.0f;
     float mouseDy = 0.0f;
 
-    // カーソルの表示
+    // 前回のマウス座標を記憶
+    static int prevMouseX = mouseState.x;
+    static int prevMouseY = mouseState.y;
+
+#ifdef _DEBUG
+    // ==========================================
+    // Debugモード（エディタ時）のカーソル・視点操作
+    // ==========================================
     if (GetForegroundWindow() == hwnd)
     {
-        // インベントリ処理
-        if (m_isInventoryOpen)
+        if (m_isInventoryOpen || state.Escape)
         {
             while (ShowCursor(TRUE) < 0)
                 ;
-            m_inventory.Update(gameContext);
+            if (m_isInventoryOpen)
+                m_inventory.Update(gameContext);
             return;
         }
 
-        // escキーでマウスポインタを表示する
-        if (state.Escape)
-        {
-            while (ShowCursor(TRUE) < 0)
-                ;
-            m_inventory.Update(gameContext);
-            return;
-        }
-
-        // ImGuiのUIを触れるよう、カーソルは常に表示しておく
+        // ImGuiを触るためにカーソルは表示
         while (ShowCursor(TRUE) < 0)
             ;
 
-        // 前回のマウス座標を記憶
-        static int prevMouseX = mouseState.x;
-        static int prevMouseY = mouseState.y;
-
         if (justClosed)
         {
-            // インベントリを閉じた直後は視点を飛ばさない
             prevMouseX = mouseState.x;
             prevMouseY = mouseState.y;
         }
@@ -168,16 +163,65 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
                 mouseDy = float(mouseState.y - prevMouseY);
             }
         }
-
-        // 次のフレームのために現在の座標を保存
-        prevMouseX = mouseState.x;
-        prevMouseY = mouseState.y;
     }
     else
     {
         while (ShowCursor(TRUE) < 0)
             ;
     }
+#else
+    // Releaseモードカーソル・視点操作
+    if (GetForegroundWindow() == hwnd)
+    {
+        if (m_isInventoryOpen || state.Escape)
+        {
+            while (ShowCursor(TRUE) < 0)
+                ;
+            if (m_isInventoryOpen)
+                m_inventory.Update(gameContext);
+            return;
+        }
+
+        // ゲーム中はカーソルを非表示にする
+        while (ShowCursor(FALSE) >= 0)
+            ;
+
+        // ウィンドウの中心座標をスクリーン座標で取得
+        RECT rect;
+        GetClientRect(hwnd, &rect);
+        POINT centerPoint = {(rect.right - rect.left) / 2, (rect.bottom - rect.top) / 2};
+
+        // 比較用に現在のマウスのウィンドウ内ローカル座標を求める
+        POINT currentMousePos;
+        GetCursorPos(&currentMousePos);
+        ScreenToClient(hwnd, &currentMousePos);
+
+        if (justClosed)
+        {
+            mouseDx = 0.0f;
+            mouseDy = 0.0f;
+        }
+        else
+        {
+            // 「現在のマウス位置」と「ウィンドウの中心」のズレを移動量(dx, dy)とする
+            mouseDx = static_cast<float>(currentMousePos.x - centerPoint.x);
+            mouseDy = static_cast<float>(currentMousePos.y - centerPoint.y);
+        }
+
+        // マウスカーソルを強制的にウィンドウの中心に戻す
+        ClientToScreen(hwnd, &centerPoint);
+        SetCursorPos(centerPoint.x, centerPoint.y);
+    }
+    else
+    {
+        while (ShowCursor(TRUE) < 0)
+            ;
+    }
+#endif
+
+    // 次のフレームのために現在の座標を保存
+    prevMouseX = mouseState.x;
+    prevMouseY = mouseState.y;
 
     // 移動処理
     float inputX = 0.0f;
@@ -243,7 +287,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     float finalMoveX = localMoveX * currentSpeed * dt;
     float finalMoveZ = localMoveZ * currentSpeed * dt;
 
-    // 球コライダーコンポーネント経由で当たり判定を行う
+    // 球コライダーコンポーネント経由で当たり判定を行う（ステージの壁）
     auto* collider = GetComponent<SphereColliderComponent>();
 
     m_position.x += finalMoveX;
@@ -260,6 +304,121 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         auto sphereZ = collider->GetWorldSphere(m_position);
         if (stage->CheckWallCollision(sphereZ))
             m_position.z -= finalMoveZ;
+    }
+
+    // ★追加: 動的オブジェクト（BoxCollider / SphereCollider）とのめり込み押し出し処理
+    // プレイヤーの高さ(m_height)を考慮したカプセル状の判定に変更
+    for (const auto& obj : stage->m_dynamicObjects)
+    {
+        for (auto& comp : obj->GetAllComponents())
+        {
+            // BoxColliderComponent との押し出し
+            if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
+            {
+                if (boxCol->enabled)
+                {
+                    DirectX::BoundingOrientedBox obb = boxCol->GetWorldOBB(obj->GetPosition(), obj->GetRotation());
+                    float playerRadius = m_radius;
+
+                    // プレイヤーの座標をOBBのローカル空間に変換
+                    DirectX::XMVECTOR playerPosVec = DirectX::XMLoadFloat3(&m_position);
+                    DirectX::XMVECTOR boxCenter = DirectX::XMLoadFloat3(&obb.Center);
+                    DirectX::XMVECTOR quat = DirectX::XMLoadFloat4(&obb.Orientation);
+                    DirectX::XMVECTOR invQuat = DirectX::XMQuaternionInverse(quat);
+
+                    DirectX::XMVECTOR diff = DirectX::XMVectorSubtract(playerPosVec, boxCenter);
+                    DirectX::XMVECTOR localPos = DirectX::XMVector3Rotate(diff, invQuat);
+                    DirectX::XMFLOAT3 localPosF;
+                    DirectX::XMStoreFloat3(&localPosF, localPos);
+
+                    // ローカルY軸で最も近い点にクランプ
+                    float closestLocalY = std::max(localPosF.y, std::min(0.0f, localPosF.y + m_height));
+                    localPosF.y = closestLocalY;
+
+                    // ローカル空間の AABB に対して最近傍点を計算
+                    float closestX = std::max(-obb.Extents.x, std::min(localPosF.x, obb.Extents.x));
+                    float closestY = std::max(-obb.Extents.y, std::min(localPosF.y, obb.Extents.y));
+                    float closestZ = std::max(-obb.Extents.z, std::min(localPosF.z, obb.Extents.z));
+
+                    DirectX::XMVECTOR localClosestPoint = DirectX::XMVectorSet(closestX, closestY, closestZ, 0.0f);
+
+                    // クランプしたプレイヤー座標と最近傍点の距離を計算
+                    DirectX::XMVECTOR clampedLocalPlayerPos = DirectX::XMLoadFloat3(&localPosF);
+                    DirectX::XMVECTOR localToClosest =
+                        DirectX::XMVectorSubtract(clampedLocalPlayerPos, localClosestPoint);
+                    float distanceSq = DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(localToClosest));
+
+                    if (distanceSq < playerRadius * playerRadius)
+                    {
+                        float distance = std::sqrt(distanceSq);
+                        float pushDist = playerRadius - distance;
+
+                        DirectX::XMVECTOR pushDirLocal;
+                        if (distance > 0.0001f)
+                        {
+                            pushDirLocal = DirectX::XMVectorScale(localToClosest, 1.0f / distance);
+                            pushDirLocal = DirectX::XMVectorSetY(pushDirLocal, 0.0f); // XZ平面のみで押し出す
+                            if (DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(pushDirLocal)) > 0.0001f)
+                            {
+                                pushDirLocal = DirectX::XMVector3Normalize(pushDirLocal);
+                            }
+                        }
+                        else
+                        {
+                            pushDirLocal = DirectX::XMVectorSet(0.0f, 0.0f, -1.0f, 0.0f);
+                        }
+
+                        // 押し出しベクトルをワールド空間の回転に戻して適用
+                        DirectX::XMVECTOR pushDirWorld = DirectX::XMVector3Rotate(pushDirLocal, quat);
+
+                        DirectX::XMVECTOR actualPos = DirectX::XMLoadFloat3(&m_position);
+                        actualPos = DirectX::XMVectorAdd(actualPos, DirectX::XMVectorScale(pushDirWorld, pushDist));
+                        DirectX::XMStoreFloat3(&m_position, actualPos);
+                    }
+                }
+            }
+            // SphereColliderComponent との押し出し
+            else if (auto* sphereCol = dynamic_cast<SphereColliderComponent*>(comp.get()))
+            {
+                if (sphereCol->enabled)
+                {
+                    DirectX::BoundingSphere objSphere = sphereCol->GetWorldSphere(obj->GetPosition());
+                    DirectX::XMFLOAT3 currentPos = m_position;
+                    float playerRadius = m_radius;
+
+                    DirectX::XMVECTOR objCenterVec = DirectX::XMLoadFloat3(&objSphere.Center);
+                    DirectX::XMVECTOR playerVec = DirectX::XMLoadFloat3(&currentPos);
+
+                    DirectX::XMVECTOR diff = DirectX::XMVectorSubtract(playerVec, objCenterVec);
+                    float distanceSq = DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(diff));
+                    float totalRadius = playerRadius + objSphere.Radius;
+
+                    if (distanceSq < totalRadius * totalRadius)
+                    {
+                        float distance = std::sqrt(distanceSq);
+                        float pushDist = totalRadius - distance;
+
+                        DirectX::XMVECTOR pushDir;
+                        if (distance > 0.0001f)
+                        {
+                            pushDir = DirectX::XMVectorScale(diff, 1.0f / distance);
+                            pushDir = DirectX::XMVectorSetY(pushDir, 0.0f);
+                            if (DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(pushDir)) > 0.0001f)
+                            {
+                                pushDir = DirectX::XMVector3Normalize(pushDir);
+                            }
+                        }
+                        else
+                        {
+                            pushDir = DirectX::XMVectorSet(0.0f, 0.0f, -1.0f, 0.0f);
+                        }
+
+                        playerVec = DirectX::XMVectorAdd(playerVec, DirectX::XMVectorScale(pushDir, pushDist));
+                        DirectX::XMStoreFloat3(&m_position, playerVec);
+                    }
+                }
+            }
+        }
     }
 
     m_velocity.y -= GRAVITY * dt;
@@ -338,7 +497,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         AudioManager::GetInstance().StopSE(L"Resources/Sounds/Run.wav");
     }
 
-    // アイテムのインタラクト判定
+    // アイテムやドアのインタラクト判定
     m_canInteract = false;
     DirectX::XMFLOAT3 camPos = m_camera->GetPosition();
     DirectX::XMVECTOR camPosVec = DirectX::XMLoadFloat3(&camPos);
@@ -349,31 +508,63 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
 
     auto targetObjIt = mutableStage->m_dynamicObjects.end();
     ItemComponent* foundItemComp = nullptr; // 見つけたアイテムコンポーネントを記憶
-    DoorComponent* foundDoorComp = nullptr; // ★追加: 見つけたドアコンポーネントを記憶
+    DoorComponent* foundDoorComp = nullptr; // 見つけたドアコンポーネントを記憶
 
-    // コンポーネント経由でアイテムとの当たり判定を取る
+    // コンポーネント経由でアイテムやドア(Box/Sphere両対応)とのレイキャスト判定を取る
     for (auto it = mutableStage->m_dynamicObjects.begin(); it != mutableStage->m_dynamicObjects.end(); ++it)
     {
-        auto* itemCollider = (*it)->GetComponent<SphereColliderComponent>();
-        if (itemCollider && itemCollider->enabled)
+        float hitDist = FLT_MAX;
+        bool hasHit = false;
+        DirectX::XMFLOAT3 hitCenter(0.0f, 0.0f, 0.0f); // 初期化
+
+        for (auto& comp : (*it)->GetAllComponents())
         {
-            float dist = 0.0f;
-            DirectX::BoundingSphere sphere = itemCollider->GetWorldSphere((*it)->GetPosition());
-
-            if (sphere.Intersects(camPosVec, fwdVec, dist))
+            if (auto* sphereCol = dynamic_cast<SphereColliderComponent*>(comp.get()))
             {
-                if (dist < minDistance)
+                if (sphereCol->enabled)
                 {
-                    minDistance = dist;
-                    m_canInteract = true;
-                    m_interactTargetPos = sphere.Center;
-                    targetObjIt = it;
-
-                    // オブジェクトが ItemComponent か DoorComponent を持っているかチェック
-                    foundItemComp = (*it)->GetComponent<ItemComponent>();
-                    foundDoorComp = (*it)->GetComponent<DoorComponent>();
+                    float d = 0.0f;
+                    DirectX::BoundingSphere sphere = sphereCol->GetWorldSphere((*it)->GetPosition());
+                    if (sphere.Intersects(camPosVec, fwdVec, d))
+                    {
+                        if (d < hitDist)
+                        {
+                            hitDist = d;
+                            hasHit = true;
+                            hitCenter = sphere.Center;
+                        }
+                    }
                 }
             }
+            else if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
+            {
+                if (boxCol->enabled)
+                {
+                    float d = 0.0f;
+                    DirectX::BoundingOrientedBox obb = boxCol->GetWorldOBB((*it)->GetPosition(), (*it)->GetRotation());
+                    if (obb.Intersects(camPosVec, fwdVec, d))
+                    {
+                        if (d < hitDist)
+                        {
+                            hitDist = d;
+                            hasHit = true;
+                            hitCenter = obb.Center;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (hasHit && hitDist < minDistance)
+        {
+            minDistance = hitDist;
+            m_canInteract = true;
+            m_interactTargetPos = hitCenter;
+            targetObjIt = it;
+
+            // オブジェクトが ItemComponent か DoorComponent を持っているかチェック
+            foundItemComp = (*it)->GetComponent<ItemComponent>();
+            foundDoorComp = (*it)->GetComponent<DoorComponent>();
         }
     }
 
@@ -401,7 +592,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         }
         else if (foundDoorComp)
         {
-            // ★追加: 相手がドアならドアの開閉・ヒューズ着脱ロジックを呼ぶ
+            // 相手がドアならドアの開閉・ヒューズ着脱ロジックを呼ぶ
             foundDoorComp->OnInteract(this);
         }
     }

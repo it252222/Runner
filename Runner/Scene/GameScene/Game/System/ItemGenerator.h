@@ -1,18 +1,22 @@
 ﻿#pragma once
 #include <memory>
+#include <string>
 #include <DirectXMath.h>
 
 struct GameContext;
-class GoldenBarObject;
-class UtahTeapotObject;
+class GameObject;
 
 // アイテムのPrefab化と生成を担うファクトリークラス
 class ItemGenerator
 {
 public:
-    // 金塊の生成（Prefab）
-    static std::unique_ptr<GoldenBarObject> CreateGoldenBar(GameContext& context, const DirectX::XMFLOAT3& position);
+    // Prefab名を指定してどんなアイテムでも生成できる汎用関数
+    static std::unique_ptr<GameObject> CreateItem(GameContext& context, const std::string& prefabName,
+                                                  const DirectX::XMFLOAT3& position);
 
-    // ティーポットの生成（Prefab）
-    static std::unique_ptr<UtahTeapotObject> CreateTeapot(GameContext& context, const DirectX::XMFLOAT3& position);
+    // 金塊の生成
+    static std::unique_ptr<GameObject> CreateGoldenBar(GameContext& context, const DirectX::XMFLOAT3& position);
+
+    // ティーポットの生成
+    static std::unique_ptr<GameObject> CreateTeapot(GameContext& context, const DirectX::XMFLOAT3& position);
 };

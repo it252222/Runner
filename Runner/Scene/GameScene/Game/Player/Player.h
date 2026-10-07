@@ -7,7 +7,7 @@
 #include "../Effect/EffectManager.h"
 #include "Camera.h"
 #include "PlayerAnimator.h"
-#include "../GameEngine/Engine/Component/ComponentOwner.h" 
+#include "../GameEngine/Engine/Component/ComponentOwner.h"
 #include <memory>
 #include <DirectXMath.h>
 #include <DirectXCollision.h>

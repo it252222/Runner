@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <algorithm>
 #include "../GameEngine/Engine/Component/SphereColliderComponent.h"
+#include "../GameEngine/Engine/Component/BoxColliderComponent.h"
 #include "../GameEngine/Engine/System/PrefabManager.h"
 
 using namespace DirectX;
@@ -229,6 +230,20 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
         }
     }
 
+    m_shelves.clear();
+    m_dynamicObjects.clear(); // 初期化時に動的オブジェクトをリセット
+
+    // ★ ジェネレーター機能の呼び出し
+    GenerateShelvesAndItems(context);
+    GenerateDoors(context);
+}
+
+/**
+ * @brief 棚とアイテムの自動生成を行います。
+ * @param context ゲーム全体の共有データ
+ */
+void Stage::GenerateShelvesAndItems(GameContext& context)
+{
     struct Candidate
     {
         int floor;
@@ -266,9 +281,6 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
         }
     }
 
-    m_shelves.clear();
-    m_dynamicObjects.clear();
-
     int totalShelvesToSpawn = MAX_SHELVES * m_depth;
 
     // オブジェクトの連番をつけるためのカウンタ
@@ -302,9 +314,9 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
             DirectX::SimpleMath::Vector3 itemPos(pos.x, pos.y + ITEM_Y_OFFSET, pos.z);
             DirectX::SimpleMath::Vector3 itemRot(0.0f, XMConvertToRadians(chosen.rotationY + 90.0f), 0.0f);
 
-            if (chosenItem == SpawnItemType::GoldenBar) // 金塊を拾った場合
+            if (chosenItem == SpawnItemType::GoldenBar)
             {
-                if (auto prefab = PrefabManager::GetInstance().Instantiate(context, "Golden Bar", itemPos))
+                if (auto prefab = PrefabManager::GetInstance().Instantiate(context, "GoldenBar", itemPos))
                 {
                     prefab->SetRotation(itemRot);
                     m_dynamicObjects.push_back(std::move(prefab));
@@ -318,6 +330,85 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                     m_dynamicObjects.push_back(std::move(prefab));
                 }
             }
+        }
+    }
+}
+
+/**
+ * @brief マップ内の通路を検知し、扉を自動配置します。
+ * @param context ゲーム全体の共有データ
+ */
+void Stage::GenerateDoors(GameContext& context)
+{
+    struct DoorCandidate
+    {
+        int floor;
+        int gridX, gridY;
+        float rotationY;
+    };
+    std::vector<DoorCandidate> candidates;
+
+    // 通路（左右が壁、または上下が壁）のマスを探し出す
+    for (int f = 0; f < m_depth; ++f)
+    {
+        for (int y = 1; y < m_height - 1; ++y)
+        {
+            for (int x = 1; x < m_width - 1; ++x)
+            {
+                int tile = m_grid3D[f][y][x];
+
+                // 扉は通路(TILE_NONE)にのみ配置可能
+                if (tile == TILE_NONE)
+                {
+                    bool isStairsBelow =
+                        (f > 0) && (m_grid3D[f - 1][y][x] >= TILE_STAIRS_N && m_grid3D[f - 1][y][x] <= TILE_STAIRS_W);
+                    bool isStairsAbove = (f < m_depth - 1) && (m_grid3D[f + 1][y][x] >= TILE_STAIRS_N &&
+                                                               m_grid3D[f + 1][y][x] <= TILE_STAIRS_W);
+
+                    // 階段のすぐ近くにはドアを置かない
+                    if (!isStairsBelow && !isStairsAbove)
+                    {
+                        bool isWallN = (m_grid3D[f][y - 1][x] == TILE_WALL);
+                        bool isWallS = (m_grid3D[f][y + 1][x] == TILE_WALL);
+                        bool isWallW = (m_grid3D[f][y][x - 1] == TILE_WALL);
+                        bool isWallE = (m_grid3D[f][y][x + 1] == TILE_WALL);
+
+                        // 東西が壁で、南北が通路の場合
+                        if (isWallW && isWallE && !isWallN && !isWallS)
+                        {
+                            candidates.push_back({f, x, y, 0.0f}); // ドアの幅方向を東西に合わせる
+                        }
+                        // 南北が壁で、東西が通路の場合
+                        else if (isWallN && isWallS && !isWallW && !isWallE)
+                        {
+                            candidates.push_back({f, x, y, 90.0f}); // ドアの幅方向を南北に合わせる
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 各階層ごとに一定数のドアをランダムに配置する
+    int totalDoorsToSpawn = MAX_DOORS_PER_FLOOR * m_depth;
+
+    for (int i = 0; i < totalDoorsToSpawn; ++i)
+    {
+        if (candidates.empty())
+            break;
+
+        int randomIndex = rand() % candidates.size();
+        DoorCandidate chosen = candidates[randomIndex];
+        candidates.erase(candidates.begin() + randomIndex);
+
+        DirectX::XMFLOAT3 pos = GridToWorld(chosen.gridX, chosen.gridY);
+        pos.y = FLOOR_HEIGHT + (chosen.floor * FLOOR_SPACING); // プレイヤーや棚と同じ床の高さを基準にする
+
+        // ★ All-in-One化された "Door" プレハブを呼び出してポン置きするだけ！
+        if (auto prefab = PrefabManager::GetInstance().Instantiate(context, "DoorOut", pos))
+        {
+            prefab->SetRotation(DirectX::SimpleMath::Vector3(0.0f, XMConvertToRadians(chosen.rotationY), 0.0f));
+            m_dynamicObjects.push_back(std::move(prefab));
         }
     }
 }
@@ -460,6 +551,7 @@ void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& torchPo
 
         (*it)->Render(context, torchPos, torchColor, torchRange, cameraPos, view, proj, showHitboxes);
     }
+
     // アイテムの描画判定
     for (auto& obj : m_dynamicObjects)
     {
@@ -514,6 +606,31 @@ bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) cons
         if (shelf->GetCollider().Intersects(playerSphere))
         {
             return true;
+        }
+    }
+    for (const auto& obj : m_dynamicObjects)
+    {
+        for (const auto& comp : obj->GetAllComponents())
+        {
+            if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
+            {
+                if (boxCol->enabled)
+                {
+                    DirectX::BoundingOrientedBox obb = boxCol->GetWorldOBB(obj->GetPosition(), obj->GetRotation());
+                    if (obb.Intersects(playerSphere))
+                    {
+                        float wallTopY = obb.Center.y + obb.Extents.y;
+                        float wallBottomY = obb.Center.y - obb.Extents.y;
+
+                        if (wallTopY <= footY + 1.2f)
+                            continue;
+                        if (wallBottomY >= headY - 0.2f)
+                            continue;
+
+                        return true;
+                    }
+                }
+            }
         }
     }
 
@@ -635,6 +752,23 @@ bool Stage::RayCastWall(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3&
         float dist = 0.0f;
         if (box.Intersects(vStart, vDirNorm, dist) && dist < length)
             return true;
+    }
+
+    for (const auto& obj : m_dynamicObjects)
+    {
+        for (const auto& comp : obj->GetAllComponents())
+        {
+            if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
+            {
+                if (boxCol->enabled)
+                {
+                    DirectX::BoundingOrientedBox obb = boxCol->GetWorldOBB(obj->GetPosition(), obj->GetRotation());
+                    float dist = 0.0f;
+                    if (obb.Intersects(vStart, vDirNorm, dist) && dist < length)
+                        return true;
+                }
+            }
+        }
     }
 
     if (m_elevator && m_elevator->RayCast(start, end))

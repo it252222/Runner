@@ -1,6 +1,6 @@
 ﻿#include "pch.h"
 #include "EnemyAnimator.h"
-#include "../GameEngine/Engine/System/ResourceManager.h"
+#include "Engine/System/ResourceManager.h"
 #include <algorithm>
 #include <cmath>
 
@@ -18,7 +18,7 @@ void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
     EffectFactory fx(device);
     fx.SetDirectory(L"Resources/Models");
 
-    // モデルの読み込み
+    // モデルの読み込み (SdkmeshTest準拠のフラグ設定)
     auto& rm = ResourceManager::GetInstance();
     m_model = Model::CreateFromSDKMESH(device, L"Resources/Models/Walking.sdkmesh", fx,
                                        ModelLoader_CounterClockwise | ModelLoader_IncludeBones);

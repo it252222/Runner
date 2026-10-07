@@ -227,6 +227,11 @@ void GreedyEscape::CreateEmptyObject()
     }
 }
 
+void GreedyEscape::SpawnPrefabInScene(const std::string& prefabName)
+{
+    GameManager::GetInstance()->SpawnPrefabInScene(prefabName);
+}
+
 /*
  * @brief シーンを切り替える
  *

@@ -1,6 +1,6 @@
 ﻿#include "pch.h"
 #include "PlayerAnimator.h"
-#include "../GameEngine/Engine/System/ResourceManager.h"
+#include "Engine/System/ResourceManager.h"
 #include <algorithm>
 #include <cmath>
 

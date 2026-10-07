@@ -21,20 +21,18 @@
 class GameManager
 {
 public:
-    // 外部からアクティブなインスタンスへアクセスするための窓口
     static GameManager* GetInstance()
     {
         return s_instance;
     }
 
     GameManager();
-    ~GameManager(); // デストラクタを追加
+    ~GameManager();
 
     void Initialize(GameContext& gameContext);
     void Update(GameContext& gameContext);
     void Render(GameContext& gameContext);
 
-    // 外部からゲームを操作するための純粋なAPI
     void SetPaused(bool paused)
     {
         m_isPaused = paused;
@@ -57,6 +55,7 @@ public:
                  DirectX::XMFLOAT3& outPos);
 
     void CreateEmptyObject();
+    void SpawnPrefabInScene(const std::string& prefabName);
 
     bool GetIsPlayerDead() const;
     bool GetIsPlayerEscaped() const;
@@ -116,6 +115,8 @@ private:
     DirectX::XMMATRIX m_overrideView = DirectX::XMMatrixIdentity();
     DirectX::XMMATRIX m_overrideProj = DirectX::XMMatrixIdentity();
     DirectX::XMFLOAT3 m_overridePos = {0, 0, 0};
+
+    GameContext* m_currentGameContext = nullptr; 
 
     void SaveCurrentPlayerStart();
     void SaveEnemyStart(size_t index);
