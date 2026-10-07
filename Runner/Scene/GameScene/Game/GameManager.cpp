@@ -203,6 +203,19 @@ void GameManager::Update(GameContext& gameContext)
 {
     // プレハブ処理をいつでも
     m_currentGameContext = &gameContext;
+
+    float dt = static_cast<float>(gameContext.timer.GetElapsedSeconds());
+
+    // ★修正:
+    // 非Play時（エディタ編集中）であっても、ダイナミックオブジェクトの更新（コンポーネントの数値反映等）を許可する
+    if (m_stage)
+    {
+        for (auto& obj : m_stage->m_dynamicObjects)
+        {
+            obj->Update(dt, m_stage.get());
+        }
+    }
+
     if (!EngineRenderState::GetInstance().IsPlaying())
     {
         return;
@@ -211,16 +224,6 @@ void GameManager::Update(GameContext& gameContext)
     if (m_isPaused)
     {
         return;
-    }
-
-    float dt = static_cast<float>(gameContext.timer.GetElapsedSeconds());
-
-    if (m_stage)
-    {
-        for (auto& obj : m_stage->m_dynamicObjects)
-        {
-            obj->Update(dt, m_stage.get());
-        }
     }
 
     auto state = DirectX::Keyboard::Get().GetState();
@@ -375,6 +378,8 @@ void GameManager::Render(GameContext& gameContext)
 
     m_stage->RenderObjects(gameContext, lightPos, lightColor, lightRange, cameraPos, mainView, proj, m_showHitboxes);
 
+    // ★修正:
+    // エディタカメラ（SceneView）がアクティブな場合は、フラグに関わらず常に当たり判定のワイヤーフレームを表示する
     if (m_showHitboxes || gameContext.hasOverrideCamera)
     {
         static std::unique_ptr<DirectX::GeometricPrimitive> spherePrimitive =

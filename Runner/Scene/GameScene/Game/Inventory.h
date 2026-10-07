@@ -24,6 +24,7 @@ public:
     bool CanPlaceItem(const Item* item, int startX, int startY) const;
     bool PlaceItem(std::shared_ptr<Item> item, int startX, int startY);
     bool AutoAddItem(std::shared_ptr<Item> item);
+    bool RemoveItemByName(const std::string& name);
     std::shared_ptr<Item> TakeItem(int gridX, int gridY, int& outStartX, int& outStartY);
     std::shared_ptr<Item> GetItemAt(int x, int y) const
     {

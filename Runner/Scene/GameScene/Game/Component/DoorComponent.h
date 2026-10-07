@@ -121,7 +121,7 @@ public:
                 {
                     if (boxCol->moveWithDoor && boxIdx < m_initialBoxOffsets.size())
                     {
-                        // ローカルの初期オフセットに、ローカルのスライド量を足すだけ！
+                        // ローカルの初期オフセットに、ローカルのスライド量を足す
                         boxCol->offset = m_initialBoxOffsets[boxIdx] + currentLocalOffset;
                         boxIdx++;
                     }
@@ -130,17 +130,67 @@ public:
         }
     }
 
+    // GameManagerでのUI表示用に、ヒューズソケットのワールド座標を計算して返す
+    DirectX::SimpleMath::Vector3 GetFuseWorldPosition(GameObject* owner) const
+    {
+        if (!owner)
+            return DirectX::SimpleMath::Vector3::Zero;
+
+        auto basePos = owner->GetPosition();
+        auto rot = owner->GetRotation();
+
+        auto scaleMat = DirectX::SimpleMath::Matrix::CreateScale(scale);
+        auto offsetMat = DirectX::SimpleMath::Matrix::CreateTranslation(fuseOffset);
+        auto rotMat = DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(rot.y, rot.x, rot.z);
+        auto transMat = DirectX::SimpleMath::Matrix::CreateTranslation(basePos);
+
+        auto fuseWorld = scaleMat * offsetMat * rotMat * transMat;
+        return DirectX::SimpleMath::Vector3(fuseWorld._41, fuseWorld._42, fuseWorld._43);
+    }
+
     void OnInteract(Player* player)
     {
+        if (!player)
+            return;
+
         if (m_hasFuse)
         {
+            // すでにヒューズがついている場合：外してインベントリに戻す
             m_hasFuse = false;
-            AudioManager::GetInstance().PlaySE(L"Resources/Sounds/DoorClose.wav", 0.5f);
+
+            // インベントリへ FuseItem を追加
+            player->GetInventory().AutoAddItem(std::make_shared<FuseItem>());
+
+            try
+            {
+                AudioManager::GetInstance().PlaySE(L"Resources/Sounds/DoorClose.wav", 0.5f);
+            }
+            catch (...)
+            {
+            }
         }
         else
         {
-            m_hasFuse = true;
-            AudioManager::GetInstance().PlaySE(L"Resources/Sounds/DoorOpen.wav", 0.5f);
+            // ヒューズがない場合：インベントリから Fuse を探して消費する
+            auto& items = player->GetInventory().GetItems();
+            auto it = std::find_if(items.begin(), items.end(),
+                                   [](const std::shared_ptr<Item>& item) { return item->GetName() == "Fuse"; });
+
+            if (it != items.end())
+            {
+                // インベントリから消費
+                player->GetInventory().RemoveItemByName("Fuse");
+
+                // ヒューズを装着して開ける
+                m_hasFuse = true;
+                try
+                {
+                    AudioManager::GetInstance().PlaySE(L"Resources/Sounds/DoorOpen.wav", 0.5f);
+                }
+                catch (...)
+                {
+                }
+            }
         }
     }
 

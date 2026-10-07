@@ -17,7 +17,7 @@ class Item
 public:
     Item(const std::string& name, const std::vector<std::vector<bool>>& shape, int value = 0,
          const std::wstring& modelPath = L"", float uiScale = 40.0f,
-         DirectX::SimpleMath::Vector3 uiRot = DirectX::SimpleMath::Vector3::Zero, const std::string& description = "")
+         DirectX::SimpleMath::Vector3 uiRot = DirectX::SimpleMath::Vector3::Zero, const std::wstring& description = L"")
         : m_name(name), m_shape(shape), m_value(value), m_modelPath(modelPath), m_uiScale(uiScale), m_uiRotation(uiRot),
           m_description(description)
     {
@@ -45,7 +45,7 @@ public:
     {
         return m_value;
     }
-    const std::string& GetDescription() const
+    const std::wstring& GetDescription() const
     {
         return m_description;
     }
@@ -135,7 +135,7 @@ protected:
     std::string m_name;
     std::vector<std::vector<bool>> m_shape;
     int m_value;
-    std::string m_description;
+    std::wstring m_description;
 
     std::wstring m_modelPath;
     float m_uiScale;
@@ -150,9 +150,9 @@ class GoldenBarItem : public Item
 {
 public:
     GoldenBarItem()
-        : Item("Golden Bar", {{true, true, true}, {true, true, true}}, 1500, L"Resources/Models/GoldenBar.cmo", 40.0f,
+        : Item("Golden Bar", {{true, true, true}, {true, true, true}}, 5000, L"Resources/Models/GoldenBar.cmo", 40.0f,
                DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0),
-               "A heavy bar of pure gold.\nIt shines brilliantly even in the dark.\nExtremely valuable.")
+               L"純金の重厚な延べ棒。\n暗闇の中でも鮮やかに輝いている。\n極めて高価である。")
     {
     }
 };
@@ -166,7 +166,21 @@ public:
     UtahTeapotItem()
         : Item("Utah_Teapot", {{true, true, true}, {true, true, true}, {true, true, true}}, 4000,
                L"Resources/Models/Utah_Teapot.sdkmesh", 25.0f, DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0),
-               "A legendary teapot.\nA timeless artifact of 3D graphics.\nIt emanates a strange aura.")
+               L"何の変哲もない普通のティーポット\nなぜだか親しみのある形をしている")
+    {
+    }
+};
+
+/**
+ * @brief ヒューズのアイテム情報
+ */
+class FuseItem : public Item
+{
+public:
+    FuseItem()
+        : Item("Fuse", {{true}}, 500, L"Resources/Models/Fuse.cmo", 350.0f,
+               DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0),
+               L"電気を通すヒューズ\nこれがあれば扉が開きそうだ")
     {
     }
 };

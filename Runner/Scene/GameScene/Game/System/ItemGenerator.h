@@ -19,4 +19,7 @@ public:
 
     // ティーポットの生成
     static std::unique_ptr<GameObject> CreateTeapot(GameContext& context, const DirectX::XMFLOAT3& position);
+
+    // Fuseの生成
+    static std::unique_ptr<GameObject> CreateFuse(GameContext& context, const DirectX::XMFLOAT3& position);
 };

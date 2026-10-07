@@ -48,6 +48,10 @@ public:
         {
             added = inventory.AutoAddItem(std::make_shared<UtahTeapotItem>());
         }
+        else if (itemName == "Fuse")
+        {
+            added = inventory.AutoAddItem(std::make_shared<FuseItem>());
+        }
 
         if (added)
         {

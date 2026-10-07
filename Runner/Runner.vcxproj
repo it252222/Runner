@@ -206,6 +206,7 @@
     <ClInclude Include="Scene\GameScene\Game\Enemy\EnemyAnimator.h" />
     <ClInclude Include="Scene\GameScene\Game\GameManager.h" />
     <ClInclude Include="Scene\GameScene\Game\Inventory.h" />
+    <ClInclude Include="Scene\GameScene\Game\LootObject\FuseObject.h" />
     <ClInclude Include="Scene\GameScene\Game\LootObject\GoldenBarObject.h" />
     <ClInclude Include="Scene\GameScene\Game\LootObject\Item.h" />
     <ClInclude Include="Scene\GameScene\Game\LootObject\UtahTeapotObject.h" />
@@ -264,6 +265,7 @@
     <ClCompile Include="Scene\GameScene\Game\Enemy\EnemyAnimator.cpp" />
     <ClCompile Include="Scene\GameScene\Game\GameManager.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Inventory.cpp" />
+    <ClCompile Include="Scene\GameScene\Game\LootObject\FuseObject.cpp" />
     <ClCompile Include="Scene\GameScene\Game\LootObject\GoldenBarObject.cpp" />
     <ClCompile Include="Scene\GameScene\Game\LootObject\UtahTeapotObject.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Models\Shelf.cpp" />

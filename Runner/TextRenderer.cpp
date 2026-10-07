@@ -12,6 +12,8 @@ TextRenderer::TextRenderer()
 void TextRenderer::Initialize(ID3D11Device* device, const wchar_t* fontPath)
 {
     m_font = std::make_unique<SpriteFont>(device, fontPath);
+
+    m_font->SetDefaultCharacter(L'?');
 }
 
 void TextRenderer::DrawString(SpriteBatch* spriteBatch, const wchar_t* text, Vector2 position, Color color,

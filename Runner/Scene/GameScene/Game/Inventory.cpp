@@ -373,8 +373,7 @@ void Inventory::Draw(GameContext& context)
             m_textRenderer->DrawStringInRect(m_spriteBatch.get(), wprice.c_str(), priceRect,
                                              Color(1.f, 0.8f, 0.2f, 1.f), TextAlignment::Center, 0.8f);
 
-            std::string desc = m_inspectItem->GetDescription();
-            std::wstring wdesc(desc.begin(), desc.end());
+            std::wstring wdesc = m_inspectItem->GetDescription();
             m_textRenderer->DrawString(
                 m_spriteBatch.get(), wdesc.c_str(),
                 Vector2(inspectX + INSPECT_TEXT_MARGIN_X, inspectY + inspectH * INSPECT_DESC_Y_RATIO),
@@ -532,6 +531,34 @@ bool Inventory::AutoAddItem(std::shared_ptr<Item> item)
         for (int x = 0; x < INVENTORY_WIDTH; ++x)
             if (PlaceItem(item, x, y))
                 return true;
+    return false;
+}
+
+/**
+ * @brief 指定した名前のアイテムをインベントリから1つ探して削除（消費）します。
+ */
+bool Inventory::RemoveItemByName(const std::string& name)
+{
+    for (auto it = m_items.begin(); it != m_items.end(); ++it)
+    {
+        if ((*it)->GetName() == name)
+        {
+            int startX, startY;
+            if (FindItemPosition(*it, startX, startY))
+            {
+                // グリッド上の配置もクリアする
+                for (int y = 0; y < (*it)->GetHeight(); ++y)
+                {
+                    for (int x = 0; x < (*it)->GetWidth(); ++x)
+                    {
+                        m_grid[startY + y][startX + x] = nullptr;
+                    }
+                }
+            }
+            m_items.erase(it);
+            return true;
+        }
+    }
     return false;
 }
 

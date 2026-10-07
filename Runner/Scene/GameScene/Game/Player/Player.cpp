@@ -52,6 +52,9 @@ void Player::Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos, fl
     // インベントリの作成
     m_inventory.Initialize(gameContext);
 
+    // テスト用にFuseをインベントリに追加
+    m_inventory.AutoAddItem(std::make_shared<FuseItem>());
+
     // エフェクトを作成
     m_effectManager = std::make_unique<EffectManager>();
     m_effectManager->Initialize(gameContext.deviceResources.GetD3DDevice(),

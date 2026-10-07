@@ -10,6 +10,7 @@
 #include "../GameEngine/Engine/Component/SphereColliderComponent.h"
 #include "../GameEngine/Engine/Component/BoxColliderComponent.h"
 #include "../GameEngine/Engine/System/PrefabManager.h"
+#include "../System/ItemGenerator.h" 
 
 using namespace DirectX;
 
@@ -306,29 +307,36 @@ void Stage::GenerateShelvesAndItems(GameContext& context)
                           DirectX::SimpleMath::Vector3(0.0f, XMConvertToRadians(chosen.rotationY), 0.0f));
         m_shelves.push_back(std::move(shelf));
 
-        if (rand() % 100 < ITEM_SPAWN_CHANCE)
+if (rand() % 100 < ITEM_SPAWN_CHANCE)
         {
-            std::vector<SpawnItemType> spawnList = {SpawnItemType::GoldenBar, SpawnItemType::UtahTeapot};
+            // ★ Fuse をリストに追加
+            std::vector<SpawnItemType> spawnList = {SpawnItemType::GoldenBar, SpawnItemType::UtahTeapot,
+                                                    SpawnItemType::Fuse};
             SpawnItemType chosenItem = spawnList[rand() % spawnList.size()];
 
             DirectX::SimpleMath::Vector3 itemPos(pos.x, pos.y + ITEM_Y_OFFSET, pos.z);
             DirectX::SimpleMath::Vector3 itemRot(0.0f, XMConvertToRadians(chosen.rotationY + 90.0f), 0.0f);
 
+            std::unique_ptr<GameObject> prefab = nullptr;
+
+            // ★ ItemGenerator を活用して生成
             if (chosenItem == SpawnItemType::GoldenBar)
             {
-                if (auto prefab = PrefabManager::GetInstance().Instantiate(context, "GoldenBar", itemPos))
-                {
-                    prefab->SetRotation(itemRot);
-                    m_dynamicObjects.push_back(std::move(prefab));
-                }
+                prefab = ItemGenerator::CreateGoldenBar(context, itemPos);
             }
-            else if (chosenItem == SpawnItemType::UtahTeapot) // ティーポットを拾った場合
+            else if (chosenItem == SpawnItemType::UtahTeapot)
             {
-                if (auto prefab = PrefabManager::GetInstance().Instantiate(context, "Utah_Teapot", itemPos))
-                {
-                    prefab->SetRotation(itemRot);
-                    m_dynamicObjects.push_back(std::move(prefab));
-                }
+                prefab = ItemGenerator::CreateTeapot(context, itemPos);
+            }
+            else if (chosenItem == SpawnItemType::Fuse)
+            {
+                prefab = ItemGenerator::CreateFuse(context, itemPos);
+            }
+
+            if (prefab)
+            {
+                prefab->SetRotation(itemRot);
+                m_dynamicObjects.push_back(std::move(prefab));
             }
         }
     }

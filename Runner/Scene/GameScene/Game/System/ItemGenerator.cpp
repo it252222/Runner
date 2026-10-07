@@ -22,3 +22,8 @@ std::unique_ptr<GameObject> ItemGenerator::CreateTeapot(GameContext& context, co
     // Asset Browser にある "UtahTeapot.json" を呼び出す
     return CreateItem(context, "UtahTeapot", position);
 }
+
+std::unique_ptr<GameObject> ItemGenerator::CreateFuse(GameContext& context, const DirectX::XMFLOAT3& position)
+{
+    return CreateItem(context, "Fuse", position);
+}

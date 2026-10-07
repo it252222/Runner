@@ -15,7 +15,8 @@
 enum class SpawnItemType
 {
     GoldenBar,
-    UtahTeapot
+    UtahTeapot,
+    Fuse
 };
 
 class Stage : public ICollisionSource
