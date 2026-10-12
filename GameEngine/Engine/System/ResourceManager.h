@@ -4,6 +4,7 @@
 #include <string>
 #include <unordered_map>
 #include <memory>
+
 #include "Model.h"
 #include "Animation.h"
 #include "Effects.h"
@@ -35,16 +36,15 @@ public:
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> GetWhiteTexture(ID3D11Device* device);
 
 private:
+    // コンストラクタとデストラクタを非公開にしてシングルトンにする
     ResourceManager() = default;
     ~ResourceManager() = default;
     ResourceManager(const ResourceManager&) = delete;
     ResourceManager& operator=(const ResourceManager&) = delete;
 
 private:
-    std::unordered_map<std::wstring, std::shared_ptr<DirectX::Model>> m_models;
-    std::unordered_map<std::wstring, std::shared_ptr<DX::AnimationSDKMESH>> m_animations;
-    std::unordered_map<std::wstring, Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>> m_textures;
-
-    // ★追加: 白テクスチャの保持用
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_whiteTexture;
+    std::unordered_map<std::wstring, std::shared_ptr<DirectX::Model>> m_models; // CMOモデル
+    std::unordered_map<std::wstring, std::shared_ptr<DX::AnimationSDKMESH>> m_animations; // アニメーション
+    std::unordered_map<std::wstring, Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>> m_textures; // テクスチャ
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_whiteTexture; // 真っ白なダミーテクスチャ
 };

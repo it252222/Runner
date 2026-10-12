@@ -231,10 +231,9 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
         }
     }
 
-    m_shelves.clear();
     m_dynamicObjects.clear(); // 初期化時に動的オブジェクトをリセット
 
-    // ★ ジェネレーター機能の呼び出し
+    // ジェネレーター機能の呼び出し
     GenerateShelvesAndItems(context);
     GenerateDoors(context);
 }
@@ -288,6 +287,8 @@ void Stage::GenerateShelvesAndItems(GameContext& context)
     int goldenBarCount = 0;
     int utahTeapotCount = 0;
 
+    std::vector<std::unique_ptr<GameObject>> tempItems;
+
     for (int i = 0; i < totalShelvesToSpawn; ++i)
     {
         if (candidates.empty())
@@ -302,16 +303,16 @@ void Stage::GenerateShelvesAndItems(GameContext& context)
         pos.x += chosen.offsetX;
         pos.z += chosen.offsetZ;
 
-        auto shelf = std::make_unique<Shelf>();
-        shelf->Initialize(context, DirectX::SimpleMath::Vector3(pos.x, pos.y, pos.z),
-                          DirectX::SimpleMath::Vector3(0.0f, XMConvertToRadians(chosen.rotationY), 0.0f));
-        m_shelves.push_back(std::move(shelf));
-
-if (rand() % 100 < ITEM_SPAWN_CHANCE)
+    if (auto prefab = PrefabManager::GetInstance().Instantiate(context, "Shelf",
+                                                                   DirectX::SimpleMath::Vector3(pos.x, pos.y, pos.z)))
         {
-            // ★ Fuse をリストに追加
-            std::vector<SpawnItemType> spawnList = {SpawnItemType::GoldenBar, SpawnItemType::UtahTeapot,
-                                                    SpawnItemType::Fuse};
+            prefab->SetRotation(DirectX::SimpleMath::Vector3(0.0f, XMConvertToRadians(chosen.rotationY), 0.0f));
+            m_dynamicObjects.push_back(std::move(prefab));
+        }
+
+        if (rand() % 100 < ITEM_SPAWN_CHANCE)
+        {
+            std::vector<SpawnItemType> spawnList = {SpawnItemType::GoldenBar, SpawnItemType::UtahTeapot, SpawnItemType::Fuse};
             SpawnItemType chosenItem = spawnList[rand() % spawnList.size()];
 
             DirectX::SimpleMath::Vector3 itemPos(pos.x, pos.y + ITEM_Y_OFFSET, pos.z);
@@ -319,7 +320,6 @@ if (rand() % 100 < ITEM_SPAWN_CHANCE)
 
             std::unique_ptr<GameObject> prefab = nullptr;
 
-            // ★ ItemGenerator を活用して生成
             if (chosenItem == SpawnItemType::GoldenBar)
             {
                 prefab = ItemGenerator::CreateGoldenBar(context, itemPos);
@@ -336,9 +336,14 @@ if (rand() % 100 < ITEM_SPAWN_CHANCE)
             if (prefab)
             {
                 prefab->SetRotation(itemRot);
-                m_dynamicObjects.push_back(std::move(prefab));
+                tempItems.push_back(std::move(prefab));
             }
         }
+    }
+
+    for (auto& item : tempItems)
+    {
+        m_dynamicObjects.push_back(std::move(item));
     }
 }
 
@@ -545,21 +550,6 @@ void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& torchPo
 {
     int playerFloor = GetFloorIndex(cameraPos.y);
 
-    for (auto it = m_shelves.begin(); it != m_shelves.end(); ++it)
-    {
-        DirectX::XMFLOAT3 pos = (*it)->GetCollider().Center;
-        if (std::abs(GetFloorIndex(pos.y) - playerFloor) > 1)
-            continue;
-        float dx = pos.x - cameraPos.x, dz = pos.z - cameraPos.z;
-        if (dx * dx + dz * dz > 40.0f * 40.0f)
-            continue;
-        DirectX::XMVECTOR posVec = DirectX::XMVectorSet(pos.x, pos.y, pos.z, 1.0f);
-        if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < -2.0f)
-            continue;
-
-        (*it)->Render(context, torchPos, torchColor, torchRange, cameraPos, view, proj, showHitboxes);
-    }
-
     // アイテムの描画判定
     for (auto& obj : m_dynamicObjects)
     {
@@ -609,13 +599,6 @@ bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) cons
         }
     }
 
-    for (const auto& shelf : m_shelves)
-    {
-        if (shelf->GetCollider().Intersects(playerSphere))
-        {
-            return true;
-        }
-    }
     for (const auto& obj : m_dynamicObjects)
     {
         for (const auto& comp : obj->GetAllComponents())
@@ -669,6 +652,33 @@ bool Stage::CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, flo
             if (topY > maxY)
                 maxY = topY;
             hit = true;
+        }
+    }
+
+    for (const auto& obj : m_dynamicObjects)
+    {
+        for (const auto& comp : obj->GetAllComponents())
+        {
+            if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
+            {
+                if (boxCol->enabled)
+                {
+                    DirectX::BoundingOrientedBox obb = boxCol->GetWorldOBB(obj->GetPosition(), obj->GetRotation());
+                    if (obb.Intersects(playerSphere))
+                    {
+                        // オブジェクトの上面が球体の中心より下寄りにあること
+                        float topY = obb.Center.y + obb.Extents.y;
+                        if (topY <= playerSphere.Center.y + 0.1f)
+                        {
+                            if (topY > maxY)
+                            {
+                                maxY = topY;
+                                hit = true;
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

@@ -7,13 +7,6 @@
 #pragma comment(lib, "d3dcompiler.lib")
 
 /**
- * @brief 棚クラスのコンストラクタ。
- */
-Shelf::Shelf()
-{
-}
-
-/**
  * @brief 棚を初期化し、当たり判定の設定と共有モデルの読み込みを行います。
  */
 void Shelf::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 position,
@@ -23,26 +16,11 @@ void Shelf::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 positi
 
     m_position = position;
     m_rotation = rotation;
-https://gemini.google.com/app/0ee6ba9d9eed5de0?hl=ja
-    // 当たり判定のサイズ（幅の半分, 高さの半分, 奥行きの半分）
-    DirectX::XMFLOAT3 extents = DirectX::XMFLOAT3(1.0f, 1.5f, 0.5f);
 
-    // 原点が底面にあるため、当たり判定の中心を高さの半分に合わせるオフセット
-    DirectX::SimpleMath::Vector3 localCenterOffset(0.0f, extents.y, 0.0f);
-
-    // 回転を考慮してワールド空間での実際の中心座標を計算する
-    DirectX::SimpleMath::Matrix rotMat = DirectX::SimpleMath::Matrix::CreateRotationY(rotation.y);
-    DirectX::SimpleMath::Vector3 worldOffset = DirectX::SimpleMath::Vector3::TransformNormal(localCenterOffset, rotMat);
-
-    // コライダーの中心位置は 配置座標 ＋ オフセット
-    DirectX::SimpleMath::Vector3 center = m_position + worldOffset;
-
-    // クォータニオン（回転情報）の生成
-    DirectX::XMVECTOR quat = DirectX::XMQuaternionRotationRollPitchYaw(rotation.x, rotation.y, rotation.z);
-    DirectX::XMFLOAT4 orientation;
-    DirectX::XMStoreFloat4(&orientation, quat);
-
-    m_collider = DirectX::BoundingOrientedBox(center, extents, orientation);
+    // BoxColliderComponent を追加して設定
+    auto* collider = AddComponent<BoxColliderComponent>();
+    collider->extents = {1.0f, 1.5f, 0.5f}; // 当たり判定のサイズ
+    collider->offset = {0.0f, 1.5f, 0.0f};  // 底面からのオフセット
 
     auto device = context.deviceResources.GetD3DDevice();
     DirectX::EffectFactory fx(device);
@@ -88,14 +66,6 @@ https://gemini.google.com/app/0ee6ba9d9eed5de0?hl=ja
     // デバッグ用の箱の生成
     m_debugBox = DirectX::GeometricPrimitive::CreateBox(context.deviceResources.GetD3DDeviceContext(),
                                                         DirectX::XMFLOAT3(1.0f, 1.0f, 1.0f));
-}
-
-/**
- * @brief 棚の更新処理を行います。
- */
-void Shelf::Update(GameContext& context)
-{
-    (void)context;
 }
 
 /**
@@ -152,11 +122,19 @@ void Shelf::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, cons
     // 当たり判定のデバッグ描画
     if (showHitboxes && m_debugBox)
     {
-        auto debugWorld = DirectX::SimpleMath::Matrix::CreateScale(
-                              m_collider.Extents.x * 2.0f, m_collider.Extents.y * 2.0f, m_collider.Extents.z * 2.0f) *
-                          DirectX::SimpleMath::Matrix::CreateFromQuaternion(m_collider.Orientation) *
-                          DirectX::SimpleMath::Matrix::CreateTranslation(m_collider.Center);
+        auto* collider = GetComponent<BoxColliderComponent>();
+        if (collider && collider->enabled)
+        {
+            // BoundingBox として受け取り、引数は m_position だけにする
+            DirectX::BoundingBox box = collider->GetWorldBox(m_position);
 
-        m_debugBox->Draw(debugWorld, view, proj, DirectX::Colors::Orange, nullptr, true);
+            auto debugWorld =
+                DirectX::SimpleMath::Matrix::CreateScale(box.Extents.x * 2.0f, box.Extents.y * 2.0f,
+                                                         box.Extents.z * 2.0f) *
+                DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(m_rotation.y, m_rotation.x, m_rotation.z) *
+                DirectX::SimpleMath::Matrix::CreateTranslation(box.Center);
+
+            m_debugBox->Draw(debugWorld, view, proj, DirectX::Colors::Orange, nullptr, true);
+        }
     }
 }

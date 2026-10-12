@@ -20,10 +20,10 @@ struct SelectedObjectInfo
     std::string id;
     DirectX::XMFLOAT3 position;
 
-    // Positionを実体へ反映するためのコールバック（nullptrなら編集不可）
+    // Positionを実体へ反映するためのコールバック
     std::function<void(const DirectX::XMFLOAT3&)> setPosition;
 
-    // ファイルへ永続化するためのコールバック（nullptrなら保存不可）
+    // ファイルへ永続化するためのコールバック
     std::function<void()> saveToFile;
 
     // 名前を変更するためのコールバック関数
@@ -32,7 +32,7 @@ struct SelectedObjectInfo
     // オブジェクト削除用のコールバック
     std::function<void()> deleteObject;
 
-    // このオブジェクトが持つコンポーネント一覧へのポインタ（nullptrならコンポーネント編集不可）
+    // このオブジェクトが持つコンポーネント一覧へのポインタ
     ComponentOwner* componentOwner = nullptr;
 };
 
@@ -40,13 +40,16 @@ struct SelectedObjectInfo
 class EditorSelection
 {
 public:
+    // シングルトンのインスタンスを取得する
     static EditorSelection& GetInstance()
     {
         static EditorSelection instance;
         return instance;
     }
 
+    // ピッキングレイの管理
     void SetPickingRay(const PickingRay& ray) { m_ray = ray; m_hasRay = true; }
+    // ピッキングレイを取得し、取得後はリセットする
     bool PopPickingRay(PickingRay& outRay)
     {
         if (m_hasRay) { outRay = m_ray; m_hasRay = false; return true; }
@@ -54,14 +57,15 @@ public:
     }
 
     //選択オブジェクトの管理
-    void SetSelectedObject(const SelectedObjectInfo& info) { m_selectedObject = info; }
-    void ClearSelection() { m_selectedObject.reset(); }
-    const std::optional<SelectedObjectInfo>& GetSelectedObject() const { return m_selectedObject; }
+    void SetSelectedObject(const SelectedObjectInfo& info) { m_selectedObject = info; } // 選択オブジェクトを設定する
+    void ClearSelection() { m_selectedObject.reset(); } // 選択をクリアする
+    const std::optional<SelectedObjectInfo>& GetSelectedObject() const { return m_selectedObject; } // 選択オブジェクトを取得する
 
 private:
+    // シングルトンのコンストラクタを非公開にする
     EditorSelection() = default;
 
-    PickingRay m_ray{};
-    bool m_hasRay = false;
-    std::optional<SelectedObjectInfo> m_selectedObject;
+    PickingRay m_ray{}; // ピッキングレイの情報
+    bool m_hasRay = false; // ピッキングレイが有効かどうかのフラグ
+    std::optional<SelectedObjectInfo> m_selectedObject; // 選択されたオブジェクトの情報
 };

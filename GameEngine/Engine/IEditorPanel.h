@@ -1,13 +1,13 @@
 ﻿#pragma once
 
-class Game; // Gameクラスの前方宣言
+class Game;
 
-// すべてのエディタパネルの基底クラス
+// エディタパネルの基底クラス
 class IEditorPanel
 {
 public:
     virtual ~IEditorPanel() = default;
 
-    // 毎フレーム呼ばれる描画処理
+    // エディタパネルの描画処理
     virtual void Draw(Game* game) = 0;
 };

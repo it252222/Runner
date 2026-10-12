@@ -11,6 +11,7 @@
 #include "../GameManager.h"
 #include "Scene/GameScene/Game/Component/ItemComponent.h"
 #include "Scene/GameScene/Game/Component/DoorComponent.h"
+#include "Scene/GameScene/Game/Component/LightComponent.h"
 
 using namespace DirectX;
 
@@ -63,6 +64,11 @@ void Player::Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos, fl
     // プレイヤーアニメーターの初期化
     m_animator.Initialize(gameContext.deviceResources.GetD3DDevice(),
                           gameContext.deviceResources.GetD3DDeviceContext());
+
+    auto* light = AddComponent<LightComponent>();
+    light->color = DirectX::XMFLOAT3(0.9f, 0.95f, 1.0f); // Torchと同じ青白い色
+    light->range = 15.0f;
+    light->intensity = 1.0f;
 
     m_debugSphere =
         DirectX::GeometricPrimitive::CreateSphere(gameContext.deviceResources.GetD3DDeviceContext(), 1.0f, 8);
@@ -560,18 +566,26 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
 
         if (hasHit && hitDist < minDistance)
         {
-            minDistance = hitDist;
-            m_canInteract = true;
-            m_interactTargetPos = hitCenter;
-            targetObjIt = it;
+            // 対象が指定のコンポーネントを持っているか取得する
+            ItemComponent* tempItemComp = (*it)->GetComponent<ItemComponent>();
+            DoorComponent* tempDoorComp = (*it)->GetComponent<DoorComponent>();
 
-            // オブジェクトが ItemComponent か DoorComponent を持っているかチェック
-            foundItemComp = (*it)->GetComponent<ItemComponent>();
-            foundDoorComp = (*it)->GetComponent<DoorComponent>();
+            // どちらかの機能を持っている場合のみターゲットとして登録する
+            if (tempItemComp != nullptr || tempDoorComp != nullptr)
+            {
+                minDistance = hitDist;
+                m_canInteract = true;
+                m_interactTargetPos = hitCenter;
+                targetObjIt = it;
+
+                // 見つけたコンポーネントを確定させる
+                foundItemComp = tempItemComp;
+                foundDoorComp = tempDoorComp;
+            }
         }
     }
 
-    // プレイヤーが [F] キーを押して、かつインタラクト可能な場合の処理
+    // プレイヤーがキーを押して、かつインタラクト可能な場合の処理
     if (state.F && !m_prevF && m_canInteract && targetObjIt != mutableStage->m_dynamicObjects.end())
     {
         if (foundItemComp)

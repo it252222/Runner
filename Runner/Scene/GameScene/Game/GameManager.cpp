@@ -13,6 +13,7 @@
 #include "../GameEngine/Engine/Component/RigidBodyComponent.h"
 #include "../GameEngine/Engine/Component/MeshRendererComponent.h"
 #include "Component/DoorComponent.h"
+#include "Component/LightComponent.h"
 
 #include <GeometricPrimitive.h>
 
@@ -360,10 +361,40 @@ void GameManager::Render(GameContext& gameContext)
         mainView = m_player->GetCamera()->GetViewMatrix();
         cameraPos = m_player->GetCamera()->GetPosition();
 
-        Torch* torch = m_player->GetTorch();
-        lightPos = torch->GetPosition();
-        lightColor = torch->GetColor();
-        lightRange = torch->GetRange();
+    // デフォルトのライト設定
+        lightPos = cameraPos;
+        lightColor = DirectX::XMFLOAT3(1.0f, 1.0f, 1.0f);
+        lightRange = 0.0f;
+
+        // シーン内のすべての GameObject から LightComponent を探す
+        bool lightFound = false;
+        for (const auto& obj : m_stage->m_dynamicObjects)
+        {
+            if (auto* lightComp = obj->GetComponent<LightComponent>())
+            {
+                if (lightComp->enabled)
+                {
+                    // 見つかった最初の LightComponent の情報を適用する
+                    lightPos = obj->GetPosition();
+                    lightColor = lightComp->color;
+                    lightRange = lightComp->range;
+
+                    lightRange *= lightComp->intensity;
+
+                    lightFound = true;
+                    break; // メインライトとして1つだけ適用する
+                }
+            }
+        }
+
+        // もしシーン内に LightComponent が一つもなければ、プレイヤーの懐中電灯（Torch）をフォールバックとして使う
+        if (!lightFound && m_player && m_player->GetTorch())
+        {
+            Torch* torch = m_player->GetTorch();
+            lightPos = torch->GetPosition();
+            lightColor = torch->GetColor();
+            lightRange = torch->GetRange();
+        }
     }
 
     int floorIdx = m_stage->GetFloorIndex(cameraPos.y);

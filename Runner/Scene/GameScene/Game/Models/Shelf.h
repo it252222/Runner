@@ -1,30 +1,28 @@
 ﻿#pragma once
 #include "pch.h"
 #include "GameContext.h"
-#include <DirectXCollision.h>
+#include "../GameEngine/Engine/Component/GameObject.h"
+#include "../GameEngine/Engine/Component/BoxColliderComponent.h"
 #include <wrl/client.h>
 #include <memory>
 #include <GeometricPrimitive.h>
 
-class Shelf
+class Shelf : public GameObject
 {
 public:
-    Shelf();
-    void Initialize(GameContext& context, DirectX::SimpleMath::Vector3 position, DirectX::SimpleMath::Vector3 rotation);
-    void Update(GameContext& context);
+    Shelf(const std::string& name = "Shelf") : GameObject(name)
+    {
+    }
+
+    void Initialize(GameContext& context, DirectX::SimpleMath::Vector3 position,
+                    DirectX::SimpleMath::Vector3 rotation = DirectX::SimpleMath::Vector3::Zero);
+
     void Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                 float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
                 bool showHitboxes = false);
-    const DirectX::BoundingOrientedBox& GetCollider() const
-    {
-        return m_collider;
-    }
 
 private:
     std::shared_ptr<DirectX::Model> m_model;
-    DirectX::SimpleMath::Vector3 m_position;
-    DirectX::SimpleMath::Vector3 m_rotation;
-    DirectX::BoundingOrientedBox m_collider;
 
     Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader;
     Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pixelShader;

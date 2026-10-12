@@ -1,10 +1,12 @@
 ﻿#include "pch.h"
-#include "EditorUIManager.h"
-#include "Game.h"
 #include "ImGui/imgui.h"
-#include "InputManager.h"
+
+#include "Game.h"
+
+#include "EditorUIManager.h"
 #include "EditorSelection.h"
 #include "EngineRenderState.h"
+#include "InputManager.h"
 
 #include "Component/ComponentOwner.h" 
 #include "Component/SphereColliderComponent.h"
@@ -15,49 +17,76 @@
 
 namespace fs = std::filesystem;
 
-static fs::path GetPrefabDirectory() {
+// プレハブのディレクトリを取得する関数
+static fs::path GetPrefabDirectory() 
+{
+    // PrefabDataディレクトリを探す
     fs::path p = fs::current_path() / "Runner" / "Resources" / "PrefabData";
     if (fs::exists(p)) return p;
     p = fs::current_path() / "Resources" / "PrefabData";
     if (fs::exists(p)) return p;
+
+    // PrefabDataディレクトリが存在しない場合は作成する
     fs::path defaultPath = fs::current_path() / "Runner" / "Resources" / "PrefabData";
     try { fs::create_directories(defaultPath); }
     catch (...) {}
     return defaultPath;
 }
 
+/*
+ * @brief EditorUIManagerクラスの初期化
+ * 
+ * @return なし
+ */
 void EditorUIManager::Initialize()
-{}
+{
+}
 
+/*
+ * @brief EditorUIManagerクラスの更新処理
+ * 
+ * @param game ゲームのインスタンス
+ * 
+ * @return なし
+ */
 void EditorUIManager::Update(Game* game)
 {
+    // ImGuiのビューポートの作成
     ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
     ImGui::SetNextWindowSize(viewport->WorkSize);
     ImGui::SetNextWindowViewport(viewport->ID);
 
+    // ImGuiのスタイルを設定
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 
+    // ImGuiのウィンドウフラグを設定
     ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_MenuBar;
 
+    // ImGuiのウィンドウを作成
     ImGui::Begin("Editor DockSpace", nullptr, window_flags);
     ImGui::PopStyleVar(3);
 
+    // ImGuiのドックスペースを作成
     ImGuiID dockspace_id = ImGui::GetID("MyDockSpace");
     ImGuiDockNodeFlags dockFlags = ImGuiDockNodeFlags_NoSplit | ImGuiDockNodeFlags_NoResize;
     ImGui::DockSpace(dockspace_id, ImVec2(0.0f, 0.0f), dockFlags);
 
-    // Scene Control
+    // シーン管理用のUI
     ImGui::Begin("Scene Control");
 
+    // 再生中かどうかを取得
     bool isPlaying = EngineRenderState::GetInstance().IsPlaying();
+    // 再生中の場合はSTOPボタンを表示し、停止中の場合はPLAYボタンを表示
     if (isPlaying)
     {
+        // Stopボタンの色を設定
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.8f, 0.2f, 0.2f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.9f, 0.3f, 0.3f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        // Stopボタンが押された場合の処理
         if (ImGui::Button(" [STOP] "))
         {
             EngineRenderState::GetInstance().SetPlaying(false);
@@ -65,11 +94,14 @@ void EditorUIManager::Update(Game* game)
         }
         ImGui::PopStyleColor(3);
     }
+    // 再生中でない場合はPLAYボタンを表示
     else
     {
+        // Playボタンの色を設定
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.7f, 0.2f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.3f, 0.8f, 0.3f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.4f, 0.9f, 0.4f, 1.0f));
+        // Playボタンが押された場合の処理
         if (ImGui::Button(" [PLAY] "))
         {
             EngineRenderState::GetInstance().SetPlaying(true);
@@ -77,52 +109,75 @@ void EditorUIManager::Update(Game* game)
         ImGui::PopStyleColor(3);
     }
 
+    // シーン切り替え用のUI
     ImGui::SameLine(0.0f, 20.0f);
     ImGui::Text("Scene:");
     ImGui::SameLine();
+    // 登録されているシーンのボタンを表示
     for (const auto& scene : RegisteredScenes)
     {
+        // シーンボタンが押された場合の処理
         if (ImGui::Button(scene.name.c_str()))
         {
-            if (OnSceneChangeRequested) OnSceneChangeRequested(scene.id);
+            if (OnSceneChangeRequested)
+            {
+                OnSceneChangeRequested(scene.id);
+            }
         }
         ImGui::SameLine();
     }
     ImGui::End();
 
+    // パネルのフラグを設定
     ImGuiWindowFlags panelFlags = ImGuiWindowFlags_NoCollapse;
 
-    // Game View
+    // ゲームビューの作成
     ImGui::Begin("Game View", nullptr, panelFlags);
+    // ゲームビューのサイズと位置を取得し、InputManagerを設定
     ImVec2 regionSize = ImGui::GetContentRegionAvail();
     ImVec2 cursorPos = ImGui::GetCursorScreenPos();
-    InputManager::GetInstance().SetGameViewRect(
-        cursorPos.x, cursorPos.y, regionSize.x, regionSize.y,
-        static_cast<float>(game->GetGameScreenWidth()), static_cast<float>(game->GetGameScreenHeight()));
-    if (game->GetGameSRV()) ImGui::Image((ImTextureID)game->GetGameSRV(), regionSize);
+    InputManager::GetInstance().SetGameViewRect(cursorPos.x, cursorPos.y, regionSize.x, regionSize.y,
+                                                static_cast<float>(game->GetGameScreenWidth()), 
+                                                static_cast<float>(game->GetGameScreenHeight()));
+    // ゲームビューのテクスチャを表示
+    if (game->GetGameSRV())
+    {
+        ImGui::Image((ImTextureID)game->GetGameSRV(), regionSize);
+    }
     ImGui::End();
 
-    // Scene View
+    // 編集用ビューの作成
     ImGui::Begin("Scene View", nullptr, panelFlags);
+    // シーンビューのサイズと位置を取得
     ImVec2 scenePos = ImGui::GetCursorScreenPos();
     ImVec2 sceneRegionSize = ImGui::GetContentRegionAvail();
-    if (game->GetSceneSRV()) ImGui::Image((ImTextureID)game->GetSceneSRV(), sceneRegionSize);
+    // シーンビューのテクスチャを表示
+    if (game->GetSceneSRV())
+    {
+        ImGui::Image((ImTextureID)game->GetSceneSRV(), sceneRegionSize);
+    }
 
+    // シーンビューがクリックされた場合の処理
     if (ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
     {
+        // マウスの位置を取得し、シーンビューの座標に変換
         ImVec2 mousePos = ImGui::GetMousePos();
         float mouseX = mousePos.x - scenePos.x;
         float mouseY = mousePos.y - scenePos.y;
 
+        // クリック位置からピッキング用のレイを作成
         DirectX::XMMATRIX view, proj;
         DirectX::XMFLOAT3 pos;
 
+        // EngineRenderStateがオーバーライドカメラを取得できる場合、ピッキングレイを計算
         if (EngineRenderState::GetInstance().GetOverrideCamera(view, proj, pos))
         {
+            // クリック位置からワールド空間のレイを計算
             DirectX::XMVECTOR rayOriginVec = DirectX::XMVector3Unproject(DirectX::XMVectorSet(mouseX, mouseY, 0.0f, 0.0f), 0, 0, sceneRegionSize.x, sceneRegionSize.y, 0.0f, 1.0f, proj, view, DirectX::XMMatrixIdentity());
             DirectX::XMVECTOR rayTargetVec = DirectX::XMVector3Unproject(DirectX::XMVectorSet(mouseX, mouseY, 1.0f, 0.0f), 0, 0, sceneRegionSize.x, sceneRegionSize.y, 0.0f, 1.0f, proj, view, DirectX::XMMatrixIdentity());
             DirectX::XMVECTOR rayDirVec = DirectX::XMVector3Normalize(DirectX::XMVectorSubtract(rayTargetVec, rayOriginVec));
 
+            // ピッキングレイをEditorSelectionに設定
             PickingRay ray;
             DirectX::XMStoreFloat3(&ray.origin, rayOriginVec);
             DirectX::XMStoreFloat3(&ray.direction, rayDirVec);
@@ -131,68 +186,92 @@ void EditorUIManager::Update(Game* game)
     }
     ImGui::End();
 
-    // Hierarchy
+    // ヒエラルキーの作成
     ImGui::Begin("Hierarchy", nullptr, panelFlags);
+    // 新しいオブジェクトを作成するボタン
     if (ImGui::Button("+ Create Empty Object"))
     {
-        if (OnCreateEmptyObjectRequested) OnCreateEmptyObjectRequested();
+        // 新しい空のオブジェクトを作成するためのコールバックを呼び出す
+        if (OnCreateEmptyObjectRequested)
+        {
+            OnCreateEmptyObjectRequested();
+        }
     }
     ImGui::Separator();
 
+    // 現在選択されているオブジェクトの名前を取得
     std::string currentSelectedName = "";
+    // 選択されているオブジェクトがある場合
     if (EditorSelection::GetInstance().GetSelectedObject().has_value())
     {
+        // 名前を取得する
         currentSelectedName = EditorSelection::GetInstance().GetSelectedObject()->name;
     }
 
+    // 選択が有効かどうかを示すフラグ
     bool isSelectionValid = false;
 
+    // ゲームとゲームアプリが存在する場合
     if (game && game->GetGameApp())
     {
+        // ゲームからヒエラルキーのオブジェクトを取得
         auto objects = game->GetGameApp()->GetHierarchyObjects();
         const SelectedObjectInfo* nextSelection = nullptr;
-
-        if (objects.empty()) ImGui::Text("No objects in this scene.");
-
+        // オブジェクトが存在しない場合
+        if (objects.empty())
+        {
+            ImGui::Text("No objects in this scene.");
+        }
+        // オブジェクトのリストを表示
         for (size_t i = 0; i < objects.size(); ++i)
         {
+            // オブジェクトの情報を取得
             const auto& obj = objects[i];
             ImGui::PushID(static_cast<int>(i));
             bool isSelected = (currentSelectedName == obj.name);
-
+            // オブジェクトの名前を表示し、選択可能にする
             if (ImGui::Selectable(obj.name.c_str(), isSelected))
             {
                 nextSelection = &obj;
                 if (auto* camera = game->GetEditorCamera()) camera->FocusOn(obj.position);
             }
+            // 選択されていない場合、次の選択候補として設定
             else if (!nextSelection && isSelected)
             {
                 nextSelection = &obj;
             }
             ImGui::PopID();
         }
-
+        // 選択されたオブジェクトがある場合
         if (nextSelection)
         {
+            // 選択されたオブジェクトをEditorSelectionに設定
             EditorSelection::GetInstance().SetSelectedObject(*nextSelection);
             isSelectionValid = true;
         }
     }
+    // ゲームまたはゲームアプリが存在しない場合
     else
     {
+        // ゲームが存在しない場合、ヒエラルキーにメッセージを表示
         ImGui::Text("Scene Objects:");
     }
 
-    // ★追加: Hierarchyの空きスペースへのドラッグ＆ドロップ受け取り処理
+    // Hierarchyの空きスペースへのドラッグドロップ受け取り処理
     ImGui::Dummy(ImVec2(ImGui::GetContentRegionAvail().x, 100.0f));
+    // ドラッグドロップのターゲットとして受け入れる
     if (ImGui::BeginDragDropTarget())
     {
+        // ドロップされたペイロードがパスの場合の処理
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ASSET_PATH"))
         {
+            // ドロップされたパスを取得し
             const char* pathStr = (const char*)payload->Data;
             fs::path droppedPath(pathStr);
+            // 拡張子がjsonの場合
             if (droppedPath.extension() == ".json")
             {
+                // プレハブ名を取得
                 std::string prefabName = droppedPath.stem().string();
                 // エンジンから直接GameManagerを呼ばず、コールバックでゲーム側に伝える
                 if (OnPrefabDroppedRequested)
@@ -205,61 +284,86 @@ void EditorUIManager::Update(Game* game)
     }
     ImGui::End();
 
-    // Inspector
+    // インスペクタの作成
     ImGui::Begin("Inspector", nullptr, panelFlags);
 
+    // 選択されているオブジェクトの名前と状態、位置を保持する変数
     static std::string s_lastSelectedName;
     static bool s_lastIsPlaying = false;
     static float s_editPos[3] = { 0.0f, 0.0f, 0.0f };
 
+    // 選択されているオブジェクトの情報を取得
     const auto& selectedObj = EditorSelection::GetInstance().GetSelectedObject();
     isPlaying = EngineRenderState::GetInstance().IsPlaying();
 
+    // 選択されているオブジェクトが存在し、選択が有効な場合の処理
     if (selectedObj.has_value() && isSelectionValid)
     {
+        // 選択が変わったか、再生中から停止中に変わったかを判定
         bool selectionChanged = (selectedObj->name != s_lastSelectedName);
         bool justStopped = (s_lastIsPlaying && !isPlaying);
 
+        // 選択が変わった場合か再生中から停止中に変わった場合
         if (selectionChanged || justStopped)
         {
+            // 選択されたオブジェクトの名前と位置を保持する
             s_lastSelectedName = selectedObj->name;
             s_editPos[0] = selectedObj->position.x;
             s_editPos[1] = selectedObj->position.y;
             s_editPos[2] = selectedObj->position.z;
         }
 
+        // 選択されたオブジェクトの名前を編集するためのバッファを作成
         char nameBuf[256];
         strcpy_s(nameBuf, sizeof(nameBuf), selectedObj->name.c_str());
 
+        // 名前を編集するためのInputTextを表示
         if (ImGui::InputText("Name", nameBuf, sizeof(nameBuf)))
         {
+            // 名前が変更された場合、setNameを呼び出す
             if (selectedObj->setName) selectedObj->setName(nameBuf);
         }
 
+        // 選択されたオブジェクトの位置を編集するためのバーを表示
         bool canEdit = static_cast<bool>(selectedObj->setPosition);
         bool changed = ImGui::DragFloat3("Position", s_editPos, 0.05f);
 
+        // 位置が変更され、再生中でなく、編集可能な場合、setPositionを呼び出す
         if (changed && !isPlaying && canEdit)
         {
             selectedObj->setPosition(DirectX::XMFLOAT3(s_editPos[0], s_editPos[1], s_editPos[2]));
         }
+        // 再生中の場合、編集や保存ができないことを表示
+        if (isPlaying)
+        {
+            ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.2f, 1.0f), "Cannot edit or save during Play mode");
+        }
+        // 編集可能でない場合、位置編集が出来ないことを表示
+        else if (!canEdit)
+        {
+            ImGui::TextDisabled("Position editing is not supported");
+        }
 
-        if (isPlaying) ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.2f, 1.0f), "Cannot edit or save during Play mode");
-        else if (!canEdit) ImGui::TextDisabled("Position editing is not supported");
-
+        // 保存ボタンの設定
         bool canSave = !isPlaying && static_cast<bool>(selectedObj->saveToFile);
         ImGui::BeginDisabled(!canSave);
-        if (ImGui::Button("Save to MapConfig.json")) selectedObj->saveToFile();
+        if (ImGui::Button("Save to MapConfig.json")) 
+            {
+                selectedObj->saveToFile();
+            }
         ImGui::EndDisabled();
 
+        // 削除ボタンの設定
         ImGui::SameLine();
         bool canDelete = !isPlaying && static_cast<bool>(selectedObj->deleteObject);
         bool isDeleted = false;
 
+        // 削除ボタンの色を設定
         ImGui::BeginDisabled(!canDelete);
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.8f, 0.2f, 0.2f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.9f, 0.3f, 0.3f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        // 削除ボタンが押された場合の処理
         if (ImGui::Button("Delete Object"))
         {
             selectedObj->deleteObject();
@@ -268,22 +372,29 @@ void EditorUIManager::Update(Game* game)
         ImGui::PopStyleColor(3);
         ImGui::EndDisabled();
 
+        // コンポーネントの表示と操作
         if (!isDeleted && selectedObj->componentOwner)
         {
+            // コンポーネントのセクションを表示
             ImGui::Separator();
             ImGui::Text("Components");
 
+            // 削除リクエストの型名を保持する変数
             const char* removeRequestType = nullptr;
 
+            // コンポーネントの一覧を表示
             for (auto& comp : selectedObj->componentOwner->GetAllComponents())
             {
+                // コンポーネントのIDをプッシュする
                 ImGui::PushID(comp.get());
                 ImGui::Text("%s", comp->GetTypeName());
 
+                // コンポーネントのインスペクタを描画するが、再生中は無効化する
                 ImGui::BeginDisabled(isPlaying);
                 comp->DrawInspector();
                 ImGui::EndDisabled();
 
+                // 再生中はRemoveボタンを無効化する
                 if (!isPlaying && ImGui::SmallButton("Remove"))
                 {
                     removeRequestType = comp->GetTypeName();
@@ -292,29 +403,43 @@ void EditorUIManager::Update(Game* game)
                 ImGui::Separator();
                 ImGui::PopID();
             }
-
+            // 再生中でない場合
             if (!isPlaying)
             {
+                // プレハブとして保存するボタンが押された場合の処理
                 if (ImGui::Button("Save as Prefab", ImVec2(-1, 0)))
                 {
+                    // 選択されたオブジェクトの名前を取得し、空の場合はデフォルト名を設定
                     std::string saveName = selectedObj->name;
                     if (saveName.empty()) saveName = "NewPrefab";
 
+                    // プレハブの保存先ディレクトリを取得し、保存パスを作成
                     fs::path saveDir = GetPrefabDirectory();
                     std::string savePath = (saveDir / (saveName + ".json")).string();
                     PrefabManager::GetInstance().SavePrefab(selectedObj->componentOwner, savePath);
                 }
 
-                if (ImGui::Button("Add Component")) ImGui::OpenPopup("AddComponentPopup");
+                // コンポーネントを追加するボタンが押された場合の処理
+                if (ImGui::Button("Add Component"))
+                {
+                    ImGui::OpenPopup("AddComponentPopup");
+                }
 
+                // コンポーネント追加のポップアップを表示
                 if (ImGui::BeginPopup("AddComponentPopup"))
                 {
+                    // コンポーネントが描画されたかどうかを示すフラグと、既存のコンポーネントがあるかどうかを示すフラグ
                     bool itemDrawn = false;
+                    bool hasComp = false;
+
+                    // PrefabManagerから登録されているコンポーネントの名前を取得し、ループで表示
                     for (const auto& compName : PrefabManager::GetInstance().GetRegisteredComponentNames())
                     {
-                        bool hasComp = false;
+                        hasComp = false;
+                        // すでに追加されているコンポーネントかどうかをチェック
                         for (const auto& existingComp : selectedObj->componentOwner->GetAllComponents())
                         {
+                            // すでに追加されている場合、hasCompをtrueに設定してループを抜ける
                             if (compName == existingComp->GetTypeName())
                             {
                                 hasComp = true;
@@ -322,80 +447,120 @@ void EditorUIManager::Update(Game* game)
                             }
                         }
 
-                        if (compName == "Box Collider") hasComp = false;
+                        // Box Colliderは複数追加できるようにする
+                        if (compName == "Box Collider")
+                        {
+                            hasComp = false;
+                        }
 
+                        // 追加されていないコンポーネントの場合、Selectableとして表示
                         if (!hasComp)
                         {
+                            // コンポーネント名を表示し、選択された場合は新しいコンポーネントを作成して追加
                             if (ImGui::Selectable(compName.c_str()))
                             {
+                                // PrefabManagerを使ってコンポーネントを動的に生成する
                                 auto newComp = PrefabManager::GetInstance().CreateComponentByName(compName);
-                                if (newComp) selectedObj->componentOwner->AddComponent(std::move(newComp));
+                                if (newComp)
+                                {
+                                    selectedObj->componentOwner->AddComponent(std::move(newComp));
+                                }
                             }
                             itemDrawn = true;
                         }
                     }
-
-                    if (!itemDrawn) ImGui::TextDisabled("No components available");
+                    // 追加可能なコンポーネントがない場合、メッセージを表示
+                    if (!itemDrawn) 
+                        {
+                            ImGui::TextDisabled("No components available");
+                        }
                     ImGui::EndPopup();
                 }
             }
-
+            // コンポーネントの削除リクエストがある場合、対応するコンポーネントを削除
             if (removeRequestType)
             {
+                // 文字列に変換して、削除するコンポーネントの型名を取得
                 std::string req(removeRequestType);
-                if (req == "Sphere Collider") selectedObj->componentOwner->RemoveComponent<SphereColliderComponent>();
-                else if (req == "RigidBody") selectedObj->componentOwner->RemoveComponent<RigidBodyComponent>();
+                if (req == "Sphere Collider")
+                {
+                    selectedObj->componentOwner->RemoveComponent<SphereColliderComponent>();
+                }
+                // 削除リクエストがある場合、対応するコンポーネントを削除
+                else if (req == "RigidBody")
+                {
+                    selectedObj->componentOwner->RemoveComponent<RigidBodyComponent>();
+                }
             }
         }
     }
+    // 選択されているオブジェクトが存在しない場合、メッセージを表示
     else
     {
         s_lastSelectedName.clear();
         ImGui::Text("No object selected.");
     }
 
+    // 再生中の状態を保持する
     s_lastIsPlaying = isPlaying;
     ImGui::End();
 
-    // Asset Browser
+    // アセットブラウザの作成
     ImGui::Begin("Asset Browser", nullptr, panelFlags);
 
+    // プレハブのルートディレクトリと現在のディレクトリを保持する変数
     static fs::path rootPath = GetPrefabDirectory();
     static fs::path currentPath = rootPath;
-    if (!fs::exists(currentPath)) currentPath = rootPath;
-
+    // 現在のディレクトリが存在しない場合、ルートディレクトリに戻す
+    if (!fs::exists(currentPath))
+    {
+        currentPath = rootPath;
+    }
+    // Backボタンが押された場合、親ディレクトリに戻る
     if (ImGui::Button("<- Back") && currentPath != rootPath && currentPath.has_parent_path())
     {
         currentPath = currentPath.parent_path();
     }
     ImGui::SameLine();
 
+    // 現在のディレクトリのパスを表示する
     std::string displayPath = currentPath.string();
     size_t rootPos = displayPath.find(rootPath.filename().string());
-    if (rootPos != std::string::npos) displayPath = displayPath.substr(rootPos);
+    if (rootPos != std::string::npos)
+    {
+        displayPath = displayPath.substr(rootPos);
+    }
     ImGui::Text("%s", displayPath.c_str());
     ImGui::Separator();
 
+    // アセットブラウザのグリッド表示の設定
     float thumbnailSize = 72.0f;
     float padding = 16.0f;
     float cellSize = thumbnailSize + padding;
     float panelWidth = ImGui::GetContentRegionAvail().x;
     int columnCount = std::max(1, static_cast<int>(panelWidth / cellSize));
 
+    // アセットブラウザのグリッド表示を作成
     if (ImGui::BeginTable("AssetBrowserGrid", columnCount))
     {
+        // ディレクトリ内のファイルとフォルダを表示
         for (const auto& entry : fs::directory_iterator(currentPath))
         {
+            // ファイル名を取得し、隠しファイルはスキップ
             const auto& path = entry.path();
             std::string filenameString = path.filename().string();
 
+            // 隠しファイルやドットで始まるファイルはスキップ
             if (filenameString.empty() || filenameString[0] == '.') continue;
 
+            // 次の列に移動
             ImGui::TableNextColumn();
             ImGui::PushID(filenameString.c_str());
 
+            // ディレクトリかどうかを判定
             bool isDir = entry.is_directory();
 
+            // ディレクトリとファイルでボタンの色を変える
             if (isDir)
             {
                 ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.8f, 0.6f, 0.2f, 0.8f));
@@ -409,32 +574,44 @@ void EditorUIManager::Update(Game* game)
                 ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.4f, 0.6f, 0.8f, 1.0f));
             }
 
+            // ボタンのラベルを設定する
+            // ディレクトリの場合はDIR、ファイルの場合は拡張子を表示
             std::string buttonLabel = isDir ? "[ DIR ]" : path.extension().string();
-            if (buttonLabel.empty()) buttonLabel = "FILE";
-
+            if (buttonLabel.empty())
+            {
+                buttonLabel = "FILE";
+            }
+            // ボタンが押された場合の処理
             if (ImGui::Button(buttonLabel.c_str(), ImVec2(thumbnailSize, thumbnailSize)))
             {
+                // ディレクトリの場合はそのディレクトリに移動
                 if (isDir)
                 {
                     currentPath /= path.filename();
                 }
+                // ファイルの場合は選択されたオブジェクトとして設定する
                 else
                 {
+                    // 拡張子が.jsonの場合、選択されたオブジェクトとして設定する
                     if (path.extension() == ".json")
                     {
+                        // 選択されたJSONファイルの情報を設定
                         SelectedObjectInfo prefabInfo;
                         prefabInfo.name = path.stem().string();
                         prefabInfo.position = DirectX::XMFLOAT3(0, 0, 0);
 
+                        // 新しいComponentOwnerを作成し、prefabInfoに設定
                         auto tempOwner = std::make_shared<ComponentOwner>();
                         prefabInfo.componentOwner = tempOwner.get();
 
-                        prefabInfo.saveToFile = [path, tempOwner]() {
-                            PrefabManager::GetInstance().SavePrefab(tempOwner.get(), path.string());
-                            };
+                        // 保存用のコールバックを設定し、PrefabManagerを使ってプレハブを保存する
+                        prefabInfo.saveToFile = [path, tempOwner]()
+                        { PrefabManager::GetInstance().SavePrefab(tempOwner.get(), path.string()); };
 
+                        // 位置設定用のコールバックはnullptrに設定
                         prefabInfo.setPosition = nullptr;
 
+                        // 名前設定用のコールバックはnullptrに設定
                         EditorSelection::GetInstance().SetSelectedObject(prefabInfo);
                         isSelectionValid = true;
                     }
@@ -442,14 +619,16 @@ void EditorUIManager::Update(Game* game)
             }
             ImGui::PopStyleColor(3);
 
+            // ドラッグアンドドロップのソースとして設定する
             if (!isDir && ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID))
             {
+                // ドラッグ中のペイロードとしてASSET_PATHを設定し、パスを渡す
                 std::string itemPath = path.string();
                 ImGui::SetDragDropPayload("ASSET_PATH", itemPath.c_str(), itemPath.size() + 1);
                 ImGui::Text("Drag: %s", filenameString.c_str());
                 ImGui::EndDragDropSource();
             }
-
+            // ファイル名を折り返して表示する
             ImGui::TextWrapped("%s", filenameString.c_str());
             ImGui::PopID();
         }

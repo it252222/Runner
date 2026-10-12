@@ -102,6 +102,5 @@ private:
     int m_height = 0;
     int m_depth = 0;
 
-    std::vector<std::unique_ptr<Shelf>> m_shelves;
     std::unique_ptr<Elevator> m_elevator;
 };

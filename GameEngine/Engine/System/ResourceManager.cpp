@@ -1,15 +1,19 @@
 ﻿#include "pch.h"
-#include "ResourceManager.h"
 #include <WICTextureLoader.h>
 #include <DDSTextureLoader.h>
 #include <Effects.h>
 
+#include "ResourceManager.h"
+
+// CMOモデルの読み込み時に安全なファクトリクラス
 class SafeCMOEffectFactory : public DirectX::IEffectFactory 
 {
-    ID3D11Device* m_device;
+    ID3D11Device* m_device; // デバイスへのポインタを保持
 public:
+    // コンストラクタでデバイスを受け取る
     SafeCMOEffectFactory(ID3D11Device* device) : m_device(device) {}
 
+    // IEffectFactoryのCreateEffectをオーバーライドして、独自のBasicEffectを返す
     std::shared_ptr<DirectX::IEffect> CreateEffect(
         const DirectX::IEffectFactory::EffectInfo& info,
         ID3D11DeviceContext* deviceContext) override
@@ -17,7 +21,7 @@ public:
         auto effect = std::make_shared<DirectX::BasicEffect>(m_device);
         effect->EnableDefaultLighting();
 
-        // ★修正: 棚やドアが本来持っているマテリアル色（Diffuse）を復元する！
+        // 棚やドアが本来持っているマテリアル色を復元する
         DirectX::XMVECTOR diffuse = DirectX::XMLoadFloat3(&info.diffuseColor);
         effect->SetDiffuseColor(diffuse);
 
