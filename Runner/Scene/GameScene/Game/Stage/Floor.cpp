@@ -138,13 +138,27 @@ void Floor::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, 
 
     if (SUCCEEDED(context->Map(m_lightCB.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource)))
     {
-        auto cb = reinterpret_cast<LightConstantBuffer*>(mappedResource.pData);
+        auto cb = static_cast<LightConstantBuffer*>(mappedResource.pData);
         cb->cameraPos = cameraPos;
         cb->parallaxScale = m_parallaxScale;
-        cb->torchPos = torchPos;
-        cb->lightRange = torchRange;
-        cb->lightColor = torchColor;
-        cb->time = static_cast<float>(gameContext.timer.GetTotalSeconds());
+
+        // gameContextから最新のローカルライト（LightComponent）の情報を適用
+        cb->globalLightDir = gameContext.currentLightData.globalLightDir;
+        cb->globalLightIntensity = gameContext.currentLightData.globalLightIntensity;
+        cb->globalLightColor = gameContext.currentLightData.globalLightColor;
+        cb->ambientIntensity = gameContext.currentLightData.ambientIntensity;
+
+        cb->localLightPos = gameContext.currentLightData.localLightPos;
+        cb->localLightRange = gameContext.currentLightData.localLightRange;
+        cb->localLightColor = gameContext.currentLightData.localLightColor;
+        cb->localLightIntensity = gameContext.currentLightData.localLightIntensity;
+
+        cb->localLightDir = gameContext.currentLightData.localLightDir;
+        cb->localLightType = gameContext.currentLightData.localLightType;
+        cb->spotInnerAngle = gameContext.currentLightData.spotInnerAngle;
+        cb->spotOuterAngle = gameContext.currentLightData.spotOuterAngle;
+        cb->padding2 = DirectX::XMFLOAT2(0, 0);
+
         context->Unmap(m_lightCB.Get(), 0);
     }
 

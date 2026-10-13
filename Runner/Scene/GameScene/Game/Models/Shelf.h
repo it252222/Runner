@@ -40,16 +40,6 @@ private:
         DirectX::XMMATRIX view;
         DirectX::XMMATRIX projection;
     };
-    // ライトデータ
-    struct LightBufferData
-    {
-        DirectX::XMFLOAT3 cameraPos;
-        float parallaxScale;
-        DirectX::XMFLOAT3 torchPos;
-        float lightRange;
-        DirectX::XMFLOAT3 lightColor;
-        float time;
-    };
     // マテリアルデータ
     struct MaterialBuffer
     {

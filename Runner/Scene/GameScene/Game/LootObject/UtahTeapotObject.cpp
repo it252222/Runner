@@ -89,13 +89,7 @@ void UtahTeapotObject::Render(GameContext& context, const DirectX::XMFLOAT3& tor
         tb.projection = DirectX::XMMatrixTranspose(proj);
         deviceContext->UpdateSubresource(m_transformBuffer.Get(), 0, nullptr, &tb, 0, 0);
 
-        LightBufferData lb;
-        lb.cameraPos = cameraPos;
-        lb.parallaxScale = 0.0f;
-        lb.torchPos = torchPos;
-        lb.lightRange = torchRange;
-        lb.lightColor = torchColor;
-        lb.time = 0.0f;
+        LightBufferData lb = context.currentLightData;
         deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &lb, 0, 0);
 
         MaterialBuffer mat;

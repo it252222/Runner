@@ -9,14 +9,10 @@ Texture2D g_DripMap : register(t4); // 水滴マスク画像
 Texture2D g_ReflectionMap : register(t5); // 反射画像
 
 // 定数
-static const float3 AMBIENT_COLOR = float3(0.05f, 0.05f, 0.05f); // 環境光
-static const float LIGHT_INTENSITY = 2.0f; // 光の強さ
 static const float DRIP_SPEED = 0.5f; // 流れの速度
 static const float SPECULAR_POWER = 32.0f; // 反射の鋭さ
 static const float WET_DARKENING = 0.6f; // 濡れた部分の色沈み込み係数
-
-// 壁の反射率（0.0で反射なし、1.0で鏡）
-static const float WALL_REFLECTIVITY = 0.3f;
+static const float WALL_REFLECTIVITY = 0.3f; // 壁の反射率
 
 float4 PS(VS_OUTPUT input) : SV_TARGET
 {
@@ -28,8 +24,6 @@ float4 PS(VS_OUTPUT input) : SV_TARGET
 
     // 視差マッピング
     float3 V = normalize(g_CameraPos - input.wPos);
-    float3 tangentV = normalize(mul(TBN, V));
-    
     float2 finalTex = input.Tex;
 
     // テクスチャのサンプリングとノーマルマップの適用
@@ -39,48 +33,72 @@ float4 PS(VS_OUTPUT input) : SV_TARGET
     float3 Nmap = g_NormalMap.Sample(g_Sampler, finalTex).xyz * 2.0f - 1.0f;
     N = normalize(mul(Nmap, TBN));
 
-    // 画像を読み込む座標を用意
-    float2 dripUV = finalTex;
-    dripUV.y -= g_Time * DRIP_SPEED;
-    
     // 画像から水滴マスクを取得
+    float2 dripUV = finalTex;
+    //dripUV.y -= g_Time * DRIP_SPEED; // g_TimeはLightBufferから削除したためとりあえず固定値か別手段で渡す必要があります。今回は無効化します
     float dripMask = g_DripMap.Sample(g_Sampler, dripUV).r;
-
-    // 水滴がある部分の色を濃くする
     color.rgb *= lerp(1.0f, WET_DARKENING, dripMask);
 
-    // ライトのライティング計算
-    float3 L = normalize(g_TorchPos - input.wPos);
-    float dist = length(g_TorchPos - input.wPos);
-    
-    float attenuation = smoothstep(g_LightRange, 0.0f, dist);
-    
-    // 凹凸のついた法線を使って光の当たり方を計算
-    float diffuse = abs(dot(N, L));
-    float3 light = color.rgb * g_LightColor * diffuse * attenuation * LIGHT_INTENSITY;
+    // 1. 環境光
+    float3 ambient = color.rgb * g_GlobalLightColor * g_AmbientIntensity * ao;
 
-    // スペキュラの計算
-    float3 H = normalize(L + V);
-    float specularIntensity = pow(max(dot(N, H), 0.0f), SPECULAR_POWER);
+    // 2. グローバルライト
+    float3 L_global = normalize(-g_GlobalLightDir);
+    float diffuse_global = max(dot(N, L_global), 0.0f);
+    float3 globalLight = color.rgb * g_GlobalLightColor * diffuse_global * g_GlobalLightIntensity;
     
-    // 水滴がある部分だけハイライトを強く出す
-    float3 specular = g_LightColor * specularIntensity * dripMask * attenuation * LIGHT_INTENSITY;
+    float3 H_global = normalize(L_global + V);
+    float specIntensity_global = pow(max(dot(N, H_global), 0.0f), SPECULAR_POWER);
+    float3 specular_global = g_GlobalLightColor * specIntensity_global * dripMask * g_GlobalLightIntensity;
 
-    // 環境光と合成
-    float3 ambient = AMBIENT_COLOR * color.rgb * ao;
-    float3 baseLitColor = ambient + light + specular;
+    // 3. ローカルライト
+    float3 L_local = normalize(g_LocalLightPos - input.wPos);
+    float dist = length(g_LocalLightPos - input.wPos);
+    float attenuation = smoothstep(g_LocalLightRange, 0.0f, dist);
+    
+    if (g_LocalLightType == 1)
+    {
+        float cosDir = dot(-L_local, normalize(g_LocalLightDir));
+        float spotEffect = smoothstep(cos(g_SpotOuterAngle), cos(g_SpotInnerAngle), cosDir);
+        attenuation *= spotEffect;
+    }
+    
+    float diffuse_local = max(dot(N, L_local), 0.0f);
+    float3 localLight = color.rgb * g_LocalLightColor * diffuse_local * attenuation * g_LocalLightIntensity;
+    
+    float3 H_local = normalize(L_local + V);
+    float specIntensity_local = pow(max(dot(N, H_local), 0.0f), SPECULAR_POWER);
+    float3 specular_local = g_LocalLightColor * specIntensity_local * dripMask * attenuation * g_LocalLightIntensity;
 
+    float3 baseLitColor = ambient + globalLight + specular_global + localLight + specular_local;
+
+    // --- 反射処理 ---
     uint screenWidth, screenHeight;
     g_ReflectionMap.GetDimensions(screenWidth, screenHeight);
     
-    float2 reflectionUV = input.Pos.xy / float2((float) screenWidth, (float) screenHeight);
+    float3 finalColor = baseLitColor;
     
-    // 凹凸（ノーマル）に合わせて反射の景色を少し歪ませる
-    float2 distortion = N.xy * 0.05f;
-    float4 reflectionColor = g_ReflectionMap.Sample(g_Sampler, reflectionUV + distortion);
+    // 画面サイズが有効な場合のみ反射を合成
+    if (screenWidth > 0 && screenHeight > 0)
+    {
+        float2 reflectionUV = input.Pos.xy / float2((float) screenWidth, (float) screenHeight);
+        float2 distortion = N.xy * 0.02f; // 歪みを少し控えめに (0.05f -> 0.02f)
+        float4 reflectionColor = g_ReflectionMap.Sample(g_Sampler, reflectionUV + distortion);
 
-    // 壁本来の色と、反射した景色をブレンドする
-    float3 finalColor = lerp(baseLitColor, reflectionColor.rgb, WALL_REFLECTIVITY);
+        // もし反射マップが真っ白(未初期化)の場合はブレンドしないようにガード
+        // （白すぎるピクセルが混入してホワイトアウトするのを防ぐ）
+        float reflLuminance = dot(reflectionColor.rgb, float3(0.299f, 0.587f, 0.114f));
+        /*
+        if (reflLuminance < 0.95f)
+        {
+            // タイルに合うように反射率を控えめにする (例: 0.15f など)
+            float tileReflectivity = WALL_REFLECTIVITY * 0.5f;
+            finalColor = lerp(baseLitColor, reflectionColor.rgb, tileReflectivity);
+        }
+*/
+        // 反射率を固定値でブレンドする
+        finalColor = lerp(baseLitColor, reflectionColor.rgb, WALL_REFLECTIVITY);
+    }
 
-    return float4(finalColor, 1.0f);
+    return float4(saturate(finalColor), 1.0f);
 }

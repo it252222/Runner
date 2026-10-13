@@ -18,6 +18,25 @@
 #include <Mouse.h>
 #include <CommonStates.h>
 
+struct LightBufferData
+{
+    DirectX::XMFLOAT3 cameraPos;       
+    float parallaxScale;               
+    DirectX::XMFLOAT3 globalLightDir;  
+    float globalLightIntensity;        
+    DirectX::XMFLOAT3 globalLightColor;
+    float ambientIntensity;            
+    DirectX::XMFLOAT3 localLightPos;   
+    float localLightRange;             
+    DirectX::XMFLOAT3 localLightColor; 
+    float localLightIntensity;         
+    DirectX::XMFLOAT3 localLightDir;   
+    int localLightType;                
+    float spotInnerAngle;              
+    float spotOuterAngle;              
+    DirectX::XMFLOAT2 padding2;        
+};
+
 // 各シーンに渡す共通リソースを記述してください
 struct GameContext
 {
@@ -38,6 +57,8 @@ struct GameContext
 
     // デバッグ用の描画セット
     Imase::DebugRenderer& debugRenderer;
+
+    LightBufferData currentLightData;
 
     // オーバーライドカメラ情報
     bool hasOverrideCamera = false;

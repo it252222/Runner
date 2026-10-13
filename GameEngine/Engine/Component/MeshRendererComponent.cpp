@@ -160,19 +160,13 @@ void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3
         tb.projection = DirectX::XMMatrixTranspose(proj);
         deviceContext->UpdateSubresource(m_transformBuffer.Get(), 0, nullptr, &tb, 0, 0);
 
-        LightBufferData lb;
-        lb.cameraPos = cameraPos;
-        lb.parallaxScale = 0.0f;
-        lb.torchPos = torchPos;
-        lb.lightRange = torchRange;
-        lb.lightColor = torchColor;
-        lb.time = 0.0f;
+        LightBufferData lb = context.currentLightData;
         deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &lb, 0, 0);
 
         MaterialBuffer mat;
         mat.metallic = 0.4f;
         mat.smoothness = 0.3f;
-        mat.lightIntensity = 10.0f;
+        mat.lightIntensity = 1.0f;
         deviceContext->UpdateSubresource(m_materialBuffer.Get(), 0, nullptr, &mat, 0, 0);
 
         m_model->Draw(deviceContext, context.commonStates, world, view, proj, false,

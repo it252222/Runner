@@ -127,10 +127,24 @@ void Wall::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, c
         auto cb = static_cast<LightConstantBuffer*>(mapped.pData);
         cb->cameraPos = cameraPos;
         cb->parallaxScale = m_parallaxScale;
-        cb->torchPos = torchPos;
-        cb->lightRange = torchRange;
-        cb->lightColor = torchColor;
-        cb->time = static_cast<float>(gameContext.timer.GetTotalSeconds());
+
+        // gameContext.currentLightData から値をそのままコピーするか、各メンバに代入する
+        cb->globalLightDir = gameContext.currentLightData.globalLightDir;
+        cb->globalLightIntensity = gameContext.currentLightData.globalLightIntensity;
+        cb->globalLightColor = gameContext.currentLightData.globalLightColor;
+        cb->ambientIntensity = gameContext.currentLightData.ambientIntensity;
+
+        cb->localLightPos = gameContext.currentLightData.localLightPos;
+        cb->localLightRange = gameContext.currentLightData.localLightRange;
+        cb->localLightColor = gameContext.currentLightData.localLightColor;
+        cb->localLightIntensity = gameContext.currentLightData.localLightIntensity; // ImGuiの強さがここに反映されます
+
+        cb->localLightDir = gameContext.currentLightData.localLightDir;
+        cb->localLightType = gameContext.currentLightData.localLightType;
+        cb->spotInnerAngle = gameContext.currentLightData.spotInnerAngle;
+        cb->spotOuterAngle = gameContext.currentLightData.spotOuterAngle;
+        cb->padding2 = DirectX::XMFLOAT2(0, 0);
+
         context->Unmap(m_lightCB.Get(), 0);
     }
 

@@ -4,40 +4,56 @@
 // 座標用の定数バッファ
 cbuffer TransformBuffer : register(b0)
 {
-    matrix g_World;     // ワールド座標
-    matrix g_View;      // ビュー座標
-    matrix g_Projection;// プロジェクション行列
+    matrix g_World; // ワールド座標
+    matrix g_View; // ビュー座標
+    matrix g_Projection; // プロジェクション行列
 };
 
 // 照明用の定数バッファ
 cbuffer LightBuffer : register(b1)
 {
-    float3 g_CameraPos;     // カメラの座標
-    float g_ParallaxScale;  // 視差マッピングのスケール値
-    float3 g_TorchPos;      // 光源のワールド座標
-    float g_LightRange;     // 光が届く範囲
-    float3 g_LightColor;    // 光の色
-    float g_Time;           // 経過時間
+    // カメラ
+    float3 g_CameraPos; // 12 bytes
+    float g_ParallaxScale; // 4 bytes
+
+    // グローバルライト（太陽光・月明かり）
+    float3 g_GlobalLightDir; // 12 bytes (平行光源の方向)
+    float g_GlobalLightIntensity; // 4 bytes (平行光源の強さ)
+    float3 g_GlobalLightColor; // 12 bytes (平行光源の色)
+    float g_AmbientIntensity; // 4 bytes (環境光・影の明るさ)
+
+    // ローカルライト（LightComponent用）
+    float3 g_LocalLightPos; // 12 bytes
+    float g_LocalLightRange; // 4 bytes
+    float3 g_LocalLightColor; // 12 bytes
+    float g_LocalLightIntensity; // 4 bytes
+    
+    float3 g_LocalLightDir; // 12 bytes (スポットライトの向き)
+    int g_LocalLightType; // 4 bytes (0 = Point, 1 = Spot)
+    
+    float g_SpotInnerAngle; // 4 bytes
+    float g_SpotOuterAngle; // 4 bytes
+    float2 padding2; // 8 bytes (16バイトアライメントのためのパディング)
 };
 
 // 頂点シェーダーへの入力構造体
 struct VS_INPUT
 {
-    float3 Pos : POSITION;      // 頂点座標
-    float2 Tex : TEXCOORD0;     // テクスチャUV座標
-    float3 Normal : NORMAL;     // 法線ベクトル
-    float3 Tangent : TANGENT;   // 接線ベクトル
+    float3 Pos : POSITION; // 頂点座標
+    float2 Tex : TEXCOORD0; // テクスチャUV座標
+    float3 Normal : NORMAL; // 法線ベクトル
+    float3 Tangent : TANGENT; // 接線ベクトル
 };
 
 // ピクセルシェーダーへの出力構造体
 struct VS_OUTPUT
 {
-    float4 Pos : SV_POSITION;       // システムの頂点座標
-    float2 Tex : TEXCOORD0;         // テクスチャUV座標
-    float3 wPos : POSITION;         // 頂点座標
-    float3 wNormal : NORMAL;        // 法線ベクトル
-    float3 wTangent : TANGENT;      // 接線ベクトル
-    float3 wBitangent : BITANGENT;  // 従接線ベクトル
+    float4 Pos : SV_POSITION; // システムの頂点座標
+    float2 Tex : TEXCOORD0; // テクスチャUV座標
+    float3 wPos : POSITION; // 頂点座標
+    float3 wNormal : NORMAL; // 法線ベクトル
+    float3 wTangent : TANGENT; // 接線ベクトル
+    float3 wBitangent : BITANGENT; // 従接線ベクトル
 };
 
 // 頂点シェーダー

@@ -28,10 +28,23 @@ private:
     {
         DirectX::XMFLOAT3 cameraPos;
         float parallaxScale;
-        DirectX::XMFLOAT3 torchPos;
-        float lightRange;
-        DirectX::XMFLOAT3 lightColor;
-        float time;
+
+        DirectX::XMFLOAT3 globalLightDir;
+        float globalLightIntensity;
+        DirectX::XMFLOAT3 globalLightColor;
+        float ambientIntensity;
+
+        DirectX::XMFLOAT3 localLightPos;
+        float localLightRange;
+        DirectX::XMFLOAT3 localLightColor;
+        float localLightIntensity; 
+
+        DirectX::XMFLOAT3 localLightDir;
+        int localLightType;
+
+        float spotInnerAngle;
+        float spotOuterAngle;
+        DirectX::XMFLOAT2 padding2;
     };
 
 public:

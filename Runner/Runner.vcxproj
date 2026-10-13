@@ -201,6 +201,7 @@
     <ClInclude Include="Scene\GameScene\GameScene.h" />
     <ClInclude Include="Scene\GameScene\Game\Component\DoorComponent.h" />
     <ClInclude Include="Scene\GameScene\Game\Component\ItemComponent.h" />
+    <ClInclude Include="Scene\GameScene\Game\Component\LightComponent.h" />
     <ClInclude Include="Scene\GameScene\Game\Effect\EffectManager.h" />
     <ClInclude Include="Scene\GameScene\Game\Enemy\Enemy.h" />
     <ClInclude Include="Scene\GameScene\Game\Enemy\EnemyAnimator.h" />
@@ -260,6 +261,7 @@
     </ClCompile>
     <ClCompile Include="Scene\BaseScene\BaseScene.cpp" />
     <ClCompile Include="Scene\GameScene\GamesScene.cpp" />
+    <ClCompile Include="Scene\GameScene\Game\Component\LightComponent.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Effect\EffectManager.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Enemy\Enemy.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Enemy\EnemyAnimator.cpp" />

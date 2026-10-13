@@ -46,6 +46,7 @@ void GameManager::Initialize(GameContext& gameContext)
     PrefabManager::GetInstance().RegisterComponent("Mesh Renderer",
                                                    []() { return std::make_unique<MeshRendererComponent>(); });
     PrefabManager::GetInstance().RegisterComponent("Door", []() { return std::make_unique<DoorComponent>(); });
+    PrefabManager::GetInstance().RegisterComponent("Light", []() { return std::make_unique<LightComponent>(); });
 
     namespace fs = std::filesystem;
     fs::path prefabDir = fs::current_path() / "Runner" / "Resources" / "PrefabData";
@@ -93,8 +94,22 @@ void GameManager::Initialize(GameContext& gameContext)
     m_torch = std::make_unique<Torch>();
     m_torch->Initialize(gameContext);
 
-    m_player = std::make_unique<Player>();
-    m_player->Initialize(gameContext, currentMap.playerStart, currentMap.playerStartYaw);
+    if (auto playerPrefab = PrefabManager::GetInstance().Instantiate(gameContext, "Player", currentMap.playerStart))
+    {
+        // プレハブが Player クラスを継承している、あるいはdynamic_castでキャストできる場合
+        m_player = std::unique_ptr<Player>(dynamic_cast<Player*>(playerPrefab.release()));
+        if (m_player)
+        {
+            // 必要に応じて初期位置や向きを再設定
+            m_player->Initialize(gameContext, currentMap.playerStart, currentMap.playerStartYaw);
+        }
+    }
+    // 万が一プレハブが見つからない場合のフォールバック
+    else
+    {
+        m_player = std::make_unique<Player>();
+        m_player->Initialize(gameContext, currentMap.playerStart, currentMap.playerStartYaw);
+    }
 
     m_enemies.clear();
     for (const auto& enemyData : currentMap.enemies)
@@ -207,8 +222,7 @@ void GameManager::Update(GameContext& gameContext)
 
     float dt = static_cast<float>(gameContext.timer.GetElapsedSeconds());
 
-    // ★修正:
-    // 非Play時（エディタ編集中）であっても、ダイナミックオブジェクトの更新（コンポーネントの数値反映等）を許可する
+    // 非Play時であっても、ダイナミックオブジェクトの更新を許可する
     if (m_stage)
     {
         for (auto& obj : m_stage->m_dynamicObjects)
@@ -338,9 +352,9 @@ void GameManager::Render(GameContext& gameContext)
     XMMATRIX proj;
     XMMATRIX mainView;
     DirectX::XMFLOAT3 cameraPos;
-    DirectX::XMFLOAT3 lightPos;
-    DirectX::XMFLOAT3 lightColor;
-    float lightRange;
+    DirectX::XMFLOAT3 lightPos = {};
+    DirectX::XMFLOAT3 lightColor = {1.0f, 1.0f, 1.0f};
+    float lightRange = 1.0f;
 
     if (gameContext.hasOverrideCamera)
     {
@@ -361,40 +375,66 @@ void GameManager::Render(GameContext& gameContext)
         mainView = m_player->GetCamera()->GetViewMatrix();
         cameraPos = m_player->GetCamera()->GetPosition();
 
-    // デフォルトのライト設定
-        lightPos = cameraPos;
-        lightColor = DirectX::XMFLOAT3(1.0f, 1.0f, 1.0f);
-        lightRange = 0.0f;
-
-        // シーン内のすべての GameObject から LightComponent を探す
-        bool lightFound = false;
-        for (const auto& obj : m_stage->m_dynamicObjects)
-        {
-            if (auto* lightComp = obj->GetComponent<LightComponent>())
-            {
-                if (lightComp->enabled)
-                {
-                    // 見つかった最初の LightComponent の情報を適用する
-                    lightPos = obj->GetPosition();
-                    lightColor = lightComp->color;
-                    lightRange = lightComp->range;
-
-                    lightRange *= lightComp->intensity;
-
-                    lightFound = true;
-                    break; // メインライトとして1つだけ適用する
-                }
-            }
-        }
-
-        // もしシーン内に LightComponent が一つもなければ、プレイヤーの懐中電灯（Torch）をフォールバックとして使う
-        if (!lightFound && m_player && m_player->GetTorch())
+        if (m_player && m_player->GetTorch())
         {
             Torch* torch = m_player->GetTorch();
             lightPos = torch->GetPosition();
-            lightColor = torch->GetColor();
             lightRange = torch->GetRange();
+            lightColor = torch->GetColor();
         }
+    }
+
+    // GameContext の共通ライトデータに情報を書き込む
+    gameContext.currentLightData = {};
+    gameContext.currentLightData.cameraPos = cameraPos;
+    gameContext.currentLightData.parallaxScale = 0.0f;
+
+// グローバルライトのデフォルト値
+    gameContext.currentLightData.globalLightDir = DirectX::XMFLOAT3(0.5f, -1.0f, 0.5f);
+    gameContext.currentLightData.globalLightIntensity = 0.5f;
+    gameContext.currentLightData.globalLightColor = DirectX::XMFLOAT3(0.8f, 0.9f, 1.0f);
+    gameContext.currentLightData.ambientIntensity = 0.2f;
+
+    bool lightFound = false;
+    for (const auto& obj : m_stage->m_dynamicObjects)
+    {
+        if (auto* lightComp = obj->GetComponent<LightComponent>())
+        {
+            if (lightComp->enabled)
+            {
+                // ローカルライトの設定
+                gameContext.currentLightData.localLightPos = obj->GetPosition();
+                gameContext.currentLightData.localLightRange = lightComp->range;
+                gameContext.currentLightData.localLightColor = lightComp->color;
+                gameContext.currentLightData.localLightIntensity = lightComp->intensity;
+                gameContext.currentLightData.localLightDir = lightComp->direction;
+                gameContext.currentLightData.localLightType = static_cast<int>(lightComp->type);
+                gameContext.currentLightData.spotInnerAngle = lightComp->innerAngle;
+                gameContext.currentLightData.spotOuterAngle = lightComp->outerAngle;
+                lightFound = true;
+
+                // グローバルライトの上書き設定が有効なら適用する
+                if (lightComp->overrideGlobalLight)
+                {
+                    gameContext.currentLightData.globalLightDir = lightComp->globalDir;
+                    gameContext.currentLightData.globalLightIntensity = lightComp->globalIntensity;
+                    gameContext.currentLightData.globalLightColor = lightComp->globalColor;
+                    gameContext.currentLightData.ambientIntensity = lightComp->ambientIntensity;
+                }
+
+                break;
+            }
+        }
+    }
+    // LightComponent が無ければ Torch（懐中電灯）を適用
+    if (!lightFound && m_player && m_player->GetTorch())
+    {
+        Torch* torch = m_player->GetTorch();
+        gameContext.currentLightData.localLightPos = torch->GetPosition();
+        gameContext.currentLightData.localLightRange = torch->GetRange();
+        gameContext.currentLightData.localLightColor = torch->GetColor();
+        gameContext.currentLightData.localLightIntensity = 1.0f;
+        gameContext.currentLightData.localLightType = 0; // Point Light
     }
 
     int floorIdx = m_stage->GetFloorIndex(cameraPos.y);
@@ -409,7 +449,6 @@ void GameManager::Render(GameContext& gameContext)
 
     m_stage->RenderObjects(gameContext, lightPos, lightColor, lightRange, cameraPos, mainView, proj, m_showHitboxes);
 
-    // ★修正:
     // エディタカメラ（SceneView）がアクティブな場合は、フラグに関わらず常に当たり判定のワイヤーフレームを表示する
     if (m_showHitboxes || gameContext.hasOverrideCamera)
     {

@@ -125,6 +125,9 @@
     <ClCompile Include="Scene\GameScene\Game\LootObject\FuseObject.cpp">
       <Filter>Scene\GamesScene\Game\LootObject</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\Component\LightComponent.cpp">
+      <Filter>Scene\GamesScene\Game\Component</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="GreedyEscape.h" />
@@ -265,6 +268,9 @@
     </ClInclude>
     <ClInclude Include="Scene\GameScene\Game\LootObject\FuseObject.h">
       <Filter>Scene\GamesScene\Game\LootObject</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\Component\LightComponent.h">
+      <Filter>Scene\GamesScene\Game\Component</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

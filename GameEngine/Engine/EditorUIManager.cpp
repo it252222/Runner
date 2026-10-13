@@ -284,13 +284,14 @@ void EditorUIManager::Update(Game* game)
     }
     ImGui::End();
 
-    // インスペクタの作成
+// インスペクタの作成
     ImGui::Begin("Inspector", nullptr, panelFlags);
 
-    // 選択されているオブジェクトの名前と状態、位置を保持する変数
+    // 選択されているオブジェクトの名前と状態、位置、向きを保持する変数
     static std::string s_lastSelectedName;
     static bool s_lastIsPlaying = false;
-    static float s_editPos[3] = { 0.0f, 0.0f, 0.0f };
+    static float s_editPos[3] = {0.0f, 0.0f, 0.0f};
+    static float s_editRot[3] = {0.0f, 0.0f, 0.0f}; // ★ 向き（回転角：オイラー角）を保持する変数
 
     // 選択されているオブジェクトの情報を取得
     const auto& selectedObj = EditorSelection::GetInstance().GetSelectedObject();
@@ -306,11 +307,16 @@ void EditorUIManager::Update(Game* game)
         // 選択が変わった場合か再生中から停止中に変わった場合
         if (selectionChanged || justStopped)
         {
-            // 選択されたオブジェクトの名前と位置を保持する
+            // 選択されたオブジェクトの名前と位置、向きを保持する
             s_lastSelectedName = selectedObj->name;
             s_editPos[0] = selectedObj->position.x;
             s_editPos[1] = selectedObj->position.y;
             s_editPos[2] = selectedObj->position.z;
+
+            // ※もし selectedObj に rotation があればここで代入します
+            // s_editRot[0] = selectedObj->rotation.x;
+            // s_editRot[1] = selectedObj->rotation.y;
+            // s_editRot[2] = selectedObj->rotation.z;
         }
 
         // 選択されたオブジェクトの名前を編集するためのバッファを作成
@@ -321,29 +327,40 @@ void EditorUIManager::Update(Game* game)
         if (ImGui::InputText("Name", nameBuf, sizeof(nameBuf)))
         {
             // 名前が変更された場合、setNameを呼び出す
-            if (selectedObj->setName) selectedObj->setName(nameBuf);
+            if (selectedObj->setName)
+                selectedObj->setName(nameBuf);
         }
 
         // 選択されたオブジェクトの位置を編集するためのバーを表示
-        bool canEdit = static_cast<bool>(selectedObj->setPosition);
-        bool changed = ImGui::DragFloat3("Position", s_editPos, 0.05f);
+        bool canEditPos = static_cast<bool>(selectedObj->setPosition);
+        bool posChanged = ImGui::DragFloat3("Position", s_editPos, 0.05f);
 
         // 位置が変更され、再生中でなく、編集可能な場合、setPositionを呼び出す
-        if (changed && !isPlaying && canEdit)
+        if (posChanged && !isPlaying && canEditPos)
         {
             selectedObj->setPosition(DirectX::XMFLOAT3(s_editPos[0], s_editPos[1], s_editPos[2]));
         }
+
+        // 選択されたオブジェクトの向きを編集するためのバーを表示
+        bool canEditRot = static_cast<bool>(selectedObj->setRotation);
+        bool rotChanged = ImGui::DragFloat3("Rotation", s_editRot, 0.5f); // 角度調整用
+
+        // 向きが変更され、再生中でなく、編集可能な場合、setRotationを呼び出す
+        if (rotChanged && !isPlaying && canEditRot)
+        {
+            selectedObj->setRotation(DirectX::XMFLOAT3(s_editRot[0], s_editRot[1], s_editRot[2]));
+        }
+
         // 再生中の場合、編集や保存ができないことを表示
         if (isPlaying)
         {
             ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.2f, 1.0f), "Cannot edit or save during Play mode");
         }
         // 編集可能でない場合、位置編集が出来ないことを表示
-        else if (!canEdit)
+        else if (!canEditPos)
         {
-            ImGui::TextDisabled("Position editing is not supported");
+            ImGui::TextDisabled("Transform editing is not supported");
         }
-
         // 保存ボタンの設定
         bool canSave = !isPlaying && static_cast<bool>(selectedObj->saveToFile);
         ImGui::BeginDisabled(!canSave);

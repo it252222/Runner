@@ -96,13 +96,7 @@ void InteractUI::Render(GameContext& context, const DirectX::XMFLOAT3& position,
     tb.projection = DirectX::XMMatrixTranspose(proj);
     deviceContext->UpdateSubresource(m_transformBuffer.Get(), 0, nullptr, &tb, 0, 0);
 
-    LightBufferData lb;
-    lb.cameraPos = position;
-    lb.parallaxScale = 0.0f;
-    lb.torchPos = position;
-    lb.lightRange = 10.0f;
-    lb.lightColor = DirectX::XMFLOAT3(1.0f, 1.0f, 1.0f);
-    lb.time = 0.0f;
+    LightBufferData lb = context.currentLightData;
     deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &lb, 0, 0);
 
     MaterialBuffer mat;
