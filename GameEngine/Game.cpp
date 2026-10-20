@@ -258,7 +258,7 @@ void Game::Render()
     auto depthStencil = m_deviceResources->GetDepthStencilView();
 
     context->OMSetRenderTargets(1, &renderTarget, depthStencil);
-    context->ClearRenderTargetView(renderTarget, DirectX::Colors::CornflowerBlue);
+    context->ClearRenderTargetView(renderTarget, DirectX::Colors::Black);
     context->ClearDepthStencilView(depthStencil, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 
     // ウィンドウ全体のビューポートを設定

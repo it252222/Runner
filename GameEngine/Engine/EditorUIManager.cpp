@@ -8,34 +8,67 @@
 #include "EngineRenderState.h"
 #include "InputManager.h"
 
-#include "Component/ComponentOwner.h" 
+#include "Component/ComponentOwner.h"
 #include "Component/SphereColliderComponent.h"
 #include "Component/RigidBodyComponent.h"
 #include "System/PrefabManager.h"
 
 #include <filesystem>
 
+#include "Component/GameObject.h"
+
 namespace fs = std::filesystem;
 
+namespace
+{
+    // UIカラー定義
+    const ImVec4 COLOR_STOP_BASE(0.8f, 0.2f, 0.2f, 1.0f);
+    const ImVec4 COLOR_STOP_HOVER(0.9f, 0.3f, 0.3f, 1.0f);
+    const ImVec4 COLOR_STOP_ACTIVE(1.0f, 0.4f, 0.4f, 1.0f);
+
+    const ImVec4 COLOR_PLAY_BASE(0.2f, 0.7f, 0.2f, 1.0f);
+    const ImVec4 COLOR_PLAY_HOVER(0.3f, 0.8f, 0.3f, 1.0f);
+    const ImVec4 COLOR_PLAY_ACTIVE(0.4f, 0.9f, 0.4f, 1.0f);
+
+    const ImVec4 COLOR_DIR_BASE(0.8f, 0.6f, 0.2f, 0.8f);
+    const ImVec4 COLOR_DIR_HOVER(0.9f, 0.7f, 0.3f, 0.9f);
+    const ImVec4 COLOR_DIR_ACTIVE(1.0f, 0.8f, 0.4f, 1.0f);
+
+    const ImVec4 COLOR_FILE_BASE(0.2f, 0.4f, 0.6f, 0.8f);
+    const ImVec4 COLOR_FILE_HOVER(0.3f, 0.5f, 0.7f, 0.9f);
+    const ImVec4 COLOR_FILE_ACTIVE(0.4f, 0.6f, 0.8f, 1.0f);
+
+    // UIサイズ・レイアウト定義
+    constexpr float ASSET_THUMBNAIL_SIZE = 72.0f;
+    constexpr float ASSET_CELL_PADDING = 16.0f;
+}
+
 // プレハブのディレクトリを取得する関数
-static fs::path GetPrefabDirectory() 
+static fs::path GetPrefabDirectory()
 {
     // PrefabDataディレクトリを探す
     fs::path p = fs::current_path() / "Runner" / "Resources" / "PrefabData";
-    if (fs::exists(p)) return p;
+    if (fs::exists(p))
+        return p;
     p = fs::current_path() / "Resources" / "PrefabData";
-    if (fs::exists(p)) return p;
+    if (fs::exists(p))
+        return p;
 
     // PrefabDataディレクトリが存在しない場合は作成する
     fs::path defaultPath = fs::current_path() / "Runner" / "Resources" / "PrefabData";
-    try { fs::create_directories(defaultPath); }
-    catch (...) {}
+    try
+    {
+        fs::create_directories(defaultPath);
+    }
+    catch (...)
+    {
+    }
     return defaultPath;
 }
 
 /*
  * @brief EditorUIManagerクラスの初期化
- * 
+ *
  * @return なし
  */
 void EditorUIManager::Initialize()
@@ -44,9 +77,9 @@ void EditorUIManager::Initialize()
 
 /*
  * @brief EditorUIManagerクラスの更新処理
- * 
+ *
  * @param game ゲームのインスタンス
- * 
+ *
  * @return なし
  */
 void EditorUIManager::Update(Game* game)
@@ -63,7 +96,10 @@ void EditorUIManager::Update(Game* game)
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 
     // ImGuiのウィンドウフラグを設定
-    ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_MenuBar;
+    ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse |
+                                    ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                                    ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus |
+                                    ImGuiWindowFlags_MenuBar;
 
     // ImGuiのウィンドウを作成
     ImGui::Begin("Editor DockSpace", nullptr, window_flags);
@@ -83,14 +119,15 @@ void EditorUIManager::Update(Game* game)
     if (isPlaying)
     {
         // Stopボタンの色を設定
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.8f, 0.2f, 0.2f, 1.0f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.9f, 0.3f, 0.3f, 1.0f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Button, COLOR_STOP_BASE);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COLOR_STOP_HOVER);
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, COLOR_STOP_ACTIVE);
         // Stopボタンが押された場合の処理
         if (ImGui::Button(" [STOP] "))
         {
             EngineRenderState::GetInstance().SetPlaying(false);
-            if (OnStopPressed) OnStopPressed();
+            if (OnStopPressed)
+                OnStopPressed();
         }
         ImGui::PopStyleColor(3);
     }
@@ -98,9 +135,9 @@ void EditorUIManager::Update(Game* game)
     else
     {
         // Playボタンの色を設定
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.7f, 0.2f, 1.0f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.3f, 0.8f, 0.3f, 1.0f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.4f, 0.9f, 0.4f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Button, COLOR_PLAY_BASE);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COLOR_PLAY_HOVER);
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, COLOR_PLAY_ACTIVE);
         // Playボタンが押された場合の処理
         if (ImGui::Button(" [PLAY] "))
         {
@@ -137,7 +174,7 @@ void EditorUIManager::Update(Game* game)
     ImVec2 regionSize = ImGui::GetContentRegionAvail();
     ImVec2 cursorPos = ImGui::GetCursorScreenPos();
     InputManager::GetInstance().SetGameViewRect(cursorPos.x, cursorPos.y, regionSize.x, regionSize.y,
-                                                static_cast<float>(game->GetGameScreenWidth()), 
+                                                static_cast<float>(game->GetGameScreenWidth()),
                                                 static_cast<float>(game->GetGameScreenHeight()));
     // ゲームビューのテクスチャを表示
     if (game->GetGameSRV())
@@ -173,9 +210,14 @@ void EditorUIManager::Update(Game* game)
         if (EngineRenderState::GetInstance().GetOverrideCamera(view, proj, pos))
         {
             // クリック位置からワールド空間のレイを計算
-            DirectX::XMVECTOR rayOriginVec = DirectX::XMVector3Unproject(DirectX::XMVectorSet(mouseX, mouseY, 0.0f, 0.0f), 0, 0, sceneRegionSize.x, sceneRegionSize.y, 0.0f, 1.0f, proj, view, DirectX::XMMatrixIdentity());
-            DirectX::XMVECTOR rayTargetVec = DirectX::XMVector3Unproject(DirectX::XMVectorSet(mouseX, mouseY, 1.0f, 0.0f), 0, 0, sceneRegionSize.x, sceneRegionSize.y, 0.0f, 1.0f, proj, view, DirectX::XMMatrixIdentity());
-            DirectX::XMVECTOR rayDirVec = DirectX::XMVector3Normalize(DirectX::XMVectorSubtract(rayTargetVec, rayOriginVec));
+            DirectX::XMVECTOR rayOriginVec =
+                DirectX::XMVector3Unproject(DirectX::XMVectorSet(mouseX, mouseY, 0.0f, 0.0f), 0, 0, sceneRegionSize.x,
+                                            sceneRegionSize.y, 0.0f, 1.0f, proj, view, DirectX::XMMatrixIdentity());
+            DirectX::XMVECTOR rayTargetVec =
+                DirectX::XMVector3Unproject(DirectX::XMVectorSet(mouseX, mouseY, 1.0f, 0.0f), 0, 0, sceneRegionSize.x,
+                                            sceneRegionSize.y, 0.0f, 1.0f, proj, view, DirectX::XMMatrixIdentity());
+            DirectX::XMVECTOR rayDirVec =
+                DirectX::XMVector3Normalize(DirectX::XMVectorSubtract(rayTargetVec, rayOriginVec));
 
             // ピッキングレイをEditorSelectionに設定
             PickingRay ray;
@@ -222,32 +264,116 @@ void EditorUIManager::Update(Game* game)
         {
             ImGui::Text("No objects in this scene.");
         }
-        // オブジェクトのリストを表示
-        for (size_t i = 0; i < objects.size(); ++i)
+        else
         {
-            // オブジェクトの情報を取得
-            const auto& obj = objects[i];
-            ImGui::PushID(static_cast<int>(i));
-            bool isSelected = (currentSelectedName == obj.name);
-            // オブジェクトの名前を表示し、選択可能にする
-            if (ImGui::Selectable(obj.name.c_str(), isSelected))
+            // 親子階層を再帰的にツリー描画するラムダ関数
+            std::function<void(GameObject*, const std::vector<SelectedObjectInfo>&)> DrawObjectTree =
+                [&](GameObject* obj, const std::vector<SelectedObjectInfo>& allInfos)
             {
-                nextSelection = &obj;
-                if (auto* camera = game->GetEditorCamera()) camera->FocusOn(obj.position);
-            }
-            // 選択されていない場合、次の選択候補として設定
-            else if (!nextSelection && isSelected)
+                if (!obj)
+                    return;
+
+                // 対応する SelectedObjectInfo を探す
+                auto it = std::find_if(allInfos.begin(), allInfos.end(),
+                                       [obj](const SelectedObjectInfo& info) { return info.componentOwner == obj; });
+
+                if (it == allInfos.end())
+                    return;
+                const auto& objInfo = *it;
+
+                // 各ノードを一意に識別するためのIDをPush
+                ImGui::PushID(obj);
+
+                bool isSelected = (currentSelectedName == objInfo.name);
+
+                // 子要素の有無を確認
+                const auto& children = obj->GetChildren();
+                bool hasChildren = !children.empty();
+
+                // ツリーノードのフラグ設定
+                ImGuiTreeNodeFlags nodeFlags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
+                if (isSelected)
+                {
+                    nodeFlags |= ImGuiTreeNodeFlags_Selected;
+                }
+                if (!hasChildren)
+                {
+                    nodeFlags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
+                }
+
+                // ツリーノードとして描画
+                bool nodeOpen = ImGui::TreeNodeEx(objInfo.name.c_str(), nodeFlags);
+
+                // クリックされたときの選択処理
+                if (ImGui::IsItemClicked())
+                {
+                    nextSelection = &objInfo;
+                    if (auto* camera = game->GetEditorCamera())
+                    {
+                        camera->FocusOn(objInfo.position);
+                    }
+                }
+                else if (!nextSelection && isSelected)
+                {
+                    nextSelection = &objInfo;
+                }
+
+                // --- ① ドラッグ元（このオブジェクトをドラッグ可能にする） ---
+                GameObject* dragObjPtr = obj;
+                if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID))
+                {
+                    ImGui::SetDragDropPayload("HIERARCHY_NODE", &dragObjPtr, sizeof(GameObject*));
+                    ImGui::Text("Move: %s", objInfo.name.c_str());
+                    ImGui::EndDragDropSource();
+                }
+
+                // --- ② ドロップ先（このオブジェクトの上でドロップされたら子にする） ---
+                if (ImGui::BeginDragDropTarget())
+                {
+                    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_NODE"))
+                    {
+                        GameObject* droppedObj = *static_cast<GameObject**>(payload->Data);
+
+                        // 自分自身へのドロップや、不法な循環参照でない場合のみ紐付け
+                        if (droppedObj && droppedObj != obj)
+                        {
+                            droppedObj->DetachFromParent();
+                            obj->AddChild(std::shared_ptr<GameObject>(droppedObj, [](GameObject*) {}));
+                        }
+                    }
+                    ImGui::EndDragDropTarget();
+                }
+
+                // 子要素があり、かつノードが開いている場合のみ、再帰的に描画して TreePop を呼ぶ
+                if (hasChildren && nodeOpen)
+                {
+                    for (const auto& child : children)
+                    {
+                        DrawObjectTree(child.get(), allInfos);
+                    }
+                    ImGui::TreePop();
+                }
+
+                // PushIDに対応するPopIDを確実に呼ぶ
+                ImGui::PopID();
+            };
+
+            // ルートレベル（親がいないオブジェクト）から順にツリーを描画
+            for (const auto& objInfo : objects)
             {
-                nextSelection = &obj;
+                GameObject* objPtr = dynamic_cast<GameObject*>(objInfo.componentOwner);
+                if (objPtr && objPtr->GetParent() == nullptr)
+                {
+                    DrawObjectTree(objPtr, objects);
+                }
             }
-            ImGui::PopID();
-        }
-        // 選択されたオブジェクトがある場合
-        if (nextSelection)
-        {
-            // 選択されたオブジェクトをEditorSelectionに設定
-            EditorSelection::GetInstance().SetSelectedObject(*nextSelection);
-            isSelectionValid = true;
+
+            // 選択されたオブジェクトがある場合
+            if (nextSelection)
+            {
+                EditorSelection::GetInstance().SetSelectedObject(*nextSelection);
+                isSelectionValid = true;
+            }
         }
     }
     // ゲームまたはゲームアプリが存在しない場合
@@ -284,7 +410,7 @@ void EditorUIManager::Update(Game* game)
     }
     ImGui::End();
 
-// インスペクタの作成
+    // インスペクタの作成
     ImGui::Begin("Inspector", nullptr, panelFlags);
 
     // 選択されているオブジェクトの名前と状態、位置、向きを保持する変数
@@ -312,23 +438,28 @@ void EditorUIManager::Update(Game* game)
             s_editPos[0] = selectedObj->position.x;
             s_editPos[1] = selectedObj->position.y;
             s_editPos[2] = selectedObj->position.z;
-
-            // ※もし selectedObj に rotation があればここで代入します
-            // s_editRot[0] = selectedObj->rotation.x;
-            // s_editRot[1] = selectedObj->rotation.y;
-            // s_editRot[2] = selectedObj->rotation.z;
         }
 
-        // 選択されたオブジェクトの名前を編集するためのバッファを作成
-        char nameBuf[256];
-        strcpy_s(nameBuf, sizeof(nameBuf), selectedObj->name.c_str());
+        // 選択オブジェクトが変わった時だけバッファに名前をコピーするための静的変数
+        static char nameBuf[256] = "";
+        static std::string lastTrackedObjName = "";
+
+        // 選択オブジェクトが切り替わった場合、または名前が変わった場合はバッファを同期
+        if (selectedObj->name != lastTrackedObjName || selectionChanged)
+        {
+            strcpy_s(nameBuf, sizeof(nameBuf), selectedObj->name.c_str());
+            lastTrackedObjName = selectedObj->name;
+        }
 
         // 名前を編集するためのInputTextを表示
         if (ImGui::InputText("Name", nameBuf, sizeof(nameBuf)))
         {
-            // 名前が変更された場合、setNameを呼び出す
+            // 入力中にリアルタイムで名前を更新
             if (selectedObj->setName)
+            {
                 selectedObj->setName(nameBuf);
+                lastTrackedObjName = nameBuf;
+            }
         }
 
         // 選択されたオブジェクトの位置を編集するためのバーを表示
@@ -364,10 +495,10 @@ void EditorUIManager::Update(Game* game)
         // 保存ボタンの設定
         bool canSave = !isPlaying && static_cast<bool>(selectedObj->saveToFile);
         ImGui::BeginDisabled(!canSave);
-        if (ImGui::Button("Save to MapConfig.json")) 
-            {
-                selectedObj->saveToFile();
-            }
+        if (ImGui::Button("Save to MapConfig.json"))
+        {
+            selectedObj->saveToFile();
+        }
         ImGui::EndDisabled();
 
         // 削除ボタンの設定
@@ -377,9 +508,9 @@ void EditorUIManager::Update(Game* game)
 
         // 削除ボタンの色を設定
         ImGui::BeginDisabled(!canDelete);
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.8f, 0.2f, 0.2f, 1.0f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.9f, 0.3f, 0.3f, 1.0f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Button, COLOR_STOP_BASE);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COLOR_STOP_HOVER);
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, COLOR_STOP_ACTIVE);
         // 削除ボタンが押された場合の処理
         if (ImGui::Button("Delete Object"))
         {
@@ -428,7 +559,8 @@ void EditorUIManager::Update(Game* game)
                 {
                     // 選択されたオブジェクトの名前を取得し、空の場合はデフォルト名を設定
                     std::string saveName = selectedObj->name;
-                    if (saveName.empty()) saveName = "NewPrefab";
+                    if (saveName.empty())
+                        saveName = "NewPrefab";
 
                     // プレハブの保存先ディレクトリを取得し、保存パスを作成
                     fs::path saveDir = GetPrefabDirectory();
@@ -487,10 +619,10 @@ void EditorUIManager::Update(Game* game)
                         }
                     }
                     // 追加可能なコンポーネントがない場合、メッセージを表示
-                    if (!itemDrawn) 
-                        {
-                            ImGui::TextDisabled("No components available");
-                        }
+                    if (!itemDrawn)
+                    {
+                        ImGui::TextDisabled("No components available");
+                    }
                     ImGui::EndPopup();
                 }
             }
@@ -551,9 +683,7 @@ void EditorUIManager::Update(Game* game)
     ImGui::Separator();
 
     // アセットブラウザのグリッド表示の設定
-    float thumbnailSize = 72.0f;
-    float padding = 16.0f;
-    float cellSize = thumbnailSize + padding;
+    float cellSize = ASSET_THUMBNAIL_SIZE + ASSET_CELL_PADDING;
     float panelWidth = ImGui::GetContentRegionAvail().x;
     int columnCount = std::max(1, static_cast<int>(panelWidth / cellSize));
 
@@ -568,7 +698,8 @@ void EditorUIManager::Update(Game* game)
             std::string filenameString = path.filename().string();
 
             // 隠しファイルやドットで始まるファイルはスキップ
-            if (filenameString.empty() || filenameString[0] == '.') continue;
+            if (filenameString.empty() || filenameString[0] == '.')
+                continue;
 
             // 次の列に移動
             ImGui::TableNextColumn();
@@ -580,15 +711,15 @@ void EditorUIManager::Update(Game* game)
             // ディレクトリとファイルでボタンの色を変える
             if (isDir)
             {
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.8f, 0.6f, 0.2f, 0.8f));
-                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.9f, 0.7f, 0.3f, 0.9f));
-                ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(1.0f, 0.8f, 0.4f, 1.0f));
+                ImGui::PushStyleColor(ImGuiCol_Button, COLOR_DIR_BASE);
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COLOR_DIR_HOVER);
+                ImGui::PushStyleColor(ImGuiCol_ButtonActive, COLOR_DIR_ACTIVE);
             }
             else
             {
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.4f, 0.6f, 0.8f));
-                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.3f, 0.5f, 0.7f, 0.9f));
-                ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.4f, 0.6f, 0.8f, 1.0f));
+                ImGui::PushStyleColor(ImGuiCol_Button, COLOR_FILE_BASE);
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COLOR_FILE_HOVER);
+                ImGui::PushStyleColor(ImGuiCol_ButtonActive, COLOR_FILE_ACTIVE);
             }
 
             // ボタンのラベルを設定する
@@ -599,7 +730,7 @@ void EditorUIManager::Update(Game* game)
                 buttonLabel = "FILE";
             }
             // ボタンが押された場合の処理
-            if (ImGui::Button(buttonLabel.c_str(), ImVec2(thumbnailSize, thumbnailSize)))
+            if (ImGui::Button(buttonLabel.c_str(), ImVec2(ASSET_THUMBNAIL_SIZE, ASSET_THUMBNAIL_SIZE)))
             {
                 // ディレクトリの場合はそのディレクトリに移動
                 if (isDir)

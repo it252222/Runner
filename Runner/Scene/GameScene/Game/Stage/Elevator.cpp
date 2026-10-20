@@ -1,8 +1,19 @@
 ﻿#include "pch.h"
 #include "Elevator.h"
+#include "../GameEngine/Engine/System/ResourceManager.h"
 
 using namespace DirectX;
 using namespace DirectX::SimpleMath;
+
+inline std::wstring ToWString(const std::string& str)
+{
+    if (str.empty())
+        return std::wstring();
+    int size_needed = MultiByteToWideChar(CP_UTF8, 0, &str[0], (int)str.size(), NULL, 0);
+    std::wstring wstrTo(size_needed, 0);
+    MultiByteToWideChar(CP_UTF8, 0, &str[0], (int)str.size(), &wstrTo[0], size_needed);
+    return wstrTo;
+}
 
 /**
  * @brief コンストラクタ。
@@ -25,46 +36,40 @@ void Elevator::Initialize(GameContext& context, Vector3 pos, float rotY)
     auto device = context.deviceResources.GetD3DDevice();
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
 
-    m_wallShape = GeometricPrimitive::CreateBox(deviceContext, XMFLOAT3(1.0f, 1.0f, 1.0f));
-    m_doorShape = GeometricPrimitive::CreateBox(deviceContext, XMFLOAT3(1.0f, 1.0f, 1.0f));
-    m_buttonShape = GeometricPrimitive::CreateBox(deviceContext, XMFLOAT3(BUTTON_SIZE, BUTTON_SIZE, BUTTON_SIZE));
+    DirectX::EffectFactory fx(device);
+    fx.SetDirectory(L"Resources/Models");
 
-    m_effect = std::make_unique<BasicEffect>(device);
-    m_effect->SetLightingEnabled(true);
-    m_effect->EnableDefaultLighting();
-    m_effect->SetDiffuseColor(XMVectorSet(0.6f, 0.6f, 0.6f, 1.0f));
-    m_effect->SetAmbientLightColor(XMVectorSet(0.4f, 0.4f, 0.4f, 1.0f));
-
-    m_buttonEffect = std::make_unique<BasicEffect>(device);
-    m_buttonEffect->SetLightingEnabled(false);
-    m_buttonEffect->SetDiffuseColor(XMVectorSet(1.0f, 0.8f, 0.0f, 1.0f));
-
-    const void* shaderByteCode;
-    size_t byteCodeLength;
-    m_effect->GetVertexShaderBytecode(&shaderByteCode, &byteCodeLength);
-    device->CreateInputLayout(GeometricPrimitive::VertexType::InputElements,
-                              GeometricPrimitive::VertexType::InputElementCount, shaderByteCode, byteCodeLength,
-                              m_inputLayout.GetAddressOf());
+    // 作成されたエレベーターのモデルファイルをロード（3つのパーツ）
+    auto& rm = ResourceManager::GetInstance();
+    m_elevatorModel = rm.GetModelCMO(device, L"Resources/Models/Elevator.cmo", fx);
+    m_elevatorLeftDoor = rm.GetModelCMO(device, L"Resources/Models/Elevator_Left.cmo", fx);
+    m_elevatorRightDoor = rm.GetModelCMO(device, L"Resources/Models/Elevator_Right.cmo", fx);
 
     Matrix baseTransform =
         Matrix::CreateRotationY(XMConvertToRadians(m_rotationY)) * Matrix::CreateTranslation(m_position);
 
     // 当たり判定用ボックスの構築
+    // ★ ご要望に合わせて前後の当たり判定（奥壁とドア）を逆にしました！
+
+    // 奥壁（Z = -DOOR_CENTER_Z 側に配置）
     BoundingOrientedBox backWall(XMFLOAT3(0.0f, WALL_CENTER_Y, -DOOR_CENTER_Z),
                                  XMFLOAT3(WALL_SIZE / 2.0f, WALL_SIZE / 2.0f, WALL_THICKNESS / 2.0f),
                                  XMFLOAT4(0, 0, 0, 1));
     backWall.Transform(m_backWallBox, baseTransform);
 
+    // 左壁
     BoundingOrientedBox leftWall(XMFLOAT3(-DOOR_CENTER_Z, WALL_CENTER_Y, 0.0f),
                                  XMFLOAT3(WALL_THICKNESS / 2.0f, WALL_SIZE / 2.0f, WALL_SIZE / 2.0f),
                                  XMFLOAT4(0, 0, 0, 1));
     leftWall.Transform(m_leftWallBox, baseTransform);
 
+    // 右壁
     BoundingOrientedBox rightWall(XMFLOAT3(DOOR_CENTER_Z, WALL_CENTER_Y, 0.0f),
                                   XMFLOAT3(WALL_THICKNESS / 2.0f, WALL_SIZE / 2.0f, WALL_SIZE / 2.0f),
                                   XMFLOAT4(0, 0, 0, 1));
     rightWall.Transform(m_rightWallBox, baseTransform);
 
+    // ドア（Z = +DOOR_CENTER_Z 側に配置）
     BoundingOrientedBox door(XMFLOAT3(0.0f, WALL_CENTER_Y, DOOR_CENTER_Z),
                              XMFLOAT3(WALL_SIZE / 2.0f, WALL_SIZE / 2.0f, WALL_THICKNESS / 2.0f), XMFLOAT4(0, 0, 0, 1));
     door.Transform(m_doorBox, baseTransform);
@@ -100,49 +105,39 @@ void Elevator::Update(float dt)
 void Elevator::Render(GameContext& context, CXMMATRIX view, CXMMATRIX proj)
 {
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
-    deviceContext->IASetInputLayout(m_inputLayout.Get());
 
-    m_effect->SetView(view);
-    m_effect->SetProjection(proj);
-    m_buttonEffect->SetView(view);
-    m_buttonEffect->SetProjection(proj);
+    // 描画時のみ、モデル本体のサイズを4.0倍に拡大する
+    Matrix scaleMat = Matrix::CreateScale(4.0f);
+    Matrix rotMat = Matrix::CreateRotationY(XMConvertToRadians(m_rotationY));
+    Matrix transMat = Matrix::CreateTranslation(m_position);
 
-    auto setCustomState = [&]() { deviceContext->RSSetState(context.commonStates.CullNone()); };
+    Matrix renderTransform = scaleMat * rotMat * transMat;
 
-    Matrix baseTransform =
-        Matrix::CreateRotationY(XMConvertToRadians(m_rotationY)) * Matrix::CreateTranslation(m_position);
+    auto drawModel = [&](std::shared_ptr<DirectX::Model>& model, const Matrix& world)
+    {
+        if (model)
+        {
+            model->Draw(deviceContext, context.commonStates, world, view, proj, false,
+                        [&]()
+                        {
+                            // 光を綺麗に当てて透けを防ぐためにCullNoneを設定
+                            deviceContext->RSSetState(context.commonStates.CullNone());
+                        });
+        }
+    };
 
-    Matrix backWall = Matrix::CreateScale(WALL_SIZE, WALL_SIZE, WALL_THICKNESS) *
-                      Matrix::CreateTranslation(0.0f, WALL_CENTER_Y, -DOOR_CENTER_Z) * baseTransform;
-    m_effect->SetWorld(backWall);
-    m_wallShape->Draw(m_effect.get(), m_inputLayout.Get(), false, false, setCustomState);
+    // 本体（壁・床・操作パネルなど）の描画
+    drawModel(m_elevatorModel, renderTransform);
 
-    Matrix leftWall = Matrix::CreateScale(WALL_THICKNESS, WALL_SIZE, WALL_SIZE) *
-                      Matrix::CreateTranslation(-DOOR_CENTER_Z, WALL_CENTER_Y, 0.0f) * baseTransform;
-    m_effect->SetWorld(leftWall);
-    m_wallShape->Draw(m_effect.get(), m_inputLayout.Get(), false, false, setCustomState);
+    // ドアの開閉計算（m_doorCloseProgress = 0.0のとき全開、1.0のとき完全閉鎖）
+    float openFactor = 1.0f - m_doorCloseProgress; // 1.0(開) 〜 0.0(閉)
 
-    Matrix rightWall = Matrix::CreateScale(WALL_THICKNESS, WALL_SIZE, WALL_SIZE) *
-                       Matrix::CreateTranslation(DOOR_CENTER_Z, WALL_CENTER_Y, 0.0f) * baseTransform;
-    m_effect->SetWorld(rightWall);
-    m_wallShape->Draw(m_effect.get(), m_inputLayout.Get(), false, false, setCustomState);
+    // ドアのスライド
+    Matrix leftDoor = Matrix::CreateTranslation(-openFactor * (DOOR_SLIDE_DIST / 4.0f), 0.0f, 0.0f) * renderTransform;
+    drawModel(m_elevatorLeftDoor, leftDoor);
 
-    float doorOffset = 1.0f - m_doorCloseProgress;
-    Matrix leftDoor = Matrix::CreateScale(DOOR_WIDTH, DOOR_HEIGHT, WALL_THICKNESS) *
-                      Matrix::CreateTranslation(-1.0f - doorOffset * DOOR_SLIDE_DIST, WALL_CENTER_Y, DOOR_CENTER_Z) *
-                      baseTransform;
-    m_effect->SetWorld(leftDoor);
-    m_doorShape->Draw(m_effect.get(), m_inputLayout.Get(), false, false, setCustomState);
-
-    Matrix rightDoor = Matrix::CreateScale(DOOR_WIDTH, DOOR_HEIGHT, WALL_THICKNESS) *
-                       Matrix::CreateTranslation(1.0f + doorOffset * DOOR_SLIDE_DIST, WALL_CENTER_Y, DOOR_CENTER_Z) *
-                       baseTransform;
-    m_effect->SetWorld(rightDoor);
-    m_doorShape->Draw(m_effect.get(), m_inputLayout.Get(), false, false, setCustomState);
-
-    Matrix buttonWorld = Matrix::CreateTranslation(BUTTON_POS_X, BUTTON_POS_Y, BUTTON_POS_Z) * baseTransform;
-    m_buttonEffect->SetWorld(buttonWorld);
-    m_buttonShape->Draw(m_buttonEffect.get(), m_inputLayout.Get(), false, false, setCustomState);
+    Matrix rightDoor = Matrix::CreateTranslation(openFactor * (DOOR_SLIDE_DIST / 4.0f), 0.0f, 0.0f) * renderTransform;
+    drawModel(m_elevatorRightDoor, rightDoor);
 }
 
 /**
@@ -151,8 +146,11 @@ void Elevator::Render(GameContext& context, CXMMATRIX view, CXMMATRIX proj)
  */
 Vector3 Elevator::GetButtonWorldPosition() const
 {
-    Matrix baseTransform =
-        Matrix::CreateRotationY(XMConvertToRadians(m_rotationY)) * Matrix::CreateTranslation(m_position);
+    // 定数にスケールが含まれているので、基本の回転と平行移動のみ適用
+    Matrix rotMat = Matrix::CreateRotationY(XMConvertToRadians(m_rotationY));
+    Matrix transMat = Matrix::CreateTranslation(m_position);
+    Matrix baseTransform = rotMat * transMat;
+
     return Vector3::Transform(Vector3(BUTTON_POS_X, BUTTON_POS_Y, BUTTON_POS_Z), baseTransform);
 }
 

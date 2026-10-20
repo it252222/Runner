@@ -5,15 +5,25 @@
 using namespace DirectX;
 using namespace DirectX::SimpleMath;
 
-/**
- * @brief MinimapUIのコンストラクタ。
- */
+namespace
+{
+    // --- ミニマップ設定の定数 ---
+    constexpr float MAP_SCALE = 15.0f;      // ミニマップの描画スケール（タイル1個のピクセルサイズ）
+    constexpr int VISION_RADIUS = 1;        // プレイヤー周囲で視界が開放されるマスの広さ
+    constexpr float WORLD_GRID_SIZE = 4.0f; // ワールド空間での1マスのサイズ（3Dモデル上のグリッド間隔）
+
+    constexpr float UI_MARGIN_X = 30.0f; // 画面右端からの余白
+    constexpr float UI_MARGIN_Y = 30.0f; // 画面上端からの余白
+    constexpr float ICON_SCALE = 8.0f;   // プレイヤーや敵を示すアイコンのサイズ
+}
+
 MinimapUI::MinimapUI()
 {
 }
 
 /**
  * @brief ミニマップの描画に必要なリソースや探索状態を初期化する
+ *
  * @param device リソース生成用のDirect3Dデバイス
  * @param context デバイスコンテキスト
  * @param stage マップの情報を取得するためのステージポインタ
@@ -34,6 +44,7 @@ void MinimapUI::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, S
 
 /**
  * @brief ミニマップ上でピクセルやアイコンを描画するための白無地テクスチャを生成する
+ *
  * @param device リソース生成用のDirect3Dデバイス
  */
 void MinimapUI::CreateIconTexture(ID3D11Device* device)
@@ -60,14 +71,17 @@ void MinimapUI::CreateIconTexture(ID3D11Device* device)
 
 /**
  * @brief ワールド空間の3D座標をミニマップUI上の2D座標に変換します。
+ *
  * @param worldPos 変換元のワールド座標
  * @return ミニマップ上のローカル2D座標
  */
 Vector2 MinimapUI::WorldToMinimapPos(const Vector3& worldPos) const
 {
-    float gridX = worldPos.x / 4.0f;
-    float gridY = -worldPos.z / 4.0f;
+    // ワールド座標をグリッド単位に変換
+    float gridX = worldPos.x / WORLD_GRID_SIZE;
+    float gridY = -worldPos.z / WORLD_GRID_SIZE;
 
+    // グリッドの中心を基準にしつつ、UI上のピクセル座標にスケーリング
     float uiX = (gridX + 0.5f) * MAP_SCALE;
     float uiY = (gridY + 0.5f) * MAP_SCALE;
 
@@ -76,6 +90,7 @@ Vector2 MinimapUI::WorldToMinimapPos(const Vector3& worldPos) const
 
 /**
  * @brief プレイヤーや敵の位置を更新し、プレイヤーの現在階層と周囲の視界を解放します。
+ *
  * @param playerPos プレイヤーの現在のワールド座標
  * @param enemyPositions 敵のワールド座標のリスト
  */
@@ -89,7 +104,7 @@ void MinimapUI::Update(const Vector3& playerPos, const std::vector<Vector3>& ene
         // プレイヤーの現在高さを元に、いる階層を算出する
         m_currentFloorIdx = m_currentStage->GetFloorIndex(playerPos.y);
 
-        // 未知の階層に到達した場合は、探索状態を記録する配列を動的に拡張する
+        // 未知の階層に到達した場合は、探索状態を記録する3次元配列を動的に拡張する
         if (m_currentFloorIdx >= m_explored.size())
         {
             m_explored.resize(m_currentFloorIdx + 1,
@@ -119,6 +134,7 @@ void MinimapUI::Update(const Vector3& playerPos, const std::vector<Vector3>& ene
 
 /**
  * @brief 探索済みのマップ領域と、同じ階層にいるキャラクターを画面に描画します。
+ *
  * @param gameContext ゲーム全体の共有データ
  */
 void MinimapUI::Render(GameContext& gameContext)
@@ -131,10 +147,9 @@ void MinimapUI::Render(GameContext& gameContext)
     auto size = gameContext.deviceResources.GetOutputSize();
     float screenWidth = static_cast<float>(size.right - size.left);
     float mapDisplayWidth = m_mapWidth * MAP_SCALE;
-    float marginX = 30.0f;
-    float marginY = 30.0f;
 
-    Vector2 mapOrigin(screenWidth - mapDisplayWidth - marginX, marginY);
+    // 画面右上を基準にミニマップの原点を計算
+    Vector2 mapOrigin(screenWidth - mapDisplayWidth - UI_MARGIN_X, UI_MARGIN_Y);
 
     m_spriteBatch->Begin(SpriteSortMode_Deferred, m_states->NonPremultiplied(), m_states->PointClamp());
 
@@ -163,12 +178,11 @@ void MinimapUI::Render(GameContext& gameContext)
             }
             else if (tile >= Stage::TILE_STAIRS_N && tile <= Stage::TILE_STAIRS_W)
             {
-                // 新しい階段（3〜6）は黄色で描画する
-                tileColor = Color(1.0f, 1.0f, 0.0f, 0.8f);
+                tileColor = Color(1.0f, 1.0f, 0.0f, 0.8f); // 階段は黄色
             }
             else if (tile == Stage::TILE_NONE)
             {
-                tileColor = Color(1.0f, 1.0f, 1.0f, 0.4f);
+                tileColor = Color(1.0f, 1.0f, 1.0f, 0.4f); // 通常の床は半透明の白
             }
             else
             {
@@ -183,7 +197,7 @@ void MinimapUI::Render(GameContext& gameContext)
     // プレイヤーのアイコンを描画する
     Vector2 playerUIPos = mapOrigin + WorldToMinimapPos(m_playerPos);
     Vector2 iconOrigin(0.5f, 0.5f);
-    Vector2 iconScale(8.0f, 8.0f);
+    Vector2 iconScale(ICON_SCALE, ICON_SCALE);
     m_spriteBatch->Draw(m_iconTexture.Get(), playerUIPos, nullptr, Colors::Cyan, 0.0f, iconOrigin, iconScale);
 
     // 敵のアイコンを描画する（見えている範囲かつ同じ階層の場合のみ）

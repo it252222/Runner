@@ -1,6 +1,8 @@
 #ifndef COMMON_HLSLI
 #define COMMON_HLSLI
 
+#define MAX_LIGHTS 8
+
 // 座標用の定数バッファ
 cbuffer TransformBuffer : register(b0)
 {
@@ -9,31 +11,37 @@ cbuffer TransformBuffer : register(b0)
     matrix g_Projection; // プロジェクション行列
 };
 
+// ローカルライト構造体
+struct LocalLight
+{
+    float3 Pos;
+    float Range;
+    float3 Color;
+    float Intensity;
+    float3 Dir;
+    int Type;
+    float SpotInnerAngle;
+    float SpotOuterAngle;
+    float2 Padding;
+};
+
 // 照明用の定数バッファ
 cbuffer LightBuffer : register(b1)
 {
-    // カメラ
-    float3 g_CameraPos; // 12 bytes
-    float g_ParallaxScale; // 4 bytes
+    float3 g_CameraPos;
+    float g_ParallaxScale;
 
-    // グローバルライト（太陽光・月明かり）
-    float3 g_GlobalLightDir; // 12 bytes (平行光源の方向)
-    float g_GlobalLightIntensity; // 4 bytes (平行光源の強さ)
-    float3 g_GlobalLightColor; // 12 bytes (平行光源の色)
-    float g_AmbientIntensity; // 4 bytes (環境光・影の明るさ)
+    // グローバルライト
+    float3 g_GlobalLightDir;
+    float g_GlobalLightIntensity;
+    float3 g_GlobalLightColor;
+    float g_AmbientIntensity;
 
-    // ローカルライト（LightComponent用）
-    float3 g_LocalLightPos; // 12 bytes
-    float g_LocalLightRange; // 4 bytes
-    float3 g_LocalLightColor; // 12 bytes
-    float g_LocalLightIntensity; // 4 bytes
+    // 複数ローカルライト用
+    int g_LightCount;
+    float3 g_Padding;
     
-    float3 g_LocalLightDir; // 12 bytes (スポットライトの向き)
-    int g_LocalLightType; // 4 bytes (0 = Point, 1 = Spot)
-    
-    float g_SpotInnerAngle; // 4 bytes
-    float g_SpotOuterAngle; // 4 bytes
-    float2 padding2; // 8 bytes (16バイトアライメントのためのパディング)
+    LocalLight g_LocalLights[MAX_LIGHTS];
 };
 
 // 頂点シェーダーへの入力構造体

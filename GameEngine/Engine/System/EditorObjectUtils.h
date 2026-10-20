@@ -7,19 +7,19 @@
 #include <functional>
 #include <DirectXMath.h>
 
-// Hierarchy/Inspector/Raycastが必要とする、GameObjectのリストに対する汎用操作をまとめたもの。
+// エディタ用のオブジェクト操作や変換などをまとめたユーティリティ関数群
 namespace EditorObjectUtils
 {
-    // GameObjectのリストをSelectedObjectInfoに変換してoutResultへ追加する。
-    void CollectHierarchy(std::vector<std::unique_ptr<GameObject>>& objects,
-        std::vector<SelectedObjectInfo>& outResult,
-        const std::function<void()>& onSaveRequested = nullptr);
+    // GameObjectのリストをエディタUI表示用のSelectedObjectInfoに変換する
+    void CollectHierarchy(std::vector<std::unique_ptr<GameObject>>& objects, std::vector<SelectedObjectInfo>& outResult, const std::function<void()>& onSaveRequested = nullptr);
 
-    // 名前付きの空GameObjectを作る
+    // 名前を指定して空のGameObjectを作成する
     std::unique_ptr<GameObject> CreateEmptyGameObject(const std::string& name);
 
-    // レイと各GameObjectのSphereColliderを当たり判定する。
-    bool RaycastGameObjects(const std::vector<std::unique_ptr<GameObject>>& objects,
-        const DirectX::XMFLOAT3& origin, const DirectX::XMFLOAT3& dir,
-        float& outDist, std::string& outName, DirectX::XMFLOAT3& outPos);
+    // 画面クリックのレイと各GameObjectのSphereColliderの当たり判定を行い、当たったオブジェクトを返す
+    bool RaycastGameObjects(const std::vector<std::unique_ptr<GameObject>>& objects, const DirectX::XMFLOAT3& origin, const DirectX::XMFLOAT3& dir, float& outDist, std::string& outName,
+                            DirectX::XMFLOAT3& outPos);
+
+    // オブジェクトとその子要素を再帰的に走査し、エディタ用のリストを生成する
+    void AddObjectToHierarchy(GameObject* objPtr, std::vector<SelectedObjectInfo>& result, std::function<void()> onSave, std::function<void(GameObject*)> onDelete);
 }

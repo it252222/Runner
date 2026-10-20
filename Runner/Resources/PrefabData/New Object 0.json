@@ -1,32 +1,48 @@
 {
+    "children": [],
     "components": [
         {
-            "modelPath": "Resources/Models/Fuse.cmo ",
-            "scale": [
-                2.0,
-                2.0,
-                2.0
+            "ambientIntensity": 0.20000000298023224,
+            "color": [
+                0.9264705777168274,
+                0.7766002416610718,
+                0.3269895911216736
             ],
-            "texturePath": "",
-            "type": "Mesh Renderer"
-        },
-        {
-            "type": "RigidBody"
-        },
-        {
-            "enabled": true,
-            "offset": [
+            "direction": [
                 0.0,
-                0.03999999910593033,
-                0.0
+                0.0,
+                1.0
             ],
-            "radius": 0.5199999809265137,
-            "type": "Sphere Collider"
-        },
-        {
-            "itemName": "Fuse",
-            "type": "Item"
+            "enabled": true,
+            "globalColor": [
+                0.800000011920929,
+                0.8999999761581421,
+                1.0
+            ],
+            "globalDir": [
+                0.5,
+                -1.0,
+                0.5
+            ],
+            "globalIntensity": 0.5,
+            "innerAngle": 0.15399999916553497,
+            "intensity": 2.0,
+            "lightType": 1,
+            "outerAngle": 0.22300000488758087,
+            "overrideGlobalLight": false,
+            "range": 9.0,
+            "type": "Light"
         }
     ],
-    "name": "New Object 0"
+    "name": "New Object 0",
+    "position": [
+        0.0,
+        0.800000011920929,
+        0.0
+    ],
+    "rotation": [
+        0.0,
+        0.0,
+        0.0
+    ]
 }

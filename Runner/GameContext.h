@@ -1,12 +1,4 @@
-﻿//--------------------------------------------------------------------------------------
-// File: GameContext.h
-//
-// シーンへ渡すゲームコンテキストクラス
-//
-// Date: 2026.3.3
-// Author: Hideyasu Imase
-//--------------------------------------------------------------------------------------
-#pragma once
+﻿#pragma once
 
 #include "../GameEngine/StepTimer.h"
 #include "../GameEngine/DeviceResources.h"
@@ -18,52 +10,51 @@
 #include <Mouse.h>
 #include <CommonStates.h>
 
+#define MAX_LIGHTS 8
+
+// 1つのローカルライトのデータ
+struct LocalLightData
+{
+    DirectX::XMFLOAT3 pos;     // 位置
+    float range;               // 影響範囲
+    DirectX::XMFLOAT3 color;   // ライトカラー
+    float intensity;           // 強度
+    DirectX::XMFLOAT3 dir;     // 照射方向
+    int type;                  // ライトタイプ
+    float innerAngle;          // 内部照射角
+    float outerAngle;          // 外部照射角
+    DirectX::XMFLOAT2 padding; // パディング
+};
+
+// 定数バッファに送る全体のライトデータ
 struct LightBufferData
 {
-    DirectX::XMFLOAT3 cameraPos;       
-    float parallaxScale;               
-    DirectX::XMFLOAT3 globalLightDir;  
-    float globalLightIntensity;        
-    DirectX::XMFLOAT3 globalLightColor;
-    float ambientIntensity;            
-    DirectX::XMFLOAT3 localLightPos;   
-    float localLightRange;             
-    DirectX::XMFLOAT3 localLightColor; 
-    float localLightIntensity;         
-    DirectX::XMFLOAT3 localLightDir;   
-    int localLightType;                
-    float spotInnerAngle;              
-    float spotOuterAngle;              
-    DirectX::XMFLOAT2 padding2;        
+    DirectX::XMFLOAT3 cameraPos; // カメラ位置
+    float parallaxScale;         // パララックススケール
+
+    DirectX::XMFLOAT3 globalLightDir;   // 全体ライト方向
+    float globalLightIntensity;         // 全体ライト強度
+    DirectX::XMFLOAT3 globalLightColor; // 全体ライトカラー
+    float ambientIntensity;             // 環境光強度
+
+    int activeLightCount;      // 有効ライト数
+    DirectX::XMFLOAT3 padding; // パディング
+
+    LocalLightData localLights[MAX_LIGHTS]; // ローカルライト配列
 };
 
-// 各シーンに渡す共通リソースを記述してください
+// 各シーンの共通リソース
 struct GameContext
 {
-    // ステップタイマー
-    DX::StepTimer& timer;
+    DX::StepTimer& timer;                 // ステップタイマー
+    DX::DeviceResources& deviceResources; // デバイスリソース
+    DirectX::CommonStates& commonStates;  // コモンステート
+    Imase::DebugRenderer& debugRenderer;  // デバッグ描画セット
 
-    // デバイスリソース
-    DX::DeviceResources& deviceResources;
+    LightBufferData currentLightData; // 現在のライトデータ
 
-    //// キーボードステートトラッカー
-    // DirectX::Keyboard::KeyboardStateTracker& keyboardTracker;
-
-    //// マウスステートトラッカー
-    // DirectX::Mouse::ButtonStateTracker& mouseButtonTracker;
-
-    // コモンステート
-    DirectX::CommonStates& commonStates;
-
-    // デバッグ用の描画セット
-    Imase::DebugRenderer& debugRenderer;
-
-    LightBufferData currentLightData;
-
-    // オーバーライドカメラ情報
-    bool hasOverrideCamera = false;
-    DirectX::XMMATRIX overrideView = DirectX::XMMatrixIdentity();
-    DirectX::XMMATRIX overrideProj = DirectX::XMMatrixIdentity();
-    DirectX::XMFLOAT3 overridePos = {0, 0, 0};
+    bool hasOverrideCamera = false;                               // カメラ上書き有効フラグ
+    DirectX::XMMATRIX overrideView = DirectX::XMMatrixIdentity(); // 上書きビュー行列
+    DirectX::XMMATRIX overrideProj = DirectX::XMMatrixIdentity(); // 上書きプロジェクション行列
+    DirectX::XMFLOAT3 overridePos = {0, 0, 0};                    // 上書きカメラ位置
 };
-

@@ -6,27 +6,36 @@
 #include "../../../../AudioManager.h"
 #include <cstdlib>
 #include "../GameEngine/Engine/Component/SphereColliderComponent.h"
+#include "Scene/GameScene/Game/Component/LightComponent.h"
 
 using namespace DirectX;
 
 /**
- * @brief Enemyクラスのコンストラクタ。AIステートや移動速度などの初期化を行います。
+ * @brief Enemyクラスのコンストラクタ。AIステートやコライダー、赤色のLightComponentの初期化を行います。
  */
 Enemy::Enemy()
-    : m_state(EnemyState::Patrol), m_position(0, 0, 0), m_velocityY(0.0f), m_yaw(0.0f), m_patrolSpeed(2.0f),
-      m_chaseSpeed(4.5f), m_radius(0.4f), m_lookTimer(0.0f), m_baseYaw(0.0f), m_lastKnownPlayerPos(0.0f, 0.0f, 0.0f),
-      m_loseTimer(0.0f), m_repathTimer(0.0f), m_patrolTarget(0, 0, 0), m_hasPatrolTarget(false)
+    : GameObject("Enemy"), m_state(EnemyState::Patrol), m_position(0, 0, 0), m_velocityY(0.0f), m_yaw(0.0f),
+      m_patrolSpeed(2.0f), m_chaseSpeed(4.5f), m_radius(0.4f), m_lookTimer(0.0f), m_baseYaw(0.0f),
+      m_lastKnownPlayerPos(0.0f, 0.0f, 0.0f), m_loseTimer(0.0f), m_repathTimer(0.0f), m_patrolTarget(0, 0, 0),
+      m_hasPatrolTarget(false), m_isInvestigatingSound(false), m_stuckTimer(0.0f)
 {
-    // デフォルトの球コライダーをコンポーネントとしてアタッチしておく
+    // デフォルトの球コライダーをコンポーネントとしてアタッチ
     auto* col = AddComponent<SphereColliderComponent>();
     col->offset = DirectX::XMFLOAT3(0.0f, m_radius, 0.0f);
     col->radius = m_radius;
+
+    // エネミー自身に赤く光る LightComponent を直接アタッチする（不気味な光源演出）
+    auto* light = AddComponent<LightComponent>();
+    if (light)
+    {
+        light->color = {1.0f, 0.0f, 0.0f}; // 赤色
+        light->range = 6.0f;               // 光の届く範囲
+        light->intensity = 2.0f;           // 光の強さ
+    }
 }
 
 /**
  * @brief エネミーの初期座標を設定し、アニメーターなど内部コンポーネントを初期化します。
- * @param context ゲーム全体の共有データ
- * @param startPos エネミーのスポーン座標
  */
 void Enemy::Initialize(GameContext& context, XMFLOAT3 startPos)
 {
@@ -35,25 +44,27 @@ void Enemy::Initialize(GameContext& context, XMFLOAT3 startPos)
     m_velocityY = 0.0f;
     m_currentPath.clear();
     m_hasPatrolTarget = false;
+    m_isInvestigatingSound = false;
+    m_stuckTimer = 0.0f;
 
     auto device = context.deviceResources.GetD3DDevice();
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
 
-    // アニメーターの初期化
+    // アニメーターの初期化（視界範囲などの描画用）
     m_animator.Initialize(device, deviceContext, SIGHT_RANGE, SIGHT_ANGLE);
     m_debugSphere = DirectX::GeometricPrimitive::CreateSphere(context.deviceResources.GetD3DDeviceContext(), 1.0f, 8);
 }
 
 /**
- * @brief マップ内からランダムな歩行可能マスを選び、巡回の目的地に設定します。
- * @param stage マップステージ情報
+ * @brief マップ内から歩行可能マスを選び、巡回の目的地に設定します。
  */
-void Enemy::ChooseRandomPatrolTarget(const Stage* stage)
+void Enemy::ChooseRandomPatrolTarget(const Stage* stage, const Player* player)
 {
-    if (!stage)
+    if (!stage || !player)
         return;
 
     int floorIdx = stage->GetFloorIndex(m_position.y);
+    int playerFloorIdx = stage->GetFloorIndex(player->GetPosition().y);
     int width = stage->GetWidth();
     int height = stage->GetHeight();
 
@@ -63,18 +74,34 @@ void Enemy::ChooseRandomPatrolTarget(const Stage* stage)
     int currentX, currentY;
     stage->WorldToGrid(m_position, currentX, currentY);
 
-    const int MAX_ATTEMPTS = 20;
+    int playerX, playerY;
+    stage->WorldToGrid(player->GetPosition(), playerX, playerY);
 
-    // MAX_ATTEMPTS内の現在地から離れた場所を探す
+    const int MAX_ATTEMPTS = 30;
+    bool feelPlayerPresence = (floorIdx == playerFloorIdx) && ((rand() % 100) < 70);
+
     for (int i = 0; i < MAX_ATTEMPTS; ++i)
     {
-        int rx = rand() % width;
-        int ry = rand() % height;
+        int rx, ry;
+
+        if (feelPlayerPresence)
+        {
+            rx = playerX + (rand() % 17) - 8;
+            ry = playerY + (rand() % 17) - 8;
+            rx = std::max(0, std::min(width - 1, rx));
+            ry = std::max(0, std::min(height - 1, ry));
+        }
+        else
+        {
+            rx = rand() % width;
+            ry = rand() % height;
+        }
 
         if (!stage->IsWallForEnemy(floorIdx, rx, ry))
         {
             int dx = rx - currentX;
             int dy = ry - currentY;
+
             if (dx * dx + dy * dy >= 16)
             {
                 DirectX::XMFLOAT3 target = stage->GridToWorld(rx, ry);
@@ -86,7 +113,6 @@ void Enemy::ChooseRandomPatrolTarget(const Stage* stage)
         }
     }
 
-    // 離れた場所が見つからなかった場合は、近場でも良いので壁でない場所を探す
     for (int i = 0; i < MAX_ATTEMPTS; ++i)
     {
         int rx = rand() % width;
@@ -104,32 +130,45 @@ void Enemy::ChooseRandomPatrolTarget(const Stage* stage)
 }
 
 /**
- * @brief エネミーのAI（巡回、索敵、追跡）の更新、移動処理、およびアニメーションの更新を行います。
- * @param context ゲーム全体の共有データ
- * @param stage 現在のマップステージ情報（当たり判定や経路探索に使用）
- * @param player プレイヤー情報（視界判定や追跡ターゲットとして使用）
+ * @brief エネミーのAI更新、移動処理、およびアニメーションの更新を行います。
  */
 void Enemy::Update(GameContext& context, const Stage* stage, const Player* player)
 {
     float dt = float(context.timer.GetElapsedSeconds());
 
-    // プレイヤーの松明情報を取得
-    if (player && player->GetTorch())
+    if (m_stuckTimer > 0.0f)
     {
-        m_torchPos = player->GetTorch()->GetPosition();
-        m_torchColor = player->GetTorch()->GetColor();
-        m_torchRange = player->GetTorch()->GetRange();
+        m_stuckTimer -= dt;
     }
 
-    // プレイヤー死亡時は専用のアニメーション更新のみ行う
     if (player && player->GetIsDying())
     {
         m_animator.Update(dt, true);
         return;
     }
 
-    // 視界判定
     bool canSee = CanSeePlayer(player, stage);
+    bool hearingGrace = (!canSee && m_state == EnemyState::Chase && m_loseTimer < 2.0f);
+
+    if (!canSee && (m_state == EnemyState::Patrol || m_state == EnemyState::LookAround))
+    {
+        if (player->GetIsDashing())
+        {
+            DirectX::XMFLOAT3 pPos = player->GetPosition();
+            float dx = pPos.x - m_position.x;
+            float dz = pPos.z - m_position.z;
+
+            if (dx * dx + dz * dz < 12.0f * 12.0f)
+            {
+                m_patrolTarget = pPos;
+                m_hasPatrolTarget = true;
+                m_isInvestigatingSound = true;
+                m_currentPath.clear();
+                m_state = EnemyState::Patrol;
+            }
+        }
+    }
+
     if (canSee && m_state != EnemyState::Chase)
     {
         m_state = EnemyState::Chase;
@@ -138,17 +177,24 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
         m_currentPath.clear();
         m_repathTimer = 0.0f;
         m_hasPatrolTarget = false;
+        m_isInvestigatingSound = false;
     }
 
     switch (m_state)
     {
         case EnemyState::Patrol:
         {
-            AudioManager::GetInstance().PlayBGM(L"Resources/Sounds/GameBGM.wav", 0.5f);
-
-            if (!m_hasPatrolTarget)
+            // BGMの重複再生を防ぐ最適化
+            static EnemyState s_prevBgmState = (EnemyState)-1;
+            if (s_prevBgmState != EnemyState::Patrol)
             {
-                ChooseRandomPatrolTarget(stage);
+                AudioManager::GetInstance().PlayBGM(L"Resources/Sounds/GameBGM.wav", 0.5f);
+                s_prevBgmState = EnemyState::Patrol;
+            }
+
+            if (!m_hasPatrolTarget && !m_isInvestigatingSound)
+            {
+                ChooseRandomPatrolTarget(stage, player);
             }
 
             if (m_hasPatrolTarget && m_currentPath.empty())
@@ -157,12 +203,28 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
                 if (m_currentPath.empty())
                 {
                     m_hasPatrolTarget = false;
+                    m_isInvestigatingSound = false;
                     break;
                 }
             }
 
             if (!m_currentPath.empty())
             {
+                while (m_currentPath.size() > 1)
+                {
+                    DirectX::XMFLOAT3 currentTarget = m_currentPath.front();
+                    float dx = currentTarget.x - m_position.x;
+                    float dz = currentTarget.z - m_position.z;
+                    if (dx * dx + dz * dz < REACH_DISTANCE * REACH_DISTANCE)
+                    {
+                        m_currentPath.erase(m_currentPath.begin());
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+
                 DirectX::XMFLOAT3 targetPos = m_currentPath.front();
                 float dx = targetPos.x - m_position.x;
                 float dz = targetPos.z - m_position.z;
@@ -173,6 +235,12 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
 
                     if (m_currentPath.empty())
                     {
+                        if (m_isInvestigatingSound)
+                        {
+                            m_isInvestigatingSound = false;
+                            m_hasPatrolTarget = false;
+                        }
+
                         m_state = EnemyState::LookAround;
                         m_lookTimer = 0.0f;
                         m_baseYaw = m_yaw;
@@ -200,12 +268,29 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
         }
         case EnemyState::Chase:
         {
-            AudioManager::GetInstance().PlayBGM(L"Resources/Sounds/Chase.wav", 0.5f);
+            // BGMの重複再生を防ぐ最適化
+            static EnemyState s_prevBgmState = (EnemyState)-1;
+            if (s_prevBgmState != EnemyState::Chase)
+            {
+                AudioManager::GetInstance().PlayBGM(L"Resources/Sounds/Chase.wav", 0.5f);
+                s_prevBgmState = EnemyState::Chase;
+            }
+
             m_repathTimer -= dt;
 
-            if (canSee)
+            if (canSee || hearingGrace)
             {
-                m_loseTimer = 0.0f;
+                if (canSee)
+                {
+                    m_loseTimer = 0.0f;
+                }
+                else
+                {
+                    m_loseTimer += dt;
+                }
+
+                m_lastKnownPlayerPos = player->GetPosition();
+
                 int currentGoalX = 0, currentGoalY = 0;
                 int newGoalX = 0, newGoalY = 0;
 
@@ -215,37 +300,47 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
                 }
                 stage->WorldToGrid(player->GetPosition(), newGoalX, newGoalY);
 
-                if (m_repathTimer <= 0.0f)
+                // ★ 改善：再計算頻度を 1.2秒 に引き上げ、A*アルゴリズムの重い計算によるカクつきを大幅に軽減
+                if (m_currentPath.empty() ||
+                    (m_repathTimer <= 0.0f && (currentGoalX != newGoalX || currentGoalY != newGoalY)))
                 {
-                    if (m_currentPath.empty() || currentGoalX != newGoalX || currentGoalY != newGoalY)
-                    {
-                        m_lastKnownPlayerPos = player->GetPosition();
-                        m_currentPath = CalculatePath(m_position, m_lastKnownPlayerPos, stage);
-                        m_repathTimer = 0.5f;
-                    }
-                }
-                else
-                {
-                    m_lastKnownPlayerPos = player->GetPosition();
+                    m_currentPath = CalculatePath(m_position, m_lastKnownPlayerPos, stage);
+                    m_repathTimer = 1.2f;
                 }
             }
             else
             {
                 m_loseTimer += dt;
+
                 if (m_currentPath.empty() && m_repathTimer <= 0.0f)
                 {
                     m_currentPath = CalculatePath(m_position, m_lastKnownPlayerPos, stage);
-                    m_repathTimer = 0.5f;
+                    m_repathTimer = 1.2f;
                 }
             }
 
             if (!m_currentPath.empty())
             {
+                while (m_currentPath.size() > 1)
+                {
+                    DirectX::XMFLOAT3 currentTarget = m_currentPath.front();
+                    float dx = currentTarget.x - m_position.x;
+                    float dz = currentTarget.z - m_position.z;
+                    if (dx * dx + dz * dz < 1.2f * 1.2f)
+                    {
+                        m_currentPath.erase(m_currentPath.begin());
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+
                 DirectX::XMFLOAT3 targetPos = m_currentPath.front();
                 float dx = targetPos.x - m_position.x;
                 float dz = targetPos.z - m_position.z;
 
-                if (sqrt(dx * dx + dz * dz) < 1.5f)
+                if (sqrt(dx * dx + dz * dz) < 1.2f)
                 {
                     m_currentPath.erase(m_currentPath.begin());
                 }
@@ -257,12 +352,24 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
             }
             else
             {
-                MoveTowards(m_lastKnownPlayerPos, m_chaseSpeed, dt, stage);
+                if (!canSee && !hearingGrace)
+                {
+                    m_state = EnemyState::LookAround;
+                    m_lookTimer = 0.0f;
+                    m_baseYaw = m_yaw;
+                    m_hasPatrolTarget = false;
+                }
+                else
+                {
+                    MoveTowards(m_lastKnownPlayerPos, m_chaseSpeed, dt, stage);
+                }
             }
 
             if (m_loseTimer > LOSE_TARGET_TIME)
             {
-                m_state = EnemyState::Patrol;
+                m_state = EnemyState::LookAround;
+                m_lookTimer = 0.0f;
+                m_baseYaw = m_yaw;
                 m_currentPath.clear();
                 m_hasPatrolTarget = false;
             }
@@ -275,18 +382,28 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
 
 /**
  * @brief エネミーの3Dモデルを描画します。
- * @param context ゲーム全体の共有データ
- * @param view ビュー行列
- * @param proj プロジェクション行列
- * @param showHitboxes 当たり判定を描画するかどうかのフラグ
  */
 void Enemy::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, bool showHitboxes)
 {
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
-    m_animator.Render(deviceContext, context.commonStates, view, proj, m_position, m_yaw, m_torchPos, m_torchColor,
-                      m_torchRange);
 
-    //　コンポーネントが持つ情報を使ってデバッグ球を描画する
+    DirectX::XMFLOAT3 lightPos = m_torchPos;
+    DirectX::XMFLOAT3 lightColor = m_torchColor;
+    float lightRange = m_torchRange;
+
+    if (auto* lightComp = GetComponent<LightComponent>())
+    {
+        if (lightComp->enabled)
+        {
+            lightPos = DirectX::XMFLOAT3(m_position.x, m_position.y + 1.2f, m_position.z);
+            lightColor = lightComp->color;
+            lightRange = lightComp->range;
+        }
+    }
+
+    m_animator.Render(deviceContext, context.commonStates, view, proj, m_position, m_yaw, lightPos, lightColor,
+                      lightRange);
+
     if (showHitboxes && m_debugSphere)
     {
         if (auto* collider = GetComponent<SphereColliderComponent>())
@@ -300,11 +417,7 @@ void Enemy::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMA
 }
 
 /**
- * @brief A*アルゴリズムを用いて、斜め移動（8方向）と階層移動を含めた柔軟な3D経路探索を行います。
- * @param start 探索の開始座標
- * @param goal 探索の目標座標
- * @param stage マップステージ情報
- * @return 目的地までのワールド座標のリスト（パスが見つからない場合は空のリスト）
+ * @brief A*アルゴリズムを用いて経路探索を行います。
  */
 std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, DirectX::XMFLOAT3 goal, const Stage* stage)
 {
@@ -480,10 +593,7 @@ std::vector<DirectX::XMFLOAT3> Enemy::CalculatePath(DirectX::XMFLOAT3 start, Dir
 }
 
 /**
- * @brief プレイヤーがエネミーの視界範囲および視野角内に存在し、かつ遮蔽物がないかを判定します。
- * @param player プレイヤー情報
- * @param stage マップステージ情報（レイキャスト用）
- * @return プレイヤーを視認できている場合は true を返します。
+ * @brief プレイヤーがエネミーの視界範囲・視野角内、または近接円内に存在するか判定します。
  */
 bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
 {
@@ -497,12 +607,29 @@ bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
     float dx = pPos.x - m_position.x, dy = pPos.y - m_position.y, dz = pPos.z - m_position.z;
     float distSq = dx * dx + dy * dy + dz * dz;
 
-    if (distSq > SIGHT_RANGE * SIGHT_RANGE)
+    float effectiveSightRange = (m_state == EnemyState::Chase) ? (SIGHT_RANGE * 2.0f) : SIGHT_RANGE;
+
+    if (distSq > effectiveSightRange * effectiveSightRange)
         return false;
 
     float dist = sqrt(distSq);
+
+    constexpr float PROXIMITY_RADIUS = 0.5f * 4.0f;
+    if (distSq <= PROXIMITY_RADIUS * PROXIMITY_RADIUS)
+    {
+        DirectX::XMFLOAT3 eyePos = DirectX::XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z);
+        DirectX::XMFLOAT3 targetPos = player->GetCamera()->GetPosition();
+
+        if (!stage->RayCastWall(eyePos, targetPos))
+            return true;
+    }
+
     if (dist == 0.0f)
-        return true;
+    {
+        DirectX::XMFLOAT3 eyePos = DirectX::XMFLOAT3(m_position.x, m_position.y + m_radius, m_position.z);
+        DirectX::XMFLOAT3 targetPos = player->GetCamera()->GetPosition();
+        return !stage->RayCastWall(eyePos, targetPos);
+    }
 
     float dirX = dx / dist, dirZ = dz / dist;
     float forwardX = sin(m_yaw), forwardZ = cos(m_yaw);
@@ -524,14 +651,9 @@ bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
 
 /**
  * @brief 目標座標に向かって移動し、壁や床との当たり判定を行います。
- * @param targetPos 目標となるワールド座標
- * @param speed 移動速度
- * @param dt デルタタイム
- * @param stage マップステージ情報
  */
 void Enemy::MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, const Stage* stage)
 {
-    // 球コライダーコンポーネント経由で当たり判定を行う
     auto* collider = GetComponent<SphereColliderComponent>();
 
     float dx = targetPos.x - m_position.x;
@@ -543,6 +665,8 @@ void Enemy::MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, cons
         m_yaw = atan2(dx, dz);
         float moveX = (dx / dist) * speed * dt;
         float moveZ = (dz / dist) * speed * dt;
+
+        DirectX::XMFLOAT3 oldPos = m_position;
 
         m_position.x += moveX;
         if (collider && collider->enabled)
@@ -558,6 +682,28 @@ void Enemy::MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, cons
             auto sphereZ = collider->GetWorldSphere(m_position);
             if (stage->CheckWallCollision(sphereZ))
                 m_position.z -= moveZ;
+        }
+
+        float movedDistSq = (m_position.x - oldPos.x) * (m_position.x - oldPos.x) +
+                            (m_position.z - oldPos.z) * (m_position.z - oldPos.z);
+
+        if (movedDistSq < 0.0001f && speed > 0.0f)
+        {
+            m_position = oldPos;
+
+            if (m_stuckTimer <= 0.0f)
+            {
+                m_currentPath.clear();
+                m_hasPatrolTarget = false;
+                m_isInvestigatingSound = false;
+
+                if (m_state == EnemyState::Chase)
+                {
+                    m_state = EnemyState::Patrol;
+                }
+
+                m_stuckTimer = 1.0f;
+            }
         }
     }
 

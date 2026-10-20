@@ -6,8 +6,29 @@
 #include <DirectXColors.h>
 #pragma comment(lib, "d3dcompiler.lib")
 
+namespace
+{
+    // ファイルパス定数
+    const wchar_t* ARROW_MODEL_PATH = L"Resources/Models/Arrow.cmo";
+    const wchar_t* VS_PATH = L"Resources/Shaders/ObjectVS.cso";
+    const wchar_t* PS_PATH = L"Resources/Shaders/ObjectPS.cso";
+
+    // アニメーション・描画定数
+    constexpr float HOVER_ROTATION_SPEED = 0.05f; // 毎フレームの回転角度加算値
+    constexpr float HOVER_AMPLITUDE = 0.1f;       // 上下移動の振れ幅
+    constexpr float HOVER_Y_OFFSET = 0.6f;        // 対象の基準座標から上に浮かせるオフセット
+    constexpr float MODEL_SCALE = 0.1f;           // 矢印モデルの描画スケール
+
+    // マテリアル定数
+    constexpr float DEFAULT_METALLIC = 0.0f;
+    constexpr float DEFAULT_SMOOTHNESS = 0.5f;
+    constexpr float DEFAULT_LIGHT_INTENSITY = 3.0f;
+}
+
 /**
  * @brief インタラクトUIを初期化し、矢印モデルや単色テクスチャを生成します。
+ *
+ * @param context ゲームコンテキスト
  */
 void InteractUI::Initialize(GameContext& context)
 {
@@ -15,9 +36,10 @@ void InteractUI::Initialize(GameContext& context)
     DirectX::EffectFactory fx(device);
     fx.SetDirectory(L"Resources/Models");
 
-    // ResourceManagerを使用
-    m_model = ResourceManager::GetInstance().GetModelCMO(device, L"Resources/Models/Arrow.cmo", fx);
+    // 矢印モデルの読み込み
+    m_model = ResourceManager::GetInstance().GetModelCMO(device, ARROW_MODEL_PATH, fx);
 
+    // 単色の赤色テクスチャを作成して矢印に適用する
     DirectX::SimpleMath::Color pixelColor(DirectX::Colors::Red);
     D3D11_TEXTURE2D_DESC texDesc = {};
     texDesc.Width = 1;
@@ -35,19 +57,27 @@ void InteractUI::Initialize(GameContext& context)
 
     Microsoft::WRL::ComPtr<ID3D11Texture2D> colorTex;
     if (SUCCEEDED(device->CreateTexture2D(&texDesc, &initData, colorTex.GetAddressOf())))
+    {
         device->CreateShaderResourceView(colorTex.Get(), nullptr, m_texture.ReleaseAndGetAddressOf());
+    }
 
+    // 頂点シェーダーとピクセルシェーダーの読み込み
     Microsoft::WRL::ComPtr<ID3DBlob> vsBlob, psBlob;
-    HRESULT hrVS = D3DReadFileToBlob(L"Resources/Shaders/ObjectVS.cso", vsBlob.GetAddressOf());
+    HRESULT hrVS = D3DReadFileToBlob(VS_PATH, vsBlob.GetAddressOf());
     if (SUCCEEDED(hrVS))
+    {
         device->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr,
                                    m_vertexShader.ReleaseAndGetAddressOf());
+    }
 
-    HRESULT hrPS = D3DReadFileToBlob(L"Resources/Shaders/ObjectPS.cso", psBlob.GetAddressOf());
+    HRESULT hrPS = D3DReadFileToBlob(PS_PATH, psBlob.GetAddressOf());
     if (SUCCEEDED(hrPS))
+    {
         device->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr,
                                   m_pixelShader.ReleaseAndGetAddressOf());
+    }
 
+    // 頂点レイアウトの生成
     if (SUCCEEDED(hrVS) && m_model)
     {
         const D3D11_INPUT_ELEMENT_DESC manualLayout[] = {
@@ -62,19 +92,28 @@ void InteractUI::Initialize(GameContext& context)
                                   m_inputLayout.ReleaseAndGetAddressOf());
     }
 
+    // 定数バッファの生成
     D3D11_BUFFER_DESC desc = {};
     desc.Usage = D3D11_USAGE_DEFAULT;
     desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+
     desc.ByteWidth = sizeof(TransformBufferData);
     device->CreateBuffer(&desc, nullptr, m_transformBuffer.ReleaseAndGetAddressOf());
+
     desc.ByteWidth = sizeof(LightBufferData);
     device->CreateBuffer(&desc, nullptr, m_lightBuffer.ReleaseAndGetAddressOf());
+
     desc.ByteWidth = sizeof(MaterialBuffer);
     device->CreateBuffer(&desc, nullptr, m_materialBuffer.ReleaseAndGetAddressOf());
 }
 
 /**
- * @brief インタラクトUI（矢印）を対象の上に浮かせて描画します。
+ * @brief インタラクトUIを対象の上に浮かせて描画します。
+ *
+ * @param context ゲームコンテキスト
+ * @param position インタラクト対象のワールド座標
+ * @param view カメラのビュー行列
+ * @param proj カメラのプロジェクション行列
  */
 void InteractUI::Render(GameContext& context, const DirectX::XMFLOAT3& position, DirectX::CXMMATRIX view,
                         DirectX::CXMMATRIX proj)
@@ -82,14 +121,18 @@ void InteractUI::Render(GameContext& context, const DirectX::XMFLOAT3& position,
     if (!m_model)
         return;
 
-    m_angle += 0.05f;
-    float hover = sin(m_angle) * 0.1f;
+    // アニメーションの計算
+    m_angle += HOVER_ROTATION_SPEED;
+    float hover = sin(m_angle) * HOVER_AMPLITUDE;
 
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
-    DirectX::SimpleMath::Matrix world =
-        DirectX::SimpleMath::Matrix::CreateScale(0.1f) * DirectX::SimpleMath::Matrix::CreateRotationY(m_angle) *
-        DirectX::SimpleMath::Matrix::CreateTranslation(position.x, position.y + 0.6f + hover, position.z);
 
+    // スケール・回転・平行移動を合成したワールド行列の作成
+    DirectX::SimpleMath::Matrix world =
+        DirectX::SimpleMath::Matrix::CreateScale(MODEL_SCALE) * DirectX::SimpleMath::Matrix::CreateRotationY(m_angle) *
+        DirectX::SimpleMath::Matrix::CreateTranslation(position.x, position.y + HOVER_Y_OFFSET + hover, position.z);
+
+    // 各種定数バッファの更新
     TransformBufferData tb;
     tb.world = DirectX::XMMatrixTranspose(world);
     tb.view = DirectX::XMMatrixTranspose(view);
@@ -100,15 +143,17 @@ void InteractUI::Render(GameContext& context, const DirectX::XMFLOAT3& position,
     deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &lb, 0, 0);
 
     MaterialBuffer mat;
-    mat.metallic = 0.0f;
-    mat.smoothness = 0.5f;
-    mat.lightIntensity = 3.0f;
+    mat.metallic = DEFAULT_METALLIC;
+    mat.smoothness = DEFAULT_SMOOTHNESS;
+    mat.lightIntensity = DEFAULT_LIGHT_INTENSITY;
     deviceContext->UpdateSubresource(m_materialBuffer.Get(), 0, nullptr, &mat, 0, 0);
 
+    // 描画実行
     m_model->Draw(deviceContext, context.commonStates, world, view, proj, false,
                   [&]()
                   {
                       deviceContext->RSSetState(context.commonStates.CullClockwise());
+
                       if (m_texture)
                       {
                           deviceContext->PSSetShaderResources(0, 1, m_texture.GetAddressOf());

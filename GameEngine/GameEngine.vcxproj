@@ -199,6 +199,8 @@
     <ClInclude Include="Engine\IGameModule.h" />
     <ClInclude Include="Engine\Physics\ICollisionSource.h" />
     <ClInclude Include="Engine\Physics\PhysicsSystem.h" />
+    <ClInclude Include="Engine\System\EditorObjectUtils.h" />
+    <ClInclude Include="Engine\System\JsonFileUtil.h" />
     <ClInclude Include="Engine\System\PrefabManager.h" />
     <ClInclude Include="Engine\System\ResourceManager.h" />
     <ClInclude Include="Game.h" />
@@ -222,6 +224,8 @@
     <ClCompile Include="Engine\Component\SphereColliderComponent.cpp" />
     <ClCompile Include="Engine\EditorCamera.cpp" />
     <ClCompile Include="Engine\EditorUIManager.cpp" />
+    <ClCompile Include="Engine\System\EditorObjectUtils.cpp" />
+    <ClCompile Include="Engine\System\JsonFileUtil.cpp" />
     <ClCompile Include="Engine\System\PrefabManager.cpp" />
     <ClCompile Include="Engine\System\ResourceManager.cpp" />
     <ClCompile Include="Game.cpp" />

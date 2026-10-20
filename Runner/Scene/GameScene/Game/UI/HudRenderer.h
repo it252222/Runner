@@ -1,4 +1,13 @@
-﻿// Scene/GameScene/Game/UI/HudRenderer.h
+﻿#pragma once
+#include "GameContext.h"
+#include <wrl/client.h>
+#include <d3d11.h>
+#include <memory>
+#include <SpriteBatch.h>
+
+class TextRenderer;
+
+// HUD全体の描画を管理するクラス
 class HudRenderer
 {
 public:

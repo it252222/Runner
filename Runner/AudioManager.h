@@ -4,12 +4,11 @@
 #include <string>
 #include <unordered_map>
 
-/**
- * @brief ゲームのBGMと効果音を管理するシングルトンクラス
- */
+// ゲームのBGMと効果音を管理するクラス
 class AudioManager
 {
 public:
+    // インスタンスの取得
     static AudioManager& GetInstance()
     {
         static AudioManager instance;
@@ -29,10 +28,6 @@ public:
 
     void PlaySE(const std::wstring& filePath, float volume = 1.0f);
     void StopSE(const std::wstring& filePath);
-
-    /**
-     * @brief 設定で変更されたマスター音量を再生中のBGMに即時反映させます
-     */
     void ApplyMasterVolume();
 
 private:
@@ -43,15 +38,15 @@ private:
 
     void Initialize();
 
-    bool m_isInitialized;
-    std::unique_ptr<DirectX::AudioEngine> m_audioEngine;
+    bool m_isInitialized;                                // 初期化済みフラグ
+    std::unique_ptr<DirectX::AudioEngine> m_audioEngine; // オーディオエンジン
 
-    std::shared_ptr<DirectX::SoundEffect> m_currentBGM;
-    std::unique_ptr<DirectX::SoundEffectInstance> m_bgmInstance;
-    std::wstring m_currentBGMPath;
+    std::shared_ptr<DirectX::SoundEffect> m_currentBGM;          // 現在のBGMサウンドエフェクト
+    std::unique_ptr<DirectX::SoundEffectInstance> m_bgmInstance; // 現在のBGMインスタンス
+    std::wstring m_currentBGMPath;                               // 現在のBGMファイルパス
 
-    float m_currentBgmBaseVolume = 0.5f;
+    float m_currentBgmBaseVolume = 0.5f; // 現在のBGMベース音量
 
-    std::unordered_map<std::wstring, std::shared_ptr<DirectX::SoundEffect>> m_soundEffects;
-    std::unordered_map<std::wstring, std::unique_ptr<DirectX::SoundEffectInstance>> m_seInstances;
+    std::unordered_map<std::wstring, std::shared_ptr<DirectX::SoundEffect>> m_soundEffects; // サウンドエフェクトマップ
+    std::unordered_map<std::wstring, std::unique_ptr<DirectX::SoundEffectInstance>> m_seInstances; // SEインスタンスマップ
 };

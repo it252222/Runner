@@ -1,0 +1,53 @@
+{
+    "children": [],
+    "components": [
+        {
+            "ambientIntensity": 0.20000000298023224,
+            "color": [
+                0.0,
+                0.9490196108818054,
+                0.0
+            ],
+            "direction": [
+                0.0,
+                -1.0,
+                0.0
+            ],
+            "enabled": true,
+            "globalColor": [
+                0.800000011920929,
+                0.8999999761581421,
+                1.0
+            ],
+            "globalDir": [
+                0.5,
+                -1.0,
+                0.5
+            ],
+            "globalIntensity": 0.5,
+            "innerAngle": 0.41999998688697815,
+            "intensity": 4.5,
+            "lightType": 0,
+            "offset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "outerAngle": 0.800000011920929,
+            "overrideGlobalLight": false,
+            "range": 13.5,
+            "type": "Light"
+        }
+    ],
+    "name": "ExitLight",
+    "position": [
+        88.9000015258789,
+        13.199999809265137,
+        -31.450000762939453
+    ],
+    "rotation": [
+        0.0,
+        0.0,
+        0.0
+    ]
+}

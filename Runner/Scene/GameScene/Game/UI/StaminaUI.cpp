@@ -5,15 +5,26 @@
 
 using namespace DirectX::SimpleMath;
 
-/**
- * @brief StaminaUIのコンストラクタ。
- */
+namespace
+{
+    // ゲージの描画位置
+    constexpr float UI_LEFT = -0.90f;
+    constexpr float UI_RIGHT = -0.30f;
+    constexpr float UI_TOP = -0.75f;
+    constexpr float UI_BOTTOM = -0.80f;
+
+    // シェーダーファイルパス
+    const wchar_t* VS_PATH = L"Resources/Shaders/StaminaVS.cso";
+    const wchar_t* PS_PATH = L"Resources/Shaders/StaminaPS.cso";
+}
+
 StaminaUI::StaminaUI() : m_currentRatio(1.0f), m_isExhausted(false)
 {
 }
 
 /**
  * @brief スタミナゲージを描画するための頂点バッファと独自シェーダーを生成します。
+ *
  * @param device リソース生成用のDirect3Dデバイス
  * @param context デバイスコンテキスト
  */
@@ -21,13 +32,15 @@ void StaminaUI::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 {
     context;
 
-    // 画面左下に配置する長方形ポリゴンの頂点座標（クリップ空間）
+    // 画面左下に配置する長方形ポリゴンの頂点座標
     UIVertex vertices[] = {
-        {Vector3(-0.90f, -0.75f, 0.0f), Vector2(0.0f, 0.0f)}, {Vector3(-0.30f, -0.75f, 0.0f), Vector2(1.0f, 0.0f)},
-        {Vector3(-0.90f, -0.80f, 0.0f), Vector2(0.0f, 1.0f)},
+        {Vector3(UI_LEFT, UI_TOP, 0.0f), Vector2(0.0f, 0.0f)},
+        {Vector3(UI_RIGHT, UI_TOP, 0.0f), Vector2(1.0f, 0.0f)},
+        {Vector3(UI_LEFT, UI_BOTTOM, 0.0f), Vector2(0.0f, 1.0f)},
 
-        {Vector3(-0.90f, -0.80f, 0.0f), Vector2(0.0f, 1.0f)}, {Vector3(-0.30f, -0.75f, 0.0f), Vector2(1.0f, 0.0f)},
-        {Vector3(-0.30f, -0.80f, 0.0f), Vector2(1.0f, 1.0f)},
+        {Vector3(UI_LEFT, UI_BOTTOM, 0.0f), Vector2(0.0f, 1.0f)},
+        {Vector3(UI_RIGHT, UI_TOP, 0.0f), Vector2(1.0f, 0.0f)},
+        {Vector3(UI_RIGHT, UI_BOTTOM, 0.0f), Vector2(1.0f, 1.0f)},
     };
 
     D3D11_BUFFER_DESC vbd = {};
@@ -47,16 +60,21 @@ void StaminaUI::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 
     // ゲージの色と枠線を計算するカスタムシェーダーを読み込む
     Microsoft::WRL::ComPtr<ID3DBlob> vsBlob, psBlob;
-    HRESULT hr = D3DReadFileToBlob(L"Resources/Shaders/StaminaVS.cso", vsBlob.GetAddressOf());
+    HRESULT hr = D3DReadFileToBlob(VS_PATH, vsBlob.GetAddressOf());
     if (SUCCEEDED(hr))
+    {
         device->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr,
                                    m_vertexShader.GetAddressOf());
+    }
 
-    hr = D3DReadFileToBlob(L"Resources/Shaders/StaminaPS.cso", psBlob.GetAddressOf());
+    hr = D3DReadFileToBlob(PS_PATH, psBlob.GetAddressOf());
     if (SUCCEEDED(hr))
+    {
         device->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr,
                                   m_pixelShader.GetAddressOf());
+    }
 
+    // 頂点レイアウト
     if (vsBlob)
     {
         D3D11_INPUT_ELEMENT_DESC layout[] = {
@@ -70,7 +88,8 @@ void StaminaUI::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 
 /**
  * @brief プレイヤーから受け取った最新のスタミナ残量と状態を保存します。
- * @param ratio スタミナの割合（0.0 ～ 1.0）
+ *
+ * @param ratio スタミナの割合
  * @param isExhausted 枯渇ペナルティ中かどうかのフラグ
  */
 void StaminaUI::Update(float ratio, bool isExhausted)
@@ -81,6 +100,7 @@ void StaminaUI::Update(float ratio, bool isExhausted)
 
 /**
  * @brief スタミナゲージのポリゴンを画面に描画します。
+ *
  * @param context ゲーム全体の共有データ
  */
 void StaminaUI::Render(GameContext& context)

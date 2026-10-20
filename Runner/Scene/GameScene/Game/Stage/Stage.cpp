@@ -10,6 +10,7 @@
 #include "../GameEngine/Engine/Component/SphereColliderComponent.h"
 #include "../GameEngine/Engine/Component/BoxColliderComponent.h"
 #include "../GameEngine/Engine/System/PrefabManager.h"
+#include "../Component/DoorComponent.h"
 #include "../System/ItemGenerator.h" 
 
 using namespace DirectX;
@@ -164,13 +165,21 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                     {
                         float rotY = 0.0f;
                         if (y + 1 < m_height && m_grid3D[f][y + 1][x] != TILE_WALL)
-                            rotY = 180.0f;
-                        else if (y - 1 >= 0 && m_grid3D[f][y - 1][x] != TILE_WALL)
+                        {
                             rotY = 0.0f;
+                        }
+                        else if (y - 1 >= 0 && m_grid3D[f][y - 1][x] != TILE_WALL)
+                        {
+                            rotY = 180.0f;
+                        }
                         else if (x + 1 < m_width && m_grid3D[f][y][x + 1] != TILE_WALL)
-                            rotY = -90.0f;
-                        else if (x - 1 >= 0 && m_grid3D[f][y][x - 1] != TILE_WALL)
+                        {
                             rotY = 90.0f;
+                        }
+                        else if (x - 1 >= 0 && m_grid3D[f][y][x - 1] != TILE_WALL)
+                        {
+                            rotY = -90.0f;
+                        }
 
                         m_elevator = std::make_unique<Elevator>();
                         m_elevator->Initialize(context, DirectX::SimpleMath::Vector3(cx, FLOOR_HEIGHT + yOffset, cz),
@@ -421,6 +430,15 @@ void Stage::GenerateDoors(GameContext& context)
         if (auto prefab = PrefabManager::GetInstance().Instantiate(context, "DoorOut", pos))
         {
             prefab->SetRotation(DirectX::SimpleMath::Vector3(0.0f, XMConvertToRadians(chosen.rotationY), 0.0f));
+            if (auto* doorComp = prefab->GetComponent<DoorComponent>())
+            {
+                bool randomOpen = (rand() % 2 == 0); // 0か1でランダム判定
+                if (randomOpen)
+                {
+                    // 強制的に開いた状態にするための処理（DoorComponentにメソッドを追加すると便利です）
+                    doorComp->ForceSetOpen(true);
+                }
+            }
             m_dynamicObjects.push_back(std::move(prefab));
         }
     }
@@ -582,6 +600,7 @@ bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) cons
     float footY = playerSphere.Center.y - playerSphere.Radius;
     float headY = playerSphere.Center.y + playerSphere.Radius;
 
+    // 1. 固定壁との判定
     for (const auto& box : m_wallColliders)
     {
         if (box.Intersects(playerSphere))
@@ -591,7 +610,6 @@ bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) cons
 
             if (wallTopY <= footY + 1.2f)
                 continue;
-
             if (wallBottomY >= headY - 0.2f)
                 continue;
 
@@ -599,8 +617,24 @@ bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) cons
         }
     }
 
+    // 2. 動的オブジェクト（棚やドアなど）との判定
     for (const auto& obj : m_dynamicObjects)
     {
+        // ★ もしオブジェクトが DoorComponent を持っている場合の特別処理
+        bool isClosedDoor = false;
+        if (auto* doorComp = obj->GetComponent<DoorComponent>())
+        {
+            // DoorComponent.h の中身に合わせて、もし「ヒューズがない（閉まっている）」なら壁として判定する
+            if (!doorComp->IsOpen())
+            {
+                isClosedDoor = true; // 閉まっているドアは壁にする！
+            }
+            else
+            {
+                continue; // 開いているドアはすり抜ける（通行可能）！
+            }
+        }
+
         for (const auto& comp : obj->GetAllComponents())
         {
             if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
@@ -632,7 +666,6 @@ bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) cons
 
     return false;
 }
-
 /**
  * @brief プレイヤーや敵が床、または階段のスロープと衝突（接地）しているかを判定します。
  * @param playerSphere 衝突判定を行う球体
@@ -827,17 +860,49 @@ int Stage::GetTile(int floorIdx, int x, int y) const
 }
 
 /**
- * @brief 敵のAI経路探索用に、指定したグリッドが壁（通行不可）かどうかを判定します。
+ * @brief 敵のAI経路探索用に、指定したグリッドが壁
+ かどうかを判定します。
+ * 
  * @param floorIdx 階層インデックス
  * @param x グリッドのX座標
  * @param y グリッドのY座標
+ * 
  * @return 壁、またはマップ範囲外の場合は true を返します。
  */
 bool Stage::IsWallForEnemy(int floorIdx, int x, int y) const
 {
     int tile = GetTile(floorIdx, x, y);
-    // 出口（エレベーター）も敵にとっての壁（進入不可）として扱う
-    return tile == TILE_WALL || tile == TILE_EXIT || tile == -1;
+    // 固定の壁、出口、またはマップ範囲外は壁
+    if (tile == TILE_WALL || tile == TILE_EXIT || tile == -1)
+        return true;
+
+    // グリッド座標の近くに閉まっているドアがある場合は壁として扱う
+    DirectX::XMFLOAT3 tileWorldPos = GridToWorld(x, y);
+    float targetY = FLOOR_HEIGHT + (floorIdx * FLOOR_SPACING);
+
+    for (const auto& obj : m_dynamicObjects)
+    {
+        if (auto* doorComp = obj->GetComponent<DoorComponent>())
+        {
+            // ドアが閉まっている場合のみ判定
+            if (!doorComp->IsOpen())
+            {
+                DirectX::XMFLOAT3 doorPos = obj->GetPosition();
+                // 同じ階層かつ、ドアがそのグリッドの範囲内にあるかチェック
+                if (std::abs(doorPos.y - targetY) < 1.0f)
+                {
+                    int doorGridX, doorGridY;
+                    WorldToGrid(doorPos, doorGridX, doorGridY);
+                    if (doorGridX == x && doorGridY == y)
+                    {
+                        return true; // 閉まっているドアのマスは敵にとって通行不可
+                    }
+                }
+            }
+        }
+    }
+
+    return false;
 }
 
 /**

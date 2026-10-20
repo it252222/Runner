@@ -35,7 +35,8 @@ private:
         DirectX::XMFLOAT4X4 projection;
     };
 
-struct LightConstantBuffer
+    // 複数ライトに対応させた定数バッファ構造体
+    struct LightConstantBuffer
     {
         DirectX::XMFLOAT3 cameraPos;
         float parallaxScale;
@@ -45,17 +46,10 @@ struct LightConstantBuffer
         DirectX::XMFLOAT3 globalLightColor;
         float ambientIntensity;
 
-        DirectX::XMFLOAT3 localLightPos;
-        float localLightRange;
-        DirectX::XMFLOAT3 localLightColor;
-        float localLightIntensity;
+        int activeLightCount;
+        DirectX::XMFLOAT3 padding;
 
-        DirectX::XMFLOAT3 localLightDir;
-        int localLightType;
-
-        float spotInnerAngle;
-        float spotOuterAngle;
-        DirectX::XMFLOAT2 padding2;
+        LocalLightData localLights[MAX_LIGHTS];
     };
 
 private:

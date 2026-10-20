@@ -11,12 +11,14 @@ class IComponent;
 class ComponentOwner;
 struct GameContext;
 
-// コンポーネントを生成する関数の型
+// コンポーネントを生成する関数の型エイリアス
 using ComponentFactoryFunc = std::function<std::unique_ptr<IComponent>()>;
 
+// ゲーム内のプレハブを管理・生成するクラス
 class PrefabManager
 {
 public:
+    // シングルトンインスタンスを取得する
     static PrefabManager& GetInstance()
     {
         static PrefabManager instance;
@@ -26,27 +28,30 @@ public:
     // コンポーネントの生成ルールをエンジンに登録する
     void RegisterComponent(const std::string& typeName, ComponentFactoryFunc func);
 
-    // Prefabのデータファイルをロードしてキャッシュする
+    // Prefabのデータファイルをロードしてキャッシュに保存する
     bool LoadPrefab(const std::string& prefabName, const std::string& filePath);
 
     // キャッシュしたPrefabデータをもとに、GameObjectをインスタンス化する
-    std::unique_ptr<GameObject> Instantiate(GameContext& context, const std::string& prefabName,
-        const DirectX::XMFLOAT3& position);
+    std::unique_ptr<GameObject> Instantiate(GameContext& context, const std::string& prefabName, const DirectX::XMFLOAT3& position);
 
-    bool SavePrefab(ComponentOwner* obj, const std::string& filePath); // プレハブ保存用
+    // 現在のオブジェクトをプレハブとしてファイルに保存する
+    bool SavePrefab(ComponentOwner* obj, const std::string& filePath);
 
-    // エディタUIのメニュー用
+    // 登録されているすべてのコンポーネント名を取得する
     std::vector<std::string> GetRegisteredComponentNames() const;
 
-    // 動的生成用
+    // 型名を指定してコンポーネントを動的に生成する
     std::unique_ptr<IComponent> CreateComponentByName(const std::string& typeName) const;
+
+    // 既に存在するGameObjectに対して、プレハブのデータを適用・上書きする
+    bool ApplyPrefab(GameObject* obj, GameContext& context, const std::string& prefabName);
 
 private:
     PrefabManager() = default;
 
-    // "RigidBody" -> RigidBodyComponentを作る関数
+    // コンポーネント生成関数の辞書
     std::unordered_map<std::string, ComponentFactoryFunc> m_componentFactories;
 
-    // 読み込んだPrefabのJSONデータを保持する辞書
+    // 読み込んだPrefabのJSONデータを保持するキャッシュ辞書
     std::unordered_map<std::string, nlohmann::json> m_prefabDataCache;
 };

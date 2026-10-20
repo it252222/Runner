@@ -2,9 +2,10 @@
 #include "GameContext.h"
 #include <DirectXMath.h>
 #include <SimpleMath.h>
-#include <GeometricPrimitive.h>
 #include <DirectXCollision.h>
 #include <memory>
+#include <string>
+#include <Model.h>
 
 class Elevator // ステージの脱出地点となるエレベーターの制御・描画を行うクラス
 {
@@ -37,7 +38,7 @@ public:
     float GetFadeAlpha() const
     {
         return m_fadeAlpha;
-    }                                                            // フェードアウトの進行度(0.0~1.0)を取得
+    } // フェードアウトの進行度(0.0~1.0)を取得
     DirectX::SimpleMath::Vector3 GetButtonWorldPosition() const; // ボタンのワールド座標を取得
 
 private:
@@ -52,7 +53,7 @@ private:
     static constexpr float DOOR_SLIDE_DIST = 1.8f; // ドアが閉まる際のスライド距離
 
     static constexpr float BUTTON_SIZE = 0.2f;  // ボタンのサイズ
-    static constexpr float BUTTON_POS_X = 1.7f; // ボタンのX座標（右壁側）
+    static constexpr float BUTTON_POS_X = -1.7f; // ボタンのX座標
     static constexpr float BUTTON_POS_Y = 1.5f; // ボタンのY座標（高さ）
     static constexpr float BUTTON_POS_Z = 0.0f; // ボタンのZ座標
 
@@ -69,13 +70,10 @@ private:
     float m_doorCloseProgress; // ドアの閉まり具合（0.0~1.0）
     float m_fadeAlpha;         // 画面暗転のアルファ値（0.0~1.0）
 
-    std::unique_ptr<DirectX::GeometricPrimitive> m_wallShape;
-    std::unique_ptr<DirectX::GeometricPrimitive> m_doorShape;
-    std::unique_ptr<DirectX::GeometricPrimitive> m_buttonShape;
-
-    std::unique_ptr<DirectX::BasicEffect> m_effect;
-    std::unique_ptr<DirectX::BasicEffect> m_buttonEffect;
-    Microsoft::WRL::ComPtr<ID3D11InputLayout> m_inputLayout;
+    // --- 3Dモデル関連 ---
+    std::shared_ptr<DirectX::Model> m_elevatorModel;     // エレベーター本体
+    std::shared_ptr<DirectX::Model> m_elevatorLeftDoor;  // 左ドア
+    std::shared_ptr<DirectX::Model> m_elevatorRightDoor; // 右ドア
 
     DirectX::BoundingOrientedBox m_backWallBox;  // 奥壁の当たり判定
     DirectX::BoundingOrientedBox m_leftWallBox;  // 左壁の当たり判定

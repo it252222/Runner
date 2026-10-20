@@ -17,7 +17,8 @@ public:
     static ResourceManager& GetInstance();
 
     // モデルの取得
-    std::shared_ptr<DirectX::Model> GetModel(ID3D11Device* device, const std::wstring& filePath, DirectX::IEffectFactory& fxFactory);
+    std::shared_ptr<DirectX::Model> GetModel(ID3D11Device* device, const std::wstring& filePath,
+                                             DirectX::IEffectFactory& fxFactory);
 
     // アニメーションの取得
     std::shared_ptr<DX::AnimationSDKMESH> GetAnimation(const std::wstring& filePath);
@@ -27,7 +28,7 @@ public:
 
     // CMOモデルの取得
     std::shared_ptr<DirectX::Model> GetModelCMO(ID3D11Device* device, const std::wstring& filePath,
-        DirectX::IEffectFactory& fxFactory);
+                                                DirectX::IEffectFactory& fxFactory);
 
     // DDSテクスチャの取得
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> GetTextureDDS(ID3D11Device* device, const std::wstring& filePath);
@@ -43,8 +44,8 @@ private:
     ResourceManager& operator=(const ResourceManager&) = delete;
 
 private:
-    std::unordered_map<std::wstring, std::shared_ptr<DirectX::Model>> m_models; // CMOモデル
-    std::unordered_map<std::wstring, std::shared_ptr<DX::AnimationSDKMESH>> m_animations; // アニメーション
+    std::unordered_map<std::wstring, std::shared_ptr<DirectX::Model>> m_models;                    // CMOモデル
+    std::unordered_map<std::wstring, std::shared_ptr<DX::AnimationSDKMESH>> m_animations;          // アニメーション
     std::unordered_map<std::wstring, Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>> m_textures; // テクスチャ
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_whiteTexture; // 真っ白なダミーテクスチャ
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_whiteTexture; // 白いダミーテクスチャ
 };

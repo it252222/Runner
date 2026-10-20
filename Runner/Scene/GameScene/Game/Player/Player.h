@@ -1,6 +1,5 @@
 ﻿#pragma once
 #include "GameContext.h"
-#include "../Torch.h"
 #include "../Stage/Stage.h"
 #include "../Inventory.h"
 #include "../LootObject/Item.h"
@@ -12,11 +11,15 @@
 #include <DirectXMath.h>
 #include <DirectXCollision.h>
 
-class Player : public ComponentOwner
+#include "../GameEngine/Engine/Component/GameObject.h"
+
+/**
+ * @brief プレイヤーキャラクターを管理するクラス
+ */
+class Player : public GameObject
 {
 private:
     // 定数パラメーター
-
     static constexpr float GRAVITY = 15.0f;            // 重力
     static constexpr float JUMP_SPEED = 6.0f;          // ジャンプ力
     static constexpr float INTERACT_DISTANCE = 3.0f;   // アイテムを拾える距離
@@ -34,16 +37,22 @@ private:
 
 public:
     Player();
-
     ~Player();
 
+    /** @brief プレイヤーの初期化 */
     void Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos, float startYaw = 0.0f);
 
+    /** @brief プレイヤーの更新 */
     void Update(GameContext& gameContext, const Stage* stage);
 
+    /** @brief プレイヤーの描画 */
     void Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, bool showHitboxes = false);
 
     Inventory& GetInventory()
+    {
+        return m_inventory;
+    }
+    const Inventory& GetInventory() const
     {
         return m_inventory;
     }
@@ -53,14 +62,11 @@ public:
         return m_isInventoryOpen;
     }
 
+    // プレイヤーの現在位置を取得（GameObjectのGetPositionを利用）
     DirectX::XMFLOAT3 GetPosition() const
     {
-        return m_position;
-    }
-
-    Torch* GetTorch() const
-    {
-        return m_torch.get();
+        auto pos = GameObject::GetPosition();
+        return DirectX::XMFLOAT3(pos.x, pos.y, pos.z);
     }
 
     Camera* GetCamera() const
@@ -72,19 +78,18 @@ public:
     {
         return m_isDead;
     }
-
     bool GetIsDying() const
     {
         return m_isDying;
     }
 
+    /** @brief 敵に捕まった際の死亡演出を開始する */
     void CatchByEnemy(DirectX::XMFLOAT3 enemyFacePos);
 
     bool CanInteract() const
     {
         return m_canInteract;
     }
-
     DirectX::XMFLOAT3 GetInteractTargetPos() const
     {
         return m_interactTargetPos;
@@ -94,21 +99,26 @@ public:
     {
         return m_stamina / MAX_STAMINA;
     }
-
     bool GetIsExhausted() const
     {
         return m_isExhausted;
     }
 
-    const Inventory& GetInventory() const
+    // 敵がダッシュ音を検知するための状態取得
+    bool GetIsDashing() const
     {
-        return m_inventory;
+        return m_isDashing;
+    }
+
+    void SetPosition(const DirectX::SimpleMath::Vector3& pos) override
+    {
+        GameObject::SetPosition(pos);
     }
 
     void SetPosition(const DirectX::XMFLOAT3& pos)
     {
-        m_position = pos;
-    };
+        GameObject::SetPosition(DirectX::SimpleMath::Vector3(pos.x, pos.y, pos.z));
+    }
 
     // エフェクトへのアクセサ
     EffectManager* GetEffectManager() const
@@ -117,14 +127,11 @@ public:
     }
 
 private:
-    // 内部変数
-    DirectX::XMFLOAT3 m_position;
     DirectX::XMFLOAT3 m_velocity;
     float m_height;
     float m_radius;
 
     std::unique_ptr<Camera> m_camera;
-    std::unique_ptr<Torch> m_torch;
     Inventory m_inventory;
     bool m_isInventoryOpen = false;
     bool m_prevTabState = false;
@@ -148,6 +155,5 @@ private:
     bool m_isExhausted;
 
     std::unique_ptr<DirectX::GeometricPrimitive> m_debugSphere;
-
     PlayerAnimator m_animator;
 };

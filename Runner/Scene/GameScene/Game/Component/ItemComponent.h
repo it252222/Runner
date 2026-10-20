@@ -7,10 +7,13 @@
 #include "Scene/GameScene/Game/Effect/EffectManager.h"
 #include "../../../../AudioManager.h"
 
-// アイテムのデータと拾われたときの振る舞いを管理するコンポーネント
 class ItemComponent : public IComponent
 {
 public:
+    // 定数定義
+    static constexpr size_t NAME_BUFFER_SIZE = 64;
+    static constexpr float PICKUP_SE_VOLUME = 0.5f;
+
     const char* GetTypeName() const override
     {
         return "Item";
@@ -19,8 +22,10 @@ public:
     bool DrawInspector() override
     {
         bool changed = false;
-        char buf[64];
+        char buf[NAME_BUFFER_SIZE];
         strcpy_s(buf, sizeof(buf), itemName.c_str());
+
+        // アイテムの種類名を入力するUI
         if (ImGui::InputText("Item Type", buf, sizeof(buf)))
         {
             itemName = buf;
@@ -31,15 +36,18 @@ public:
 
     /**
      * @brief プレイヤーがアイテムを拾ったときの処理
+     * 
      * @param inventory 格納先のインベントリ
      * @param effectManager エフェクトを発生させるためのマネージャー
      * @param worldPos アイテムが存在していたワールド座標
+     * 
      * @return インベントリへの追加に成功したらtrue
      */
     bool OnPickedUp(Inventory& inventory, EffectManager* effectManager, const DirectX::SimpleMath::Vector3& worldPos)
     {
         bool added = false;
 
+        // 名前文字列に応じた専用のアイテムインスタンスを生成してインベントリに追加
         if (itemName == "Golden Bar")
         {
             added = inventory.AutoAddItem(std::make_shared<GoldenBarItem>());
@@ -53,18 +61,15 @@ public:
             added = inventory.AutoAddItem(std::make_shared<FuseItem>());
         }
 
+        // アイテムの取得に成功した場合の演出
         if (added)
         {
-            // 取得時のサウンドを再生
-            AudioManager::GetInstance().PlaySE(L"Resources/Sounds/GetItem.wav", 0.5f);
+            AudioManager::GetInstance().PlaySE(L"Resources/Sounds/GetItem.wav", PICKUP_SE_VOLUME);
 
-            // ツールを使ったアイテム取得エフェクトの発生！
             if (effectManager)
             {
-                // 金塊の色を指定して、Sparkleプリセットで弾けさせる
-                DirectX::SimpleMath::Color goldColor(1.0f, 0.85f, 0.2f, 1.0f);
-
-                // worldPosを基準にエフェクトを再生
+                // 金塊をイメージしたカラーでスパークルエフェクトを再生
+                const DirectX::SimpleMath::Color goldColor(1.0f, 0.85f, 0.2f, 1.0f);
                 effectManager->PlayEffect(worldPos, EffectPresets::Sparkle, goldColor);
             }
         }

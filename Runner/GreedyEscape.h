@@ -17,6 +17,7 @@
 #include <Mouse.h>
 #include <CommonStates.h>
 
+// ゲームアプリケーションのメインクラス
 class GreedyEscape : public IGameApp
 {
 public:
@@ -31,11 +32,9 @@ public:
     void OnDeviceRestored() override;
     void OnWindowSizeChanged(int width, int height) override;
 
-    // 空のオブジェクトの生成
     void CreateEmptyObject() override;
     void SpawnPrefabInScene(const std::string& prefabName) override;
 
-    // エンジンからエディタカメラの行列を受け取る関数
     void SetOverrideCamera(DirectX::XMMATRIX view, DirectX::XMMATRIX projection) override;
     void ClearOverrideCamera() override;
 
@@ -49,8 +48,8 @@ public:
     void ChangeScene(int sceneId) override
     {
         SceneId id = static_cast<SceneId>(sceneId);
-        m_currentSceneId = id; // 現在のシーンを記憶
-        this->ChangeScene(id); // 下の固有関数を呼ぶ
+        m_currentSceneId = id;
+        this->ChangeScene(id);
     }
 
     void ReloadCurrentScene() override
@@ -60,24 +59,22 @@ public:
 
     void ChangeScene(SceneId id);
     std::vector<SelectedObjectInfo> GetHierarchyObjects() const;
-
     std::vector<SelectedObjectInfo> GetHierarchyObjects() override;
 
 private:
     void CreateDeviceDependentResources();
     void CreateWindowSizeDependentResources();
 
-    DX::DeviceResources* m_deviceResources = nullptr;
-    DX::StepTimer* m_timer = nullptr;
-    SceneId m_currentSceneId = SceneId::TitleScene;
+    DX::DeviceResources* m_deviceResources = nullptr; // デバイスリソースポインタ
+    DX::StepTimer* m_timer = nullptr;                 // タイマーポインタ
+    SceneId m_currentSceneId = SceneId::TitleScene;   // 現在のシーンID
 
-    std::unique_ptr<DirectX::CommonStates> m_states;
-    std::unique_ptr<Imase::DebugRenderer> m_debugRenderer;
-    std::optional<GameContext> m_gameContext;
-    Imase::SceneManager<SceneId, GameContext> m_sceneManager;
+    std::unique_ptr<DirectX::CommonStates> m_states;          // コモンステート
+    std::unique_ptr<Imase::DebugRenderer> m_debugRenderer;    // デバッグレンダラー
+    std::optional<GameContext> m_gameContext;                 // ゲームコンテキスト
+    Imase::SceneManager<SceneId, GameContext> m_sceneManager; // シーンマネージャー
 
-    // ★追加: エディタカメラ上書き用の変数
-    bool m_useOverrideCamera = false;
-    DirectX::XMMATRIX m_overrideView;
-    DirectX::XMMATRIX m_overrideProjection;
+    bool m_useOverrideCamera = false;       // カメラ上書き使用フラグ
+    DirectX::XMMATRIX m_overrideView;       // 上書きビュー行列
+    DirectX::XMMATRIX m_overrideProjection; // 上書きプロジェクション行列
 };

@@ -6,24 +6,66 @@
 #pragma comment(lib, "d3dcompiler.lib")
 
 #include <windows.h>
-#include "Engine/System/ResourceManager.h" 
+#include "Engine/System/ResourceManager.h"
 
+namespace
+{
+    // 文字列バッファの最大長
+    constexpr size_t MAX_PATH_BUFFER_SIZE = 256;
+
+    // スライダーのステップ幅
+    constexpr float SCALE_DRAG_STEP = 0.05f;
+
+    // シェーダーファイルのパス
+    const wchar_t* VS_SHADER_PATH = L"Resources/Shaders/ObjectVS.cso";
+    const wchar_t* PS_SHADER_PATH = L"Resources/Shaders/ObjectPS.cso";
+
+    // モデルディレクトリのデフォルトパス
+    const wchar_t* MODEL_DIRECTORY = L"Resources/Models";
+
+    // マテリアルのデフォルト値
+    constexpr float DEFAULT_METALLIC = 0.4f;
+    constexpr float DEFAULT_SMOOTHNESS = 0.3f;
+    constexpr float DEFAULT_LIGHT_INTENSITY = 1.0f;
+}
+
+/*
+ * @brief UTF-8のstd::stringをWindows用のワイド文字列（std::wstring）に変換するヘルパー関数
+ *
+ * @param str 変換元のUTF-8文字列
+ *
+ * @return 変換後のワイド文字列
+ */
 inline std::wstring ToWString(const std::string& str)
 {
-    if (str.empty()) return std::wstring();
+    // 空文字の場合は空のワイド文字列を返す
+    if (str.empty())
+        return std::wstring();
+
+    // 変換後のワイド文字列の長さを取得する
     int size_needed = MultiByteToWideChar(CP_UTF8, 0, &str[0], (int)str.size(), NULL, 0);
+    // 必要な長さでバッファを確保
     std::wstring wstrTo(size_needed, 0);
+    // 実際に変換してバッファに書き込む
     MultiByteToWideChar(CP_UTF8, 0, &str[0], (int)str.size(), &wstrTo[0], size_needed);
+
     return wstrTo;
 }
 
+/*
+ * @brief インスペクタ（UI）にメッシュレンダラーの設定を描画する
+ *
+ * @return パラメータが変更された場合はtrue
+ */
 bool MeshRendererComponent::DrawInspector()
 {
     bool changed = false;
 
-    changed |= ImGui::DragFloat3("Scale", &scale.x, 0.05f);
+    // スケールを調整するドラッグUI
+    changed |= ImGui::DragFloat3("Scale", &scale.x, SCALE_DRAG_STEP);
 
-    char modelBuf[256];
+    // モデルファイルパスを入力するテキストボックス
+    char modelBuf[MAX_PATH_BUFFER_SIZE];
     strcpy_s(modelBuf, sizeof(modelBuf), modelPath.c_str());
     if (ImGui::InputText("Model Path", modelBuf, sizeof(modelBuf)))
     {
@@ -31,7 +73,8 @@ bool MeshRendererComponent::DrawInspector()
         changed = true;
     }
 
-    char texBuf[256];
+    // テクスチャファイルパスを入力するテキストボックス
+    char texBuf[MAX_PATH_BUFFER_SIZE];
     strcpy_s(texBuf, sizeof(texBuf), texturePath.c_str());
     if (ImGui::InputText("Texture Path", texBuf, sizeof(texBuf)))
     {
@@ -39,181 +82,299 @@ bool MeshRendererComponent::DrawInspector()
         changed = true;
     }
 
+    // 文字列を変更しただけではロードされないため、明示的に再ロードを促すボタンを配置
     if (ImGui::Button("Apply Model (Requires Reload)"))
     {
+        // フラグを立てて、次回のRender呼び出し時にロード処理を走らせる
         m_needsLoad = true;
     }
 
     return changed;
 }
 
+/*
+ * @brief モデルとテクスチャ、シェーダーなどのリソースをメモリにロードする
+ *
+ * @param context ゲームコンテキスト（デバイスの取得などに使用）
+ * @param model モデルファイルのパス
+ * @param texture テクスチャファイルのパス
+ *
+ * @return なし
+ */
 void MeshRendererComponent::LoadModel(GameContext& context, const std::string& model, const std::string& texture)
 {
+    // パスをコンポーネントに保存し、ロード状態を未完了にリセット
     modelPath = model;
     texturePath = texture;
     m_isLoaded = false;
 
+    // Direct3Dデバイスを取得
     auto device = context.deviceResources.GetD3DDevice();
-    DirectX::EffectFactory fx(device);
-    fx.SetDirectory(L"Resources/Models");
 
+    // DirectXTKのエフェクトファクトリを作成し、テクスチャ検索ディレクトリを設定
+    DirectX::EffectFactory fx(device);
+    fx.SetDirectory(MODEL_DIRECTORY);
+
+    // パス文字列をワイド文字列に変換（Windows API向け）
     std::wstring wModelPath = ToWString(modelPath);
     std::wstring wTexPath = ToWString(texturePath);
 
+    // リソースマネージャーのシングルトンを取得
     auto& rm = ResourceManager::GetInstance();
 
+    // 拡張子からCMOファイルかどうかを判定
     bool isCMO = (modelPath.find(".cmo") != std::string::npos);
     if (isCMO)
     {
+        // CMO用の専用読み込み関数を使ってモデルを取得
         m_model = rm.GetModelCMO(device, wModelPath.c_str(), fx);
     }
     else
     {
+        // SDKMESHなどの一般的なモデルを取得
         m_model = rm.GetModel(device, wModelPath.c_str(), fx);
     }
 
+    // 以前のテクスチャを解放
     m_texture.Reset();
+    // テクスチャパスが指定されている場合
     if (!texturePath.empty())
     {
+        // DDSテクスチャかどうかを判定して読み込み先を分ける
         if (texturePath.find(".dds") != std::string::npos)
             m_texture = rm.GetTextureDDS(device, wTexPath.c_str());
         else
             m_texture = rm.GetTexture(device, wTexPath.c_str());
     }
 
+    // カスタムシェーダーの読み込み用オブジェクト
     Microsoft::WRL::ComPtr<ID3DBlob> vsBlob, psBlob;
-    HRESULT hrVS = D3DReadFileToBlob(L"Resources/Shaders/ObjectVS.cso", vsBlob.GetAddressOf());
+
+    // 頂点シェーダー（VS）の読み込みと作成
+    HRESULT hrVS = D3DReadFileToBlob(VS_SHADER_PATH, vsBlob.GetAddressOf());
     if (SUCCEEDED(hrVS))
-        device->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr,
-            m_vertexShader.ReleaseAndGetAddressOf());
-
-    HRESULT hrPS = D3DReadFileToBlob(L"Resources/Shaders/ObjectPS.cso", psBlob.GetAddressOf());
-    if (SUCCEEDED(hrPS))
-        device->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr,
-            m_pixelShader.ReleaseAndGetAddressOf());
-
-    if (SUCCEEDED(hrVS) && m_model)
     {
-        const D3D11_INPUT_ELEMENT_DESC manualLayout[] = {
-            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-            {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-            {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-            {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-            {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0} };
-        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
-            m_inputLayout.ReleaseAndGetAddressOf());
+        device->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr,
+                                   m_vertexShader.ReleaseAndGetAddressOf());
     }
 
+    // ピクセルシェーダー（PS）の読み込みと作成
+    HRESULT hrPS = D3DReadFileToBlob(PS_SHADER_PATH, psBlob.GetAddressOf());
+    if (SUCCEEDED(hrPS))
+    {
+        device->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr,
+                                  m_pixelShader.ReleaseAndGetAddressOf());
+    }
+
+    // シェーダーとモデルが正常に存在する場合、頂点のレイアウトを作成する
+    if (SUCCEEDED(hrVS) && m_model)
+    {
+        // シェーダーが期待する頂点データの配列構成を定義
+        const D3D11_INPUT_ELEMENT_DESC manualLayout[] = {
+            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
+             0},
+            {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
+             0},
+            {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0}};
+
+        // デバイスにインプットレイアウトを作成
+        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
+                                  m_inputLayout.ReleaseAndGetAddressOf());
+    }
+
+    // シェーダーに値を送るための定数バッファを作成
     D3D11_BUFFER_DESC desc = {};
     desc.Usage = D3D11_USAGE_DEFAULT;
     desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+
+    // トランスフォーム用バッファ
     desc.ByteWidth = sizeof(TransformBufferData);
     device->CreateBuffer(&desc, nullptr, m_transformBuffer.ReleaseAndGetAddressOf());
+
+    // ライト用バッファ
     desc.ByteWidth = sizeof(LightBufferData);
     device->CreateBuffer(&desc, nullptr, m_lightBuffer.ReleaseAndGetAddressOf());
+
+    // マテリアル用バッファ
     desc.ByteWidth = sizeof(MaterialBuffer);
     device->CreateBuffer(&desc, nullptr, m_materialBuffer.ReleaseAndGetAddressOf());
 
+    // ロード完了フラグを立てる
     m_isLoaded = true;
 }
 
-void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
-    float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
-    DirectX::CXMMATRIX proj, GameObject* owner, bool showHitboxes)
+/*
+ * @brief 毎フレーム呼ばれる、実際の3Dモデル描画処理
+ *
+ * @param context ゲームコンテキスト
+ * @param torchPos 松明のワールド座標
+ * @param torchColor 松明の色
+ * @param torchRange 松明の届く範囲
+ * @param cameraPos カメラのワールド座標
+ * @param view ビュー行列
+ * @param proj プロジェクション行列
+ * @param owner 所有しているゲームオブジェクト
+ * @param showHitboxes デバッグ用のヒットボックス表示フラグ
+ *
+ * @return なし
+ */
+void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos,
+                                   const DirectX::XMFLOAT3& torchColor, float torchRange,
+                                   const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
+                                   GameObject* owner, bool showHitboxes)
 {
+    // UIからの変更等で再ロードが必要な場合はロード処理を実行
     if (m_needsLoad)
     {
         LoadModel(context, modelPath, texturePath);
         m_needsLoad = false;
     }
 
+    // ロードが完了していない、またはオーナーが存在しない場合は描画をスキップ
     if (!m_isLoaded || !m_model || !owner)
         return;
 
+    // 描画用のデバイスコンテキストを取得
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
 
+    // オーナーオブジェクトからワールド座標と回転を取得
     DirectX::SimpleMath::Vector3 pos = owner->GetPosition();
     DirectX::SimpleMath::Vector3 rot = owner->GetRotation();
 
+    // スケール、回転、平行移動の行列を生成し、ワールド変換行列を作成する
     auto scaleMat = DirectX::SimpleMath::Matrix::CreateScale(scale);
     auto rotMat = DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(rot.y, rot.x, rot.z);
     auto posMat = DirectX::SimpleMath::Matrix::CreateTranslation(pos);
     DirectX::SimpleMath::Matrix world = scaleMat * rotMat * posMat;
 
+    // ファイルフォーマットやテクスチャの有無を判定
     bool isCMO = (modelPath.find(".cmo") != std::string::npos);
     bool hasTexture = !texturePath.empty();
 
+    // CMOモデルで、テクスチャが指定されていない場合（棚やドアなど）
     if (isCMO && !hasTexture)
     {
-        // ★テクスチャのない棚は、マテリアル色を引き継いだ上で透けを防止して描画！
-        m_model->Draw(deviceContext, context.commonStates, world, view, proj, false, [&]()
-            {
-                deviceContext->RSSetState(context.commonStates.CullNone());
-            });
+        // ★テクスチャのない棚やドアなどは、マテリアル色を引き継いだ上で透けを防止して標準機能で描画する！
+        m_model->Draw(deviceContext, context.commonStates, world, view, proj, false,
+                      [&]()
+                      {
+                          // バックフェイスカリングを行わない（裏面も描画して透けを防ぐ）
+                          deviceContext->RSSetState(context.commonStates.CullNone());
+                      });
     }
+    // テクスチャがあるモデルの場合（金塊など）
     else
     {
-        // ★テクスチャのある金塊などはカスタムシェーダーで描画！
+        // ★テクスチャのあるオブジェクトは、光沢などを計算するカスタムシェーダーで描画する！
+
+        // トランスフォーム行列をシェーダー向けに転置してバッファへ更新
         TransformBufferData tb;
         tb.world = DirectX::XMMatrixTranspose(world);
         tb.view = DirectX::XMMatrixTranspose(view);
         tb.projection = DirectX::XMMatrixTranspose(proj);
         deviceContext->UpdateSubresource(m_transformBuffer.Get(), 0, nullptr, &tb, 0, 0);
 
+        // ライト情報をバッファへ更新
         LightBufferData lb = context.currentLightData;
         deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &lb, 0, 0);
 
+        // マテリアルパラメータ（金属感や滑らかさ）をバッファへ更新
         MaterialBuffer mat;
-        mat.metallic = 0.4f;
-        mat.smoothness = 0.3f;
-        mat.lightIntensity = 1.0f;
+        mat.metallic = DEFAULT_METALLIC;
+        mat.smoothness = DEFAULT_SMOOTHNESS;
+        mat.lightIntensity = DEFAULT_LIGHT_INTENSITY;
         deviceContext->UpdateSubresource(m_materialBuffer.Get(), 0, nullptr, &mat, 0, 0);
 
-        m_model->Draw(deviceContext, context.commonStates, world, view, proj, false,
+        // カスタム描画パイプラインを使用してモデルを描画
+        m_model->Draw(
+            deviceContext, context.commonStates, world, view, proj, false,
             [&]()
             {
-                deviceContext->RSSetState(context.commonStates.CullNone()); // 透け防止
+                // バックフェイスカリングを行わない（透け防止）
+                deviceContext->RSSetState(context.commonStates.CullNone());
 
+                // 使用するテクスチャを決定（未ロードの場合はダミーの真っ白なテクスチャを使用）
                 auto& rm = ResourceManager::GetInstance();
-                ID3D11ShaderResourceView* texToUse = m_texture ? m_texture.Get() : rm.GetWhiteTexture(context.deviceResources.GetD3DDevice()).Get();
+                ID3D11ShaderResourceView* texToUse =
+                    m_texture ? m_texture.Get() : rm.GetWhiteTexture(context.deviceResources.GetD3DDevice()).Get();
+
+                // ピクセルシェーダーにテクスチャをセット
                 deviceContext->PSSetShaderResources(0, 1, &texToUse);
 
+                // テクスチャサンプラーをリニア（滑らかな補間）に設定
                 auto sampler = context.commonStates.LinearWrap();
                 deviceContext->PSSetSamplers(0, 1, &sampler);
 
-                if (m_vertexShader) deviceContext->VSSetShader(m_vertexShader.Get(), nullptr, 0);
-                if (m_pixelShader) deviceContext->PSSetShader(m_pixelShader.Get(), nullptr, 0);
-                if (m_inputLayout) deviceContext->IASetInputLayout(m_inputLayout.Get());
+                // カスタムの頂点・ピクセルシェーダーを適用
+                if (m_vertexShader)
+                    deviceContext->VSSetShader(m_vertexShader.Get(), nullptr, 0);
+                if (m_pixelShader)
+                    deviceContext->PSSetShader(m_pixelShader.Get(), nullptr, 0);
 
-                ID3D11Buffer* buffers[] = { m_transformBuffer.Get(), m_lightBuffer.Get(), m_materialBuffer.Get() };
+                // 頂点の入力レイアウトを適用
+                if (m_inputLayout)
+                    deviceContext->IASetInputLayout(m_inputLayout.Get());
+
+                // 各定数バッファをシェーダーにバインドする
+                ID3D11Buffer* buffers[] = {m_transformBuffer.Get(), m_lightBuffer.Get(), m_materialBuffer.Get()};
                 deviceContext->VSSetConstantBuffers(0, 3, buffers);
                 deviceContext->PSSetConstantBuffers(0, 3, buffers);
             });
     }
 }
 
+/*
+ * @brief 現在のコンポーネントの状態をJSONに書き出して保存する
+ *
+ * @return 構築されたJSONオブジェクト
+ */
 nlohmann::json MeshRendererComponent::SaveToJson() const
 {
     nlohmann::json j;
     j["type"] = GetTypeName();
+
+    // パス文字列を保存
     j["modelPath"] = modelPath;
     j["texturePath"] = texturePath;
-    j["scale"] = { scale.x, scale.y, scale.z };
+
+    // スケールベクトルを配列形式で保存
+    j["scale"] = {scale.x, scale.y, scale.z};
+
     return j;
 }
 
+/*
+ * @brief JSONデータからコンポーネントの状態を復元する
+ *
+ * @param j 読み込む対象のJSONデータ
+ *
+ * @return なし
+ */
 void MeshRendererComponent::LoadFromJson(const nlohmann::json& j)
 {
+    // パス文字列を復元（存在しない場合は空文字）
     modelPath = j.value("modelPath", "");
     texturePath = j.value("texturePath", "");
+
+    // スケールを安全にチェックして復元
     if (j.contains("scale") && j["scale"].is_array() && j["scale"].size() == 3)
     {
         scale = DirectX::SimpleMath::Vector3(j["scale"][0], j["scale"][1], j["scale"][2]);
     }
 }
 
+/*
+ * @brief インスタンス化の完了時に呼ばれるコールバック
+ *
+ * @param context ゲームコンテキスト
+ *
+ * @return なし
+ */
 void MeshRendererComponent::OnInstantiated(GameContext& context)
 {
+    // モデルパスが設定されている場合、初回ロード処理を実行する
     if (!modelPath.empty())
     {
         LoadModel(context, modelPath, texturePath);

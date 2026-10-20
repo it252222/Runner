@@ -1,8 +1,4 @@
-﻿//
-// GreedyEscape.cpp
-//
-
-#include "pch.h"
+﻿#include "pch.h"
 #include "GreedyEscape.h"
 
 #include "Scene/GameScene/Game/GameManager.h"
@@ -11,41 +7,30 @@
 #include "Scene/GameScene/GameScene.h"
 #include "Scene/ResultScene/ResulutScene.h"
 #include "Scene/StageEditor/StageEditorScene.h"
-#include "Scene/SceneB/SceneB.h"
 #include "InputManager.h"
 #include "Scene/GameScene/Game/Component/ItemComponent.h"
 
 using namespace DirectX;
 using Microsoft::WRL::ComPtr;
 
-// コンストラクタの名前が壊れていたのを直しました
-GreedyEscape::GreedyEscape() noexcept(false) : m_states{}, m_debugRenderer{}
+GreedyEscape::GreedyEscape() noexcept(false)
+    : m_states{}, m_debugRenderer{}, m_overrideView(XMMatrixIdentity()), m_overrideProjection(XMMatrixIdentity())
 {
 }
 
-/*
- * @brief エンジンからリソースを受け取って初期化する
- *
+/**
+ * @brief 初期化処理
+ * 
  * @param deviceResources デバイスリソース
- * @param timer タイマー
- *
- * @return なし
+ * @param timer ステップタイマー
  */
 void GreedyEscape::Initialize(DX::DeviceResources* deviceResources, DX::StepTimer* timer)
 {
-    // エンジンからリソースを受け取る
     m_deviceResources = deviceResources;
     m_timer = timer;
 
     CreateDeviceDependentResources();
     CreateWindowSizeDependentResources();
-
-    // TODO: Change the timer settings if you want something other than the default variable timestep mode.
-    // e.g. for 60 FPS fixed timestep update logic, call:
-    /*
-    m_timer->SetFixedTimeStep(true);
-    m_timer->SetTargetElapsedSeconds(1.0 / 60);
-    */
 
     // シーンの登録
     m_sceneManager.RegisterScene<BaseScene>(SceneId::BaseScene);
@@ -53,7 +38,6 @@ void GreedyEscape::Initialize(DX::DeviceResources* deviceResources, DX::StepTime
     m_sceneManager.RegisterScene<GamesScene>(SceneId::GamesScene);
     m_sceneManager.RegisterScene<ResulutScene>(SceneId::ResultScene);
     m_sceneManager.RegisterScene<StageEditorScene>(SceneId::StageEditorScene);
-    m_sceneManager.RegisterScene<SceneB>(SceneId::SceneB);
 
     // ゲームコンテキストの設定
     m_gameContext.emplace(*m_timer, *m_deviceResources, *m_states, *m_debugRenderer);
@@ -64,23 +48,19 @@ void GreedyEscape::Initialize(DX::DeviceResources* deviceResources, DX::StepTime
     PrefabManager::GetInstance().RegisterComponent("Item", []() { return std::make_unique<ItemComponent>(); });
 }
 
-#pragma region Frame Update
-/*
- * @brief ゲームの更新処理
- *
- * @return なし
+/**
+ * @brief 更新処理
  */
+#pragma region Frame Update
 void GreedyEscape::Update()
 {
     float elapsedTime = float(m_timer->GetElapsedSeconds());
-
-    // TODO: Add your game logic here.
     elapsedTime;
 
-    // キーボードトラッカーの更新
+    // キーボード状態の取得
     auto keyboard = InputManager::GetInstance().GetKeyboardState();
 
-    // マウスボタントラッカーの更新
+    // マウス状態の取得
     auto mouse = InputManager::GetInstance().GetMouseState();
 
     // シーンマネージャーの更新
@@ -88,15 +68,12 @@ void GreedyEscape::Update()
 }
 #pragma endregion
 
-#pragma region Frame Render
-/*
- * @brief ゲームの描画処理
- *
- * @return なし
+/**
+ * @brief 描画処理
  */
+#pragma region Frame Render
 void GreedyEscape::Render()
 {
-    // Don't try to render anything before the first Update.
     if (m_timer->GetFrameCount() == 0)
     {
         return;
@@ -105,58 +82,43 @@ void GreedyEscape::Render()
     m_deviceResources->PIXBeginEvent(L"Render");
     auto context = m_deviceResources->GetD3DDeviceContext();
 
-    // TODO: Add your rendering code here.
     context;
 
-    // シーンを描画する直前に、エディタカメラの視点を適用する
     if (m_useOverrideCamera)
     {
-        // ※注意: もし GameContext に SetCamera などの関数があればここで呼び出します
-        // 例: m_gameContext->SetCamera(m_overrideView, m_overrideProjection);
     }
     else
     {
-        // ゲーム本来のカメラに戻す処理がここに入ります
     }
 
     // シーンマネージャーの描画
     m_sceneManager.Render(*m_gameContext);
 
-    // デバッグ関連の文字列などを描画
+    // デバッグレンダラーの描画
     m_debugRenderer->Render(context, m_states.get());
 
     m_deviceResources->PIXEndEvent();
 }
 #pragma endregion
 
-#pragma region Direct3D Resources
-/*
- * @brief Direct3Dリソースの作成
- *
- * @return なし
+/**
+ * @brief デバイス依存リソースの作成
  */
+#pragma region Direct3D Resources
 void GreedyEscape::CreateDeviceDependentResources()
 {
     auto device = m_deviceResources->GetD3DDevice();
     auto context = m_deviceResources->GetD3DDeviceContext();
 
-    // TODO: Initialize device dependent objects here (independent of window size).
-
-    // デバッグ用の描画セットの作成
     m_debugRenderer = std::make_unique<Imase::DebugRenderer>(device, context, L"Resources/Font/SegoeUI_18.spritefont");
-
-    // コモンステートの作成
     m_states = std::make_unique<CommonStates>(device);
 }
 
-/*
- * @brief ウィンドウサイズに依存するリソースの作成
- *
- * @return なし
+/**
+ * @brief ウィンドウサイズ依存リソースの作成
  */
 void GreedyEscape::CreateWindowSizeDependentResources()
 {
-    // TODO: Initialize windows-size dependent objects here.
     if (!m_gameContext)
     {
         return;
@@ -164,14 +126,11 @@ void GreedyEscape::CreateWindowSizeDependentResources()
     m_sceneManager.OnWindowSizeChanged(*m_gameContext);
 }
 
-/*
- * @brief デバイスが失われた際の処理
- *
- * @return なし
+/**
+ * @brief デバイスロスト時の処理
  */
 void GreedyEscape::OnDeviceLost()
 {
-    // TODO: Add Direct3D resource cleanup here.
     if (m_gameContext)
     {
         m_sceneManager.OnDeviceLost(*m_gameContext);
@@ -181,10 +140,8 @@ void GreedyEscape::OnDeviceLost()
     m_states.reset();
 }
 
-/*
- * @brief デバイスが復元された際の処理
- *
- * @return なし
+/**
+ * @brief デバイス復元時の処理
  */
 void GreedyEscape::OnDeviceRestored()
 {
@@ -197,58 +154,54 @@ void GreedyEscape::OnDeviceRestored()
     }
 }
 
-/*
- * @brief ウィンドウサイズが変更された際の処理
- *
- * @param width 新しいウィンドウ幅
- * @param height 新しいウィンドウ高さ
- *
- * @return なし
+/**
+ * @brief ウィンドウサイズ変更時の処理
+ * 
+ * @param width 幅
+ * @param height 高さ
  */
 void GreedyEscape::OnWindowSizeChanged(int width, int height)
 {
     width;
     height;
-    // TODO: Game window is being resized.
     CreateWindowSizeDependentResources();
 }
 
-/*
-* @brief 空のオブジェクトを生成する
-* 
-* @return 無し
-*/
+/**
+ * @brief 空のオブジェクトを生成する
+ */
 void GreedyEscape::CreateEmptyObject()
 {
-    // GameManager が生きていれば、実際の生成処理を依頼する
     if (GameManager::GetInstance())
     {
         GameManager::GetInstance()->CreateEmptyObject();
     }
 }
 
+/**
+ * @brief プレハブをシーンにスポーンする
+ * @param prefabName プレハブ名
+ */
 void GreedyEscape::SpawnPrefabInScene(const std::string& prefabName)
 {
     GameManager::GetInstance()->SpawnPrefabInScene(prefabName);
 }
 
-/*
+/**
  * @brief シーンを切り替える
- *
- * @param id 切り替えるシーンのID
- *
- * @return なし
+ * 
+ * @param id シーンID
  */
 void GreedyEscape::ChangeScene(SceneId id)
 {
     m_sceneManager.RequestSwitch(id);
 }
 
-/*
-* @brief オブジェクトのヒエラルキーを渡す
-* 
-* @return ヒエラルキー
-*/
+/**
+ * @brief ヒエラルキーオブジェクトを取得する
+ * 
+ * @return 選択オブジェクト情報のベクター
+ */
 std::vector<SelectedObjectInfo> GreedyEscape::GetHierarchyObjects() const
 {
     if (auto* gm = GameManager::GetInstance())
@@ -257,6 +210,11 @@ std::vector<SelectedObjectInfo> GreedyEscape::GetHierarchyObjects() const
     }
     return {};
 }
+
+/**
+ * @brief ヒエラルキーオブジェクトを取得する
+ * @return 選択オブジェクト情報のベクター
+ */
 std::vector<SelectedObjectInfo> GreedyEscape::GetHierarchyObjects()
 {
     if (auto* gm = GameManager::GetInstance())
@@ -265,7 +223,12 @@ std::vector<SelectedObjectInfo> GreedyEscape::GetHierarchyObjects()
 }
 #pragma endregion
 
-// エンジンからカメラ上書き命令を受け取る関数の実装
+/**
+ * @brief 上書きカメラを設定する
+ * 
+ * @param view ビュー行列
+ * @param projection プロジェクション行列
+ */
 void GreedyEscape::SetOverrideCamera(DirectX::XMMATRIX view, DirectX::XMMATRIX projection)
 {
     m_useOverrideCamera = true;
@@ -278,13 +241,15 @@ void GreedyEscape::SetOverrideCamera(DirectX::XMMATRIX view, DirectX::XMMATRIX p
         m_gameContext->overrideView = view;
         m_gameContext->overrideProj = projection;
 
-        // 逆行列から座標計算
         DirectX::XMVECTOR det;
         DirectX::XMMATRIX invView = DirectX::XMMatrixInverse(&det, view);
         DirectX::XMStoreFloat3(&m_gameContext->overridePos, invView.r[3]);
     }
 }
 
+/**
+ * @brief 上書きカメラを解除する
+ */
 void GreedyEscape::ClearOverrideCamera()
 {
     m_useOverrideCamera = false;

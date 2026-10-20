@@ -4,31 +4,24 @@
 #include <memory>
 #include <DirectXMath.h>
 #include <SimpleMath.h>
+#include <nlohmann/json.hpp>
 #include "../GameEngine/Engine/Component/ComponentOwner.h"
 
 class ICollisionSource;
+class PrefabManager;
 
-/**
- * @brief すべてのゲーム内オブジェクトの共通基底クラス（コンポーネント管理および親子階層構造に対応）
- */
+// すべてのゲーム内オブジェクトの共通基底クラス
 class GameObject : public ComponentOwner, public std::enable_shared_from_this<GameObject>
 {
 public:
-    /**
-     * @brief コンストラクタ
-     * @param name オブジェクトの名前
-     */
+    // コンストラクタ
     GameObject(const std::string& name) : m_name(name)
     {
     }
 
     virtual ~GameObject() = default;
 
-    /**
-     * @brief コンポーネントおよび配下の子オブジェクトの更新処理
-     * @param dt デルタタイム（経過時間）
-     * @param collisionSource 当たり判定のソース
-     */
+    // コンポーネントおよび配下の子オブジェクトの更新処理
     virtual void Update(float dt, const ICollisionSource* collisionSource)
     {
         // 自身のコンポーネントを更新
@@ -44,17 +37,7 @@ public:
         }
     }
 
-    /**
-     * @brief コンポーネントおよび配下の子オブジェクトの描画処理
-     * @param context ゲームコンテキスト
-     * @param torchPos 松明のワールド座標
-     * @param torchColor 松明の光の色
-     * @param torchRange 松明の光の届く距離
-     * @param cameraPos カメラのワールド座標
-     * @param view ビュー行列
-     * @param proj プロジェクション行列
-     * @param showHitboxes ヒットボックスを表示するかどうか
-     */
+    // コンポーネントおよび配下の子オブジェクトの描画処理
     virtual void Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                         float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
                         DirectX::CXMMATRIX proj, bool showHitboxes = false)
@@ -102,53 +85,55 @@ public:
         m_rotation = rot;
     }
 
-    /**
-     * @brief ワールド座標を取得する（親がいる場合は親の座標を加算）
-     * @return ワールド空間での位置
-     */
-    DirectX::SimpleMath::Vector3 GetWorldPosition() const
+    // 親子の移動・回転を合成したワールド変換行列を取得
+    DirectX::SimpleMath::Matrix GetWorldMatrix() const
     {
+        DirectX::SimpleMath::Matrix localMat =
+            DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(m_rotation.y, m_rotation.x, m_rotation.z) *
+            DirectX::SimpleMath::Matrix::CreateTranslation(m_position);
+
         if (m_parent)
         {
-            return m_parent->GetWorldPosition() + m_position;
+            return localMat * m_parent->GetWorldMatrix();
         }
-        return m_position;
+        return localMat;
     }
 
-    /**
-     * @brief 親オブジェクトを取得する
-     * @return 親オブジェクトのポインタ（ルートの場合はnullptr）
-     */
+    // ワールド座標を取得
+    DirectX::SimpleMath::Vector3 GetWorldPosition() const
+    {
+        DirectX::SimpleMath::Matrix worldMat = GetWorldMatrix();
+        return worldMat.Translation();
+    }
+
+    // 親オブジェクトを取得する
     GameObject* GetParent() const
     {
         return m_parent;
     }
 
-    /**
-     * @brief 子オブジェクトのリストを取得する
-     * @return 子オブジェクトのスマートポインタのベクター
-     */
+    // 子オブジェクトのリストを取得する
     const std::vector<std::shared_ptr<GameObject>>& GetChildren() const
     {
         return m_children;
     }
 
-    /**
-     * @brief 子オブジェクトを追加する
-     * @param child 追加する子オブジェクト
-     */
+    // 子オブジェクトを追加する
     void AddChild(std::shared_ptr<GameObject> child)
     {
         if (!child)
             return;
+
+        if (child->m_parent)
+        {
+            child->m_parent->RemoveChild(child.get());
+        }
+
         child->m_parent = this;
         m_children.push_back(child);
     }
 
-    /**
-     * @brief 子オブジェクトを削除（切り離し）する
-     * @param child 削除する子オブジェクトのポインタ
-     */
+    // 子オブジェクトを削除する
     void RemoveChild(GameObject* child)
     {
         for (auto it = m_children.begin(); it != m_children.end(); ++it)
@@ -162,6 +147,15 @@ public:
         }
     }
 
+    // 自身を現在の親から切り離す
+    void DetachFromParent()
+    {
+        if (m_parent)
+        {
+            m_parent->RemoveChild(this);
+        }
+    }
+
     // プレハブ名に関するアクセサ
     const std::string& GetPrefabName() const
     {
@@ -172,6 +166,40 @@ public:
         m_prefabName = prefabName;
     }
 
+    // 自身と子孫オブジェクト・コンポーネントを再帰的にJSONにシリアライズする
+    nlohmann::json SerializeToJson() const
+    {
+        nlohmann::json j;
+        j["name"] = m_name;
+        j["position"] = {m_position.x, m_position.y, m_position.z};
+        j["rotation"] = {m_rotation.y, m_rotation.x, m_rotation.z};
+
+        // コンポーネントの保存
+        nlohmann::json comps = nlohmann::json::array();
+        for (const auto& comp : GetAllComponents())
+        {
+            nlohmann::json cJson = comp->SaveToJson();
+            if (!cJson.empty())
+            {
+                comps.push_back(cJson);
+            }
+        }
+        j["components"] = comps;
+
+        // 子オブジェクトの再帰的保存
+        nlohmann::json childrenArray = nlohmann::json::array();
+        for (const auto& child : m_children)
+        {
+            childrenArray.push_back(child->SerializeToJson());
+        }
+        j["children"] = childrenArray;
+
+        return j;
+    }
+
+    // JSONからオブジェクト階層をデシリアライズする
+    static std::unique_ptr<GameObject> DeserializeFromJson(GameContext& context, const nlohmann::json& j);
+
 protected:
     std::string m_name;                                           // オブジェクト名
     DirectX::SimpleMath::Vector3 m_position = {0.0f, 0.0f, 0.0f}; // ローカル位置
@@ -179,7 +207,6 @@ protected:
 
     std::string m_prefabName; // 元となったプレハブ名
 
-    // 親子関係用ポインタとリスト
     GameObject* m_parent = nullptr;                      // 親オブジェクトへのポインタ
     std::vector<std::shared_ptr<GameObject>> m_children; // 子オブジェクトのリスト
 };

@@ -7,6 +7,8 @@
 #include <vector>
 #include <queue>
 #include <unordered_map>
+#include "../GameEngine/Engine/Component/GameObject.h"
+#include "Scene/GameScene/Game/Component/LightComponent.h"
 
 // 敵の行動状態
 enum class EnemyState
@@ -16,7 +18,10 @@ enum class EnemyState
     Chase       // プレイヤーを追跡
 };
 
-class Enemy : public ComponentOwner // 敵キャラクターのAIおよび制御クラス
+/**
+ * @brief エネミーキャラクターを管理するクラス
+ */
+class Enemy : public GameObject
 {
 private:
     // 定数パラメーター（調整用）
@@ -31,8 +36,13 @@ private:
 public:
     Enemy();
 
+    /** @brief エネミーの初期化 */
     void Initialize(GameContext& context, DirectX::XMFLOAT3 startPos);
+
+    /** @brief エネミーの更新 */
     void Update(GameContext& context, const Stage* stage, const Player* player);
+
+    /** @brief エネミーの描画 */
     void Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, bool showHitboxes = false);
 
     DirectX::XMFLOAT3 GetPosition() const
@@ -58,9 +68,10 @@ private:
     float m_chaseSpeed;           // 追跡時の速度
     float m_radius;               // 当たり判定の半径
 
-    // ★追加: ランダム巡回用のターゲット情報
+    // ランダム巡回用のターゲット情報
     DirectX::XMFLOAT3 m_patrolTarget;
     bool m_hasPatrolTarget;
+    bool m_isInvestigatingSound = false; // 音の調査中フラグ
 
     float m_lookTimer; // 見回し中の経過時間
     float m_baseYaw;   // 見回し開始時の基本の向き
@@ -71,7 +82,7 @@ private:
     std::vector<DirectX::XMFLOAT3> m_currentPath; // 現在の移動経路
 
     // マップ内からランダムな目的地を決定する
-    void ChooseRandomPatrolTarget(const Stage* stage);
+    void ChooseRandomPatrolTarget(const Stage* stage, const Player* player);
 
     std::vector<DirectX::XMFLOAT3> CalculatePath(DirectX::XMFLOAT3 start, DirectX::XMFLOAT3 goal, const Stage* stage);
     bool CanSeePlayer(const Player* player, const Stage* stage) const;
@@ -85,4 +96,5 @@ private:
 
     std::unique_ptr<DirectX::GeometricPrimitive> m_debugSphere;
     float m_repathTimer = 0.0f; // 経路計算のクールダウンタイマー
+    float m_stuckTimer = 0.0f;  // スタック脱出用のクールダウンタイマー
 };

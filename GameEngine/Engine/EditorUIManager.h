@@ -1,35 +1,43 @@
 ﻿#pragma once
 #include <vector>
 #include <memory>
-#include <string>     
-#include <functional> 
+#include <string>
+#include <functional>
 
 #include "IEditorPanel.h"
 #include "IGameApp.h"
 
 // 前方宣言
 class Game;
+class GameObject;
 
+// エディタ上のUIを統合的に管理・描画するクラス
+ 
 class EditorUIManager
 {
 public:
     // 初期化処理
     void Initialize();
+
     // 更新処理
     void Update(Game* game);
 
-    // STOPが押された時の処理
+    // STOPボタンが押された時のコールバック
     std::function<void()> OnStopPressed;
-    // シーン変更がリクエストされた時の処理
+
+    // シーン変更がリクエストされた時のコールバック
     std::function<void(int)> OnSceneChangeRequested;
-    // エディタに表示するシーン一覧
+
+    // エディタに表示するシーン情報の一覧
     std::vector<EditorSceneInfo> RegisteredScenes;
-    // 空オブジェクトを生成する要求
-    std::function<void()> OnCreateEmptyObjectRequested; 
-    // プレハブがドロップされた時の受け皿
+
+    // 空のオブジェクトを生成する要求があった時のコールバック
+    std::function<void()> OnCreateEmptyObjectRequested;
+
+    // プレハブがドロップされた時のコールバック
     std::function<void(const std::string&)> OnPrefabDroppedRequested;
 
 private:
-    // 分割したパネルクラスを登録して回す
+    // 分割したパネルクラスを保持する配列
     std::vector<std::unique_ptr<IEditorPanel>> m_panels;
 };

@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "TextRenderer.h"
-#include <stdarg.h>
+#include <vector>
+#include <cstdarg>
 
 using namespace DirectX;
 using namespace DirectX::SimpleMath;
@@ -9,71 +10,104 @@ TextRenderer::TextRenderer()
 {
 }
 
-void TextRenderer::Initialize(ID3D11Device* device, const wchar_t* fontPath)
+/**
+ * @brief 初期化処理
+ * 
+ * @param device Direct3Dデバイス
+ * @param fontFilePath フォントファイルパス
+ */
+void TextRenderer::Initialize(ID3D11Device* device, const wchar_t* fontFilePath)
 {
-    m_font = std::make_unique<SpriteFont>(device, fontPath);
-
-    m_font->SetDefaultCharacter(L'?');
+    m_font = std::make_unique<SpriteFont>(device, fontFilePath);
 }
 
+/**
+ * @brief 画面上の指定座標に文字列を描画する
+ * 
+ * @param spriteBatch スプライトバッチ
+ * @param text 描画文字列
+ * @param position 描画座標
+ * @param color 文字色
+ * @param alignment 整列方向
+ * @param scale スケール
+ */
 void TextRenderer::DrawString(SpriteBatch* spriteBatch, const wchar_t* text, Vector2 position, Color color,
                               TextAlignment alignment, float scale)
 {
-    if (!m_font || !text)
+    if (!m_font || !spriteBatch)
         return;
 
     Vector2 origin = Vector2::Zero;
+
+    // 整列方向に応じて描画の原点（Origin）を調整する
     if (alignment != TextAlignment::Left)
     {
-        Vector2 size = m_font->MeasureString(text);
+        Vector2 textSize = m_font->MeasureString(text);
         if (alignment == TextAlignment::Center)
-            origin = Vector2(size.x / 2.0f, 0.0f);
+        {
+            origin.x = (textSize.x * scale) / 2.0f;
+        }
         else if (alignment == TextAlignment::Right)
-            origin = Vector2(size.x, 0.0f);
+        {
+            origin.x = textSize.x * scale;
+        }
     }
 
     m_font->DrawString(spriteBatch, text, position, color, 0.0f, origin, scale);
 }
 
-void TextRenderer::DrawFormatString(SpriteBatch* spriteBatch, Vector2 position, Color color, TextAlignment alignment,
-                                    float scale, const wchar_t* format, ...)
-{
-    if (!m_font || !format)
-        return;
-
-    wchar_t buffer[256];
-    va_list args;
-    va_start(args, format);
-    _vsnwprintf_s(buffer, 256, _TRUNCATE, format, args);
-    va_end(args);
-
-    DrawString(spriteBatch, buffer, position, color, alignment, scale);
-}
-
+/**
+ * @brief 矩形領域内に文字列を描画する
+ * 
+ * @param spriteBatch スプライトバッチ
+ * @param text 描画文字列
+ * @param rect 矩形領域
+ * @param color 文字色
+ * @param alignment 整列方向
+ * @param scale スケール
+ */
 void TextRenderer::DrawStringInRect(SpriteBatch* spriteBatch, const wchar_t* text, const RECT& rect, Color color,
                                     TextAlignment alignment, float scale)
 {
-    if (!m_font || !text)
+    if (!m_font || !spriteBatch)
         return;
 
-    Vector2 baseSize = m_font->MeasureString(text);
-    Vector2 scaledSize = baseSize * scale;
-    Vector2 pos;
+    float x = static_cast<float>(rect.left);
+    float y = static_cast<float>(rect.top);
+    float width = static_cast<float>(rect.right - rect.left);
 
-    pos.y = rect.top + (rect.bottom - rect.top - scaledSize.y) / 2.0f;
+    Vector2 position(x, y);
 
-    if (alignment == TextAlignment::Left)
-        pos.x = static_cast<float>(rect.left) + 10.0f; 
-    else if (alignment == TextAlignment::Center)
-        pos.x = rect.left + (rect.right - rect.left) / 2.0f;
-    else if (alignment == TextAlignment::Right)
-        pos.x = static_cast<float>(rect.right) - 10.0f;
-
-    Vector2 origin = Vector2::Zero;
     if (alignment == TextAlignment::Center)
-        origin.x = baseSize.x / 2.0f;
-    if (alignment == TextAlignment::Right)
-        origin.x = baseSize.x;
+    {
+        position.x = x + width / 2.0f;
+    }
+    else if (alignment == TextAlignment::Right)
+    {
+        position.x = x + width;
+    }
 
-    m_font->DrawString(spriteBatch, text, pos, color, 0.0f, origin, scale);
+    DrawString(spriteBatch, text, position, color, alignment, scale);
+}
+
+/**
+ * @brief 書式指定付きで文字列を描画する
+ * 
+ * @param spriteBatch スプライトバッチ
+ * @param position 描画座標
+ * @param color 文字色
+ * @param alignment 整列方向
+ * @param scale スケール
+ * @param format 書式指定文字列
+ */
+void TextRenderer::DrawFormatString(SpriteBatch* spriteBatch, Vector2 position, Color color, TextAlignment alignment,
+                                    float scale, const wchar_t* format, ...)
+{
+    wchar_t buffer[512];
+    va_list args;
+    va_start(args, format);
+    vswprintf_s(buffer, format, args);
+    va_end(args);
+
+    DrawString(spriteBatch, buffer, position, color, alignment, scale);
 }

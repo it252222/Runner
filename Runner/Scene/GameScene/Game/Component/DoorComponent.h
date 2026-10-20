@@ -19,6 +19,11 @@
 class DoorComponent : public IComponent
 {
 public:
+    // 定数定義
+    static constexpr float DOOR_OPEN_SPEED = 2.0f;
+    static constexpr float DOOR_SE_VOLUME = 0.5f;
+    static constexpr size_t PREFAB_NAME_MAX_LEN = 256;
+
     const char* GetTypeName() const override
     {
         return "Door";
@@ -27,8 +32,10 @@ public:
     bool DrawInspector() override
     {
         bool changed = false;
-        ImGui::TextColored(ImVec4(0.2f, 1.0f, 0.2f, 1.0f),
-                           m_hasFuse ? "Status: FUSE INSERTED (OPEN)" : "Status: NO FUSE (CLOSED)");
+
+        // 状態に応じたテキストカラー表示
+        const ImVec4 statusColor = ImVec4(0.2f, 1.0f, 0.2f, 1.0f);
+        ImGui::TextColored(statusColor, m_hasFuse ? "Status: FUSE INSERTED (OPEN)" : "Status: NO FUSE (CLOSED)");
 
         ImGui::Separator();
         ImGui::Text("Prefab Links (for internal sliding meshes):");
@@ -70,58 +77,46 @@ public:
 
         bool isPlaying = EngineRenderState::GetInstance().IsPlaying();
 
+        // エディター等でゲームが再生されていない場合は、初期位置を記録して終了
         if (!isPlaying)
         {
-            m_initialBoxOffsets.clear();
-            for (auto& comp : owner->GetAllComponents())
-            {
-                if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
-                {
-                    if (boxCol->moveWithDoor)
-                        m_initialBoxOffsets.push_back(boxCol->offset);
-                }
-            }
+            StoreInitialBoxOffsets(owner);
             m_isInitialized = true;
             return;
         }
 
+        // ゲーム再生開始時の初回セットアップ
         if (!m_isInitialized)
         {
-            m_initialBoxOffsets.clear();
-            for (auto& comp : owner->GetAllComponents())
-            {
-                if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
-                {
-                    if (boxCol->moveWithDoor)
-                        m_initialBoxOffsets.push_back(boxCol->offset);
-                }
-            }
+            StoreInitialBoxOffsets(owner);
             m_isInitialized = true;
         }
 
+        // 開閉アニメーションの線形補間
         float targetLerp = m_hasFuse ? 1.0f : 0.0f;
         if (m_openLerp != targetLerp)
         {
-            float speed = 2.0f * dt;
+            float speed = DOOR_OPEN_SPEED * dt;
             if (m_openLerp < targetLerp)
                 m_openLerp = std::min(m_openLerp + speed, targetLerp);
             else
                 m_openLerp = std::max(m_openLerp - speed, targetLerp);
         }
 
+        // コライダーの追従処理
         if (m_isInitialized)
         {
             auto currentLocalOffset = doorOpenOffset * m_openLerp;
 
             int boxIdx = 0;
-            // moveWithDoor フラグがONになっている BoxCollider だけを相対移動させる
+            // フラグがONになっている BoxCollider だけをドアと一緒に相対移動させる
             for (auto& comp : owner->GetAllComponents())
             {
                 if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
                 {
                     if (boxCol->moveWithDoor && boxIdx < m_initialBoxOffsets.size())
                     {
-                        // ローカルの初期オフセットに、ローカルのスライド量を足す
+                        // ローカルの初期オフセットに、アニメーションによるスライド量を足す
                         boxCol->offset = m_initialBoxOffsets[boxIdx] + currentLocalOffset;
                         boxIdx++;
                     }
@@ -155,15 +150,13 @@ public:
 
         if (m_hasFuse)
         {
-            // すでにヒューズがついている場合：外してインベントリに戻す
+            // ヒューズがついている場合外してインベントリに戻す
             m_hasFuse = false;
-
-            // インベントリへ FuseItem を追加
             player->GetInventory().AutoAddItem(std::make_shared<FuseItem>());
 
             try
             {
-                AudioManager::GetInstance().PlaySE(L"Resources/Sounds/DoorClose.wav", 0.5f);
+                AudioManager::GetInstance().PlaySE(L"Resources/Sounds/DoorClose.wav", DOOR_SE_VOLUME);
             }
             catch (...)
             {
@@ -171,21 +164,19 @@ public:
         }
         else
         {
-            // ヒューズがない場合：インベントリから Fuse を探して消費する
+            // インベントリから Fuse を探して消費する
             auto& items = player->GetInventory().GetItems();
             auto it = std::find_if(items.begin(), items.end(),
                                    [](const std::shared_ptr<Item>& item) { return item->GetName() == "Fuse"; });
 
             if (it != items.end())
             {
-                // インベントリから消費
                 player->GetInventory().RemoveItemByName("Fuse");
-
-                // ヒューズを装着して開ける
                 m_hasFuse = true;
+
                 try
                 {
-                    AudioManager::GetInstance().PlaySE(L"Resources/Sounds/DoorOpen.wav", 0.5f);
+                    AudioManager::GetInstance().PlaySE(L"Resources/Sounds/DoorOpen.wav", DOOR_SE_VOLUME);
                 }
                 catch (...)
                 {
@@ -249,6 +240,7 @@ public:
             fuseOffset = DirectX::XMFLOAT3(j["fuseOffset"][0], j["fuseOffset"][1], j["fuseOffset"][2]);
         if (j.contains("doorOpenOffset"))
             doorOpenOffset = DirectX::XMFLOAT3(j["doorOpenOffset"][0], j["doorOpenOffset"][1], j["doorOpenOffset"][2]);
+
         if (j.contains("doorPrefab"))
         {
             std::string p = j["doorPrefab"];
@@ -261,7 +253,32 @@ public:
         }
     }
 
+    bool IsOpen() const
+    {
+        return m_hasFuse;
+    }
+
+    void ForceSetOpen(bool open)
+    {
+        m_hasFuse = open;
+        m_openLerp = open ? 1.0f : 0.0f;
+    }
+
 private:
+    // ドアに連動するコライダーの初期位置を保存するヘルパー
+    void StoreInitialBoxOffsets(GameObject* owner)
+    {
+        m_initialBoxOffsets.clear();
+        for (auto& comp : owner->GetAllComponents())
+        {
+            if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
+            {
+                if (boxCol->moveWithDoor)
+                    m_initialBoxOffsets.push_back(boxCol->offset);
+            }
+        }
+    }
+
     std::string ExtractModelPathFromPrefab(const std::string& prefabName)
     {
         if (prefabName.empty())
@@ -322,8 +339,8 @@ private:
         if (!doorPath.empty())
         {
             size_t outSize;
-            wchar_t wPath[256];
-            mbstowcs_s(&outSize, wPath, doorPath.c_str(), 256);
+            wchar_t wPath[PREFAB_NAME_MAX_LEN];
+            mbstowcs_s(&outSize, wPath, doorPath.c_str(), PREFAB_NAME_MAX_LEN);
             m_doorModel = rm.GetModelCMO(device, wPath, fx);
         }
 
@@ -331,8 +348,8 @@ private:
         if (!fusePath.empty())
         {
             size_t outSize;
-            wchar_t wPath[256];
-            mbstowcs_s(&outSize, wPath, fusePath.c_str(), 256);
+            wchar_t wPath[PREFAB_NAME_MAX_LEN];
+            mbstowcs_s(&outSize, wPath, fusePath.c_str(), PREFAB_NAME_MAX_LEN);
             m_fuseModel = rm.GetModelCMO(device, wPath, fx);
         }
 
@@ -351,6 +368,6 @@ private:
     DirectX::SimpleMath::Vector3 fuseOffset = {1.0f, 0.5f, 0.0f};
     DirectX::SimpleMath::Vector3 doorOpenOffset = {-1.5f, 0.0f, 0.0f};
 
-    char m_doorPrefabName[256] = "Door";
-    char m_fusePrefabName[256] = "";
+    char m_doorPrefabName[PREFAB_NAME_MAX_LEN] = "Door";
+    char m_fusePrefabName[PREFAB_NAME_MAX_LEN] = "";
 };

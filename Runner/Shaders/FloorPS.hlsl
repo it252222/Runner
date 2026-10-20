@@ -38,25 +38,34 @@ float4 PS(VS_OUTPUT input) : SV_TARGET
     float3 specular_global = g_GlobalLightColor * specIntensity_global * SPECULAR_STRENGTH * specMask * g_GlobalLightIntensity;
 
     // 3. ローカルライト
-    float3 L_local = normalize(g_LocalLightPos - input.wPos);
-    float dist = length(g_LocalLightPos - input.wPos);
-    float attenuation = smoothstep(g_LocalLightRange, 0.0f, dist);
-    
-    if (g_LocalLightType == 1)
-    {
-        float cosDir = dot(-L_local, normalize(g_LocalLightDir));
-        float spotEffect = smoothstep(cos(g_SpotOuterAngle), cos(g_SpotInnerAngle), cosDir);
-        attenuation *= spotEffect;
-    }
-    
-    float diffuse_local = max(dot(N, L_local), 0.0f);
-    float3 localLight = baseColor.rgb * g_LocalLightColor * diffuse_local * attenuation * g_LocalLightIntensity;
-    
-    float3 H_local = normalize(L_local + V);
-    float specIntensity_local = pow(max(dot(N, H_local), 0.0f), SPECULAR_POWER);
-    float3 specular_local = g_LocalLightColor * specIntensity_local * attenuation * SPECULAR_STRENGTH * specMask * g_LocalLightIntensity;
+    float3 totalLocalLight = float3(0.0f, 0.0f, 0.0f);
+    float3 totalSpecularLocal = float3(0.0f, 0.0f, 0.0f);
 
-    float3 finalFloorColor = ambient + globalLight + specular_global + localLight + specular_local;
+    for (int i = 0; i < g_LightCount; ++i)
+    {
+        float3 L_local = normalize(g_LocalLights[i].Pos - input.wPos);
+        float dist = length(g_LocalLights[i].Pos - input.wPos);
+        float attenuation = smoothstep(g_LocalLights[i].Range, 0.0f, dist);
+        
+        if (g_LocalLights[i].Type == 1) // スポットライト
+        {
+            float cosDir = dot(-L_local, normalize(g_LocalLights[i].Dir));
+            float spotEffect = smoothstep(cos(g_LocalLights[i].SpotOuterAngle), cos(g_LocalLights[i].SpotInnerAngle), cosDir);
+            attenuation *= spotEffect;
+        }
+        
+        float diffuse_local = max(dot(N, L_local), 0.0f);
+        float3 localLight = baseColor.rgb * g_LocalLights[i].Color * diffuse_local * attenuation * g_LocalLights[i].Intensity;
+        
+        float3 H_local = normalize(L_local + V);
+        float specIntensity_local = pow(max(dot(N, H_local), 0.0f), SPECULAR_POWER);
+        float3 specular_local = g_LocalLights[i].Color * specIntensity_local * attenuation * SPECULAR_STRENGTH * specMask * g_LocalLights[i].Intensity;
+
+        totalLocalLight += localLight;
+        totalSpecularLocal += specular_local;
+    }
+
+    float3 finalFloorColor = ambient + globalLight + specular_global + totalLocalLight + totalSpecularLocal;
 
     return float4(saturate(finalFloorColor), 1.0f);
 }

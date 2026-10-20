@@ -142,22 +142,20 @@ void Floor::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, 
         cb->cameraPos = cameraPos;
         cb->parallaxScale = m_parallaxScale;
 
-        // gameContextから最新のローカルライト（LightComponent）の情報を適用
+        // グローバルライトの適用
         cb->globalLightDir = gameContext.currentLightData.globalLightDir;
         cb->globalLightIntensity = gameContext.currentLightData.globalLightIntensity;
         cb->globalLightColor = gameContext.currentLightData.globalLightColor;
         cb->ambientIntensity = gameContext.currentLightData.ambientIntensity;
 
-        cb->localLightPos = gameContext.currentLightData.localLightPos;
-        cb->localLightRange = gameContext.currentLightData.localLightRange;
-        cb->localLightColor = gameContext.currentLightData.localLightColor;
-        cb->localLightIntensity = gameContext.currentLightData.localLightIntensity;
+        // 複数ライト用の配列とカウントをコピー
+        cb->activeLightCount = gameContext.currentLightData.activeLightCount;
+        cb->padding = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
 
-        cb->localLightDir = gameContext.currentLightData.localLightDir;
-        cb->localLightType = gameContext.currentLightData.localLightType;
-        cb->spotInnerAngle = gameContext.currentLightData.spotInnerAngle;
-        cb->spotOuterAngle = gameContext.currentLightData.spotOuterAngle;
-        cb->padding2 = DirectX::XMFLOAT2(0, 0);
+        for (int i = 0; i < MAX_LIGHTS; ++i)
+        {
+            cb->localLights[i] = gameContext.currentLightData.localLights[i];
+        }
 
         context->Unmap(m_lightCB.Get(), 0);
     }

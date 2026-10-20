@@ -21,9 +21,6 @@
     <ClCompile Include="Scene\BaseScene\BaseScene.cpp">
       <Filter>Scene\BaseScene</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\SceneB\SceneB.cpp">
-      <Filter>Scene\SceneB</Filter>
-    </ClCompile>
     <ClCompile Include="Scene\GameScene\Game\Effect\EffectManager.cpp">
       <Filter>Scene\GamesScene\Game\Effect</Filter>
     </ClCompile>
@@ -43,9 +40,6 @@
       <Filter>Scene\GamesScene\Game</Filter>
     </ClCompile>
     <ClCompile Include="Scene\GameScene\Game\Inventory.cpp">
-      <Filter>Scene\GamesScene\Game</Filter>
-    </ClCompile>
-    <ClCompile Include="Scene\GameScene\Game\Torch.cpp">
       <Filter>Scene\GamesScene\Game</Filter>
     </ClCompile>
     <ClCompile Include="Scene\GameScene\GamesScene.cpp">
@@ -92,9 +86,6 @@
     <ClCompile Include="Scene\TitleScene\Title.cpp">
       <Filter>Scene\TitleScene</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\SceneB\SdkmeshTest.cpp">
-      <Filter>Scene\SceneB</Filter>
-    </ClCompile>
     <ClCompile Include="Scene\ResultScene\Result.cpp">
       <Filter>Scene\ResultScene</Filter>
     </ClCompile>
@@ -125,8 +116,17 @@
     <ClCompile Include="Scene\GameScene\Game\LootObject\FuseObject.cpp">
       <Filter>Scene\GamesScene\Game\LootObject</Filter>
     </ClCompile>
-    <ClCompile Include="Scene\GameScene\Game\Component\LightComponent.cpp">
-      <Filter>Scene\GamesScene\Game\Component</Filter>
+    <ClCompile Include="Scene\GameScene\Game\System\LightManager.cpp">
+      <Filter>Scene\GamesScene\Game\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\Stage\MapManager.cpp">
+      <Filter>Scene\GamesScene\Game\Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\System\GameInitializer.cpp">
+      <Filter>Scene\GamesScene\Game\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\System\CollisionRenderer.cpp">
+      <Filter>Scene\GamesScene\Game\System</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -152,9 +152,6 @@
     <ClInclude Include="Scene\BaseScene\BaseScene.h">
       <Filter>Scene\BaseScene</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\SceneB\SceneB.h">
-      <Filter>Scene\SceneB</Filter>
-    </ClInclude>
     <ClInclude Include="Scene\GameScene\Game\Effect\EffectManager.h">
       <Filter>Scene\GamesScene\Game\Effect</Filter>
     </ClInclude>
@@ -177,9 +174,6 @@
       <Filter>Scene\GamesScene\Game</Filter>
     </ClInclude>
     <ClInclude Include="Scene\GameScene\Game\Inventory.h">
-      <Filter>Scene\GamesScene\Game</Filter>
-    </ClInclude>
-    <ClInclude Include="Scene\GameScene\Game\Torch.h">
       <Filter>Scene\GamesScene\Game</Filter>
     </ClInclude>
     <ClInclude Include="Scene\GameScene\GameScene.h">
@@ -229,9 +223,6 @@
     <ClInclude Include="Scene\TitleScene\Title.h">
       <Filter>Scene\TitleScene</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\SceneB\SdkmeshTest.h">
-      <Filter>Scene\SceneB</Filter>
-    </ClInclude>
     <ClInclude Include="Scene\ResultScene\Result.h">
       <Filter>Scene\ResultScene</Filter>
     </ClInclude>
@@ -272,6 +263,27 @@
     <ClInclude Include="Scene\GameScene\Game\Component\LightComponent.h">
       <Filter>Scene\GamesScene\Game\Component</Filter>
     </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\GameComponents.h">
+      <Filter>Scene\GamesScene\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\System\LightManager.h">
+      <Filter>Scene\GamesScene\Game\System</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\Stage\MapManager.h">
+      <Filter>Scene\GamesScene\Game\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\System\GameInitializer.h">
+      <Filter>Scene\GamesScene\Game\System</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\System\CollisionRenderer.h">
+      <Filter>Scene\GamesScene\Game\System</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\SharedStructures.h">
+      <Filter>Scene\GamesScene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\UI\HudRenderer.h">
+      <Filter>Scene\GamesScene\Game\UI</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="resource.rc" />
@@ -303,9 +315,6 @@
     </Filter>
     <Filter Include="Scene\BaseScene">
       <UniqueIdentifier>{bdb5c71c-f7fd-4b9c-afd4-db7a301b55c6}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Scene\SceneB">
-      <UniqueIdentifier>{0ba6ed2c-3ded-4f68-b27e-93006f475d90}</UniqueIdentifier>
     </Filter>
     <Filter Include="Scene\GamesScene">
       <UniqueIdentifier>{c23234bd-0bbb-4a5f-97d9-11d6d17a9d06}</UniqueIdentifier>

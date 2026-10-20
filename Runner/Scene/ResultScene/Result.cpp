@@ -5,6 +5,13 @@
 using namespace DirectX;
 using namespace DirectX::SimpleMath;
 
+/**
+ * @brief 数値にカンマ区切りのフォーマットを適用する
+ * 
+ * @param value 対象の数値
+ * 
+ * @return カンマ区切りされた文字列
+ */
 std::wstring FormatWithCommas(int value)
 {
     std::wstring s = std::to_wstring(value);
@@ -17,6 +24,11 @@ std::wstring FormatWithCommas(int value)
     return s;
 }
 
+/**
+ * @brief 初期化処理
+ * 
+ * @param context ゲームコンテキスト
+ */
 void Result::Initialize(GameContext& context)
 {
     auto device = context.deviceResources.GetD3DDevice();
@@ -34,6 +46,11 @@ void Result::Initialize(GameContext& context)
     m_largeTextRenderer->Initialize(device, L"Resources/font/Lubrifont_54.spritefont");
 }
 
+/**
+ * @brief リザルト画面を表示する
+ * 
+ * @param items 持ち帰ったアイテムのリスト
+ */
 void Result::Show(const std::vector<std::shared_ptr<Item>>& items)
 {
     m_isActive = true;
@@ -57,6 +74,11 @@ void Result::Show(const std::vector<std::shared_ptr<Item>>& items)
     }
 }
 
+/**
+ * @brief 更新処理
+ * 
+ * @param context ゲームコンテキスト
+ */
 void Result::Update(GameContext& context)
 {
     if (!m_isActive)
@@ -66,9 +88,9 @@ void Result::Update(GameContext& context)
     float dt = static_cast<float>(context.timer.GetElapsedSeconds());
     float diff = m_totalValue - m_displayValue;
 
-    if (diff > 0.5f)
+    if (diff > COUNTUP_THRESHOLD)
     {
-        m_displayValue += diff * 5.0f * dt; // 5.0fを大きくするとカウントが早くなります
+        m_displayValue += diff * COUNTUP_SPEED_FACTOR * dt; // カウントアップ速度調整
     }
     else
     {
@@ -76,6 +98,11 @@ void Result::Update(GameContext& context)
     }
 }
 
+/**
+ * @brief 描画処理
+ * 
+ * @param context ゲームコンテキスト
+ */
 void Result::Render(GameContext& context)
 {
     if (!m_isActive)
@@ -90,40 +117,41 @@ void Result::Render(GameContext& context)
     // 背景を半透明の黒で覆う
     Vector2 bgPos(0, 0);
     Vector2 bgScale(static_cast<float>(screenW), static_cast<float>(screenH));
-    Color bgColor(0.0f, 0.0f, 0.0f, 0.85f);
+    Color bgColor(0.0f, 0.0f, 0.0f, BG_ALPHA);
     m_spriteBatch->Draw(m_blankTexture.Get(), bgPos, nullptr, bgColor, 0.0f, Vector2::Zero, bgScale);
 
     // 大きなテキスト
     if (m_largeTextRenderer)
     {
-        m_largeTextRenderer->DrawString(m_spriteBatch.get(), L"MISSION CLEARED", Vector2(50.0f, 50.0f),
+        m_largeTextRenderer->DrawString(m_spriteBatch.get(), L"MISSION CLEARED", Vector2(TITLE_POS_X, TITLE_POS_Y),
                                         Color(0.0f, 0.85f, 1.0f, 1.0f), TextAlignment::Left, 1.0f);
     }
 
     // 持ち帰ったアイテムの一覧表示
     if (m_textRenderer)
     {
-        float listStartY = 150.0f;
-        m_textRenderer->DrawString(m_spriteBatch.get(), L"--- EXTRACTED LOOT ---", Vector2(50.0f, listStartY),
+        float listStartY = LIST_START_Y;
+        m_textRenderer->DrawString(m_spriteBatch.get(), L"--- EXTRACTED LOOT ---", Vector2(TITLE_POS_X, listStartY),
                                    Color(0.7f, 0.7f, 0.7f, 1.0f), TextAlignment::Left);
 
-        float currentY = listStartY + 40.0f;
+        float currentY = listStartY + LIST_ROW_SPACING;
         for (const auto& item : m_extractedItems)
         {
             // アイテム名
-            m_textRenderer->DrawString(m_spriteBatch.get(), item.name.c_str(), Vector2(50.0f, currentY),
+            m_textRenderer->DrawString(m_spriteBatch.get(), item.name.c_str(), Vector2(TITLE_POS_X, currentY),
                                        Color(1.0f, 1.0f, 1.0f, 1.0f), TextAlignment::Left);
 
             // 価値・金額
             m_textRenderer->DrawFormatString(m_spriteBatch.get(), Vector2(400.0f, currentY),
                                              Color(0.8f, 0.8f, 0.0f, 1.0f), TextAlignment::Right, 1.0f, L"+ %d",
                                              item.value);
-            currentY += 35.0f;
+            currentY += ITEM_ROW_HEIGHT;
         }
 
         // 合計スコアの描画
-        float scoreY = screenH - 100.0f;
-        m_textRenderer->DrawString(m_spriteBatch.get(), L"TOTAL STASH VALUE", Vector2(screenW - 50.0f, scoreY - 30.0f),
+        float scoreY = screenH - SCORE_BOTTOM_OFFSET;
+        m_textRenderer->DrawString(m_spriteBatch.get(), L"TOTAL STASH VALUE",
+                                   Vector2(screenW - RIGHT_MARGIN, scoreY - SCORE_LABEL_OFFSET_Y),
                                    Color(0.7f, 0.7f, 0.7f, 1.0f), TextAlignment::Right);
 
         int currentScore = static_cast<int>(m_displayValue);
@@ -131,7 +159,7 @@ void Result::Render(GameContext& context)
         {
             std::wstring scoreStr = L"$ " + FormatWithCommas(currentScore);
 
-            m_largeTextRenderer->DrawFormatString(m_spriteBatch.get(), Vector2(screenW - 50.0f, scoreY),
+            m_largeTextRenderer->DrawFormatString(m_spriteBatch.get(), Vector2(screenW - RIGHT_MARGIN, scoreY),
                                                   Color(1.0f, 0.8f, 0.0f, 1.0f), TextAlignment::Right, 1.0f, L"$ %d",
                                                   currentScore);
         }
@@ -140,12 +168,17 @@ void Result::Render(GameContext& context)
     m_spriteBatch->End();
 }
 
+/**
+ * @brief 描画用の白テクスチャを作成する
+ * 
+ * @param device Direct3Dデバイス
+ */
 void Result::CreateBlankTexture(ID3D11Device* device)
 {
-    uint32_t pixel = 0xFFFFFFFF;
+    uint32_t pixel = WHITE_TEXTURE_COLOR;
     D3D11_TEXTURE2D_DESC desc = {};
-    desc.Width = 1;
-    desc.Height = 1;
+    desc.Width = WHITE_TEXTURE_DIM;
+    desc.Height = WHITE_TEXTURE_DIM;
     desc.MipLevels = 1;
     desc.ArraySize = 1;
     desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -158,6 +191,12 @@ void Result::CreateBlankTexture(ID3D11Device* device)
     device->CreateShaderResourceView(tex.Get(), nullptr, m_blankTexture.ReleaseAndGetAddressOf());
 }
 
+/**
+ * @brief stringをwstringに変換する
+ * 
+ * @param str 変換元のstring
+ * @return 変換後のwstring
+ */
 std::wstring Result::ToWString(const std::string& str)
 {
     if (str.empty())

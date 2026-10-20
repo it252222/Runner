@@ -8,12 +8,18 @@ AudioManager::AudioManager() : m_isInitialized(false)
 {
 }
 
+/**
+ * @brief デストラクタ
+ */
 AudioManager::~AudioManager()
 {
     if (m_audioEngine)
         m_audioEngine->Suspend();
 }
 
+/**
+ * @brief 初期化処理
+ */
 void AudioManager::Initialize()
 {
     AUDIO_ENGINE_FLAGS eflags = AudioEngine_Default;
@@ -26,7 +32,7 @@ void AudioManager::Initialize()
 }
 
 /**
- * @brief オーディオエンジンの状態を更新します。
+ * @brief 更新処理
  */
 void AudioManager::Update()
 {
@@ -41,11 +47,18 @@ void AudioManager::Update()
     }
 }
 
+/**
+ * @brief オーディオ処理のサスペンド
+ */
 void AudioManager::Suspend()
 {
     if (m_audioEngine)
         m_audioEngine->Suspend();
 }
+
+/**
+ * @brief オーディオ処理のレジューム
+ */
 void AudioManager::Resume()
 {
     if (m_audioEngine)
@@ -53,9 +66,9 @@ void AudioManager::Resume()
 }
 
 /**
- * @brief BGMをループ再生します。
+ * @brief BGMをループ再生します
  * @param filePath 音声ファイルのパス
- * @param volume ベースとなる音量（0.0 ~ 1.0）
+ * @param volume ベースとなる音量
  */
 void AudioManager::PlayBGM(const std::wstring& filePath, float volume)
 {
@@ -90,7 +103,7 @@ void AudioManager::PlayBGM(const std::wstring& filePath, float volume)
 }
 
 /**
- * @brief 再生中のBGMを停止します。
+ * @brief 再生中のBGMを停止します
  */
 void AudioManager::StopBGM()
 {
@@ -104,9 +117,10 @@ void AudioManager::StopBGM()
 }
 
 /**
- * @brief 効果音（SE）を単発再生します。
+ * @brief SEを単発再生します
+ * 
  * @param filePath 音声ファイルのパス
- * @param volume ベースとなる音量（0.0 ~ 1.0）
+ * @param volume ベースとなる音量
  */
 void AudioManager::PlaySE(const std::wstring& filePath, float volume)
 {
@@ -136,7 +150,9 @@ void AudioManager::PlaySE(const std::wstring& filePath, float volume)
 }
 
 /**
- * @brief 指定した効果音の再生を強制終了させます。
+ * @brief 指定した効果音の再生を停止します
+ * 
+ * @param filePath 音声ファイルのパス
  */
 void AudioManager::StopSE(const std::wstring& filePath)
 {
@@ -150,7 +166,7 @@ void AudioManager::StopSE(const std::wstring& filePath)
 }
 
 /**
- * @brief 設定画面で音量が変更された際に、現在鳴っているBGMの音量を即座に更新します。
+ * @brief マスター音量を現在再生中のBGMに反映させます
  */
 void AudioManager::ApplyMasterVolume()
 {

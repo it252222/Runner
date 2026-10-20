@@ -7,9 +7,21 @@
 using namespace DirectX;
 using namespace DirectX::SimpleMath;
 
-/**
- * @brief インベントリのコンストラクタ。内部グリッドを初期化します。
- */
+namespace
+{
+    // リソース
+    constexpr const wchar_t* FONT_PATH = L"Resources/font/Lubrifont_18.spritefont"; // UI用フォント
+
+    // UI矩形描画用の白テクスチャ
+    constexpr UINT WHITE_TEXTURE_SIZE = 1;            // 白テクスチャの縦横サイズ（ピクセル）
+
+    // テキスト色
+    const Color TEXT_COLOR_WHITE(1.f, 1.f, 1.f, 1.f);          // 通常の文字色
+    const Color TEXT_COLOR_PRICE(1.f, 0.8f, 0.2f, 1.f);        // 価格の文字色
+    const Color TEXT_COLOR_DESCRIPTION(0.8f, 0.8f, 0.8f, 1.f); // 説明文の文字色
+    const Color TEXT_COLOR_HINT(0.5f, 0.5f, 0.5f, 1.f);        // 操作ヒントの文字色
+}
+
 Inventory::Inventory()
 {
     Clear();
@@ -17,6 +29,7 @@ Inventory::Inventory()
 
 /**
  * @brief インベントリの初期化。UI用テクスチャとフォントを読み込みます。
+ * @param context ゲーム全体の共有データ
  */
 void Inventory::Initialize(GameContext& context)
 {
@@ -25,9 +38,10 @@ void Inventory::Initialize(GameContext& context)
 
     m_spriteBatch = std::make_unique<SpriteBatch>(deviceContext);
 
+    // 矩形描画に使う1x1の白テクスチャを作成する
     D3D11_TEXTURE2D_DESC desc = {};
-    desc.Width = 1;
-    desc.Height = 1;
+    desc.Width = WHITE_TEXTURE_SIZE;
+    desc.Height = WHITE_TEXTURE_SIZE;
     desc.MipLevels = 1;
     desc.ArraySize = 1;
     desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -42,12 +56,13 @@ void Inventory::Initialize(GameContext& context)
     device->CreateShaderResourceView(texture.Get(), nullptr, m_whiteTexture.GetAddressOf());
 
     m_textRenderer = std::make_unique<TextRenderer>();
-    m_textRenderer->Initialize(device, L"Resources/font/Lubrifont_18.spritefont");
+    m_textRenderer->Initialize(device, FONT_PATH);
 }
 
 /**
- * @brief
- * インベントリの更新。マウス操作によるアイテムのドラッグ、コンテキストメニューの選択処理、詳細画面の制御などを行います。
+ * @brief インベントリの更新
+ * 
+ * @param context ゲーム全体の共有データ
  */
 void Inventory::Update(GameContext& context)
 {
@@ -58,25 +73,20 @@ void Inventory::Update(GameContext& context)
     bool isLeftPressed = mouseState.leftButton;
     bool isRightPressed = mouseState.rightButton;
 
-    HWND hwnd = context.deviceResources.GetWindow();
-    RECT clientRect;
-    GetClientRect(hwnd, &clientRect);
+    // ウィンドウ座標のマウス位置を描画解像度の座標へ変換する
+    float mouseX = 0.0f;
+    float mouseY = 0.0f;
+    ConvertToScreenSpace(context, mouseState.x, mouseState.y, mouseX, mouseY);
 
-    float clientW = static_cast<float>(clientRect.right - clientRect.left);
-    float clientH = static_cast<float>(clientRect.bottom - clientRect.top);
-    auto size = context.deviceResources.GetOutputSize();
-    float screenW = static_cast<float>(size.right - size.left);
-    float screenH = static_cast<float>(size.bottom - size.top);
-
-    float mouseX = static_cast<float>(mouseState.x) * (screenW / clientW);
-    float mouseY = static_cast<float>(mouseState.y) * (screenH / clientH);
-
+    // マウスが乗っているマスの座標を求める
     int hoverGridX = static_cast<int>(std::floor((mouseX - m_uiOrigin.x) / (SLOT_SIZE + PADDING)));
     int hoverGridY = static_cast<int>(std::floor((mouseY - m_uiOrigin.y) / (SLOT_SIZE + PADDING)));
+    bool isHoverInGrid =
+        hoverGridX >= 0 && hoverGridX < INVENTORY_WIDTH && hoverGridY >= 0 && hoverGridY < INVENTORY_HEIGHT;
 
     m_hoveredItem = nullptr;
 
-    // 詳細画面(Inspect)表示中の処理。インベントリ操作をロックし、モデルを回転させる。
+    // 詳細画面表示中の処理。インベントリ操作をロックし、モデルを回転させる。
     if (m_showInspectView)
     {
         m_inspectRotationY += ROTATION_SPEED * dt;
@@ -96,6 +106,7 @@ void Inventory::Update(GameContext& context)
             {
                 if (mouseY >= m_contextMenuPos.y && mouseY <= m_contextMenuPos.y + MENU_ITEM_HEIGHT)
                 {
+                    // Inspectを選択
                     m_showInspectView = true;
                     m_inspectItem = m_contextMenuItem;
                     m_inspectRotationY = 0.0f;
@@ -104,6 +115,7 @@ void Inventory::Update(GameContext& context)
                 else if (mouseY > m_contextMenuPos.y + MENU_ITEM_HEIGHT &&
                          mouseY <= m_contextMenuPos.y + CONTEXT_MENU_HEIGHT)
                 {
+                    // Drop Itemを選択
                     int startX, startY;
                     if (FindItemPosition(m_contextMenuItem, startX, startY))
                     {
@@ -120,6 +132,7 @@ void Inventory::Update(GameContext& context)
             }
             else
             {
+                // メニューの外をクリックしたら閉じる
                 m_showContextMenu = false;
             }
         }
@@ -131,7 +144,7 @@ void Inventory::Update(GameContext& context)
     // 通常のインベントリ操作
     else
     {
-        if (hoverGridX >= 0 && hoverGridX < INVENTORY_WIDTH && hoverGridY >= 0 && hoverGridY < INVENTORY_HEIGHT)
+        if (isHoverInGrid)
         {
             m_hoveredItem = GetItemAt(hoverGridX, hoverGridY);
             m_hoverPos = {mouseX, mouseY};
@@ -139,40 +152,37 @@ void Inventory::Update(GameContext& context)
 
         if (isLeftPressed && !m_prevLeftButtonState)
         {
-            if (!m_draggingItem)
+            // 左クリックを押した瞬間
+            if (!m_draggingItem && isHoverInGrid)
             {
-                if (hoverGridX >= 0 && hoverGridX < INVENTORY_WIDTH && hoverGridY >= 0 && hoverGridY < INVENTORY_HEIGHT)
+                // アイテムを掴む
+                int itemStartX, itemStartY;
+                m_draggingItem = TakeItem(hoverGridX, hoverGridY, itemStartX, itemStartY);
+                if (m_draggingItem)
                 {
-                    int itemStartX, itemStartY;
-                    m_draggingItem = TakeItem(hoverGridX, hoverGridY, itemStartX, itemStartY);
-                    if (m_draggingItem)
-                    {
-                        m_dragOffsetGridX = hoverGridX - itemStartX;
-                        m_dragOffsetGridY = hoverGridY - itemStartY;
-                        m_originalStartX = itemStartX;
-                        m_originalStartY = itemStartY;
-                    }
+                    m_dragOffsetGridX = hoverGridX - itemStartX;
+                    m_dragOffsetGridY = hoverGridY - itemStartY;
+                    m_originalStartX = itemStartX;
+                    m_originalStartY = itemStartY;
                 }
             }
         }
         else if (!isLeftPressed && m_prevLeftButtonState)
         {
+            // 左クリックを離した瞬間：掴んでいたアイテムを置く。置けなければ元の場所へ戻す
             if (m_draggingItem)
             {
                 int targetStartX = hoverGridX - m_dragOffsetGridX;
                 int targetStartY = hoverGridY - m_dragOffsetGridY;
 
-                if (PlaceItem(m_draggingItem, targetStartX, targetStartY))
-                    m_draggingItem = nullptr;
-                else
-                {
+                if (!PlaceItem(m_draggingItem, targetStartX, targetStartY))
                     PlaceItem(m_draggingItem, m_originalStartX, m_originalStartY);
-                    m_draggingItem = nullptr;
-                }
+                m_draggingItem = nullptr;
             }
         }
         else if (isRightPressed && !m_prevRightButtonState)
         {
+            // 右クリック：アイテムの上ならコンテキストメニューを開く
             if (m_hoveredItem && !m_draggingItem)
             {
                 m_showContextMenu = true;
@@ -181,12 +191,16 @@ void Inventory::Update(GameContext& context)
             }
         }
 
+        // ドラッグ中にRキーでアイテムを90度回転させる
         if (m_draggingItem && kbState.R && !m_prevRKeyState)
         {
+            // 回転に合わせて、掴んでいるマスの相対位置も回転させる
             int oldHeight = m_draggingItem->GetHeight();
+            int oldOffsetX = m_dragOffsetGridX;
+            int oldOffsetY = m_dragOffsetGridY;
             m_draggingItem->Rotate();
-            m_dragOffsetGridX = oldHeight - 1 - m_dragOffsetGridY;
-            m_dragOffsetGridY = m_dragOffsetGridX;
+            m_dragOffsetGridX = oldHeight - 1 - oldOffsetY;
+            m_dragOffsetGridY = oldOffsetX;
         }
     }
 
@@ -196,7 +210,9 @@ void Inventory::Update(GameContext& context)
 }
 
 /**
- * @brief インベントリの描画処理。背景の暗転、マス目、3Dアイコン、UI要素の順でレイヤーを分けて描画します。
+ * @brief インベントリの描画処理。背景の暗転、マス目、3Dアイコン、UI要素の順でレイヤーを分けて描画する
+ * 
+ * @param context ゲーム全体の共有データ
  */
 void Inventory::Draw(GameContext& context)
 {
@@ -204,186 +220,157 @@ void Inventory::Draw(GameContext& context)
     auto size = context.deviceResources.GetOutputSize();
     float screenW = float(size.right - size.left);
     float screenH = float(size.bottom - size.top);
+    const float cellStep = SLOT_SIZE + PADDING;
+    const UiRect inspectRect = GetInspectRect(screenW, screenH);
 
-    // ==========================================
-    // 0. 背景を暗くする (全画面矩形)
-    // ==========================================
+    // 背景を暗くする
     m_spriteBatch->Begin();
     DrawRect(0.0f, 0.0f, screenW, screenH, Colors::Black * BG_DARKEN_ALPHA);
     m_spriteBatch->End();
 
-    // ==========================================
-    // 1. 最背面の描画 (インベントリのマス目)
-    // ==========================================
+    // 最背面の描画
     m_spriteBatch->Begin();
-    float bgWidth = INVENTORY_WIDTH * (SLOT_SIZE + PADDING) + PADDING;
-    float bgHeight = INVENTORY_HEIGHT * (SLOT_SIZE + PADDING) + PADDING;
-    DrawRect(m_uiOrigin.x - PADDING, m_uiOrigin.y - PADDING, bgWidth, bgHeight, Colors::DarkSlateGray * 0.8f);
+    float bgWidth = INVENTORY_WIDTH * cellStep + PADDING;
+    float bgHeight = INVENTORY_HEIGHT * cellStep + PADDING;
+    DrawRect(m_uiOrigin.x - PADDING, m_uiOrigin.y - PADDING, bgWidth, bgHeight, Colors::DarkSlateGray * GRID_BG_ALPHA);
 
     for (int y = 0; y < INVENTORY_HEIGHT; ++y)
     {
         for (int x = 0; x < INVENTORY_WIDTH; ++x)
         {
-            float posX = m_uiOrigin.x + x * (SLOT_SIZE + PADDING);
-            float posY = m_uiOrigin.y + y * (SLOT_SIZE + PADDING);
-            auto item = GetItemAt(x, y);
-            if (item)
-                DrawRect(posX, posY, SLOT_SIZE, SLOT_SIZE, Colors::Teal * 0.3f);
+            float posX = m_uiOrigin.x + x * cellStep;
+            float posY = m_uiOrigin.y + y * cellStep;
+            if (GetItemAt(x, y))
+                DrawRect(posX, posY, SLOT_SIZE, SLOT_SIZE, Colors::Teal * SLOT_FILLED_ALPHA);
             else
-                DrawRect(posX, posY, SLOT_SIZE, SLOT_SIZE, Colors::Gray * 0.3f);
+                DrawRect(posX, posY, SLOT_SIZE, SLOT_SIZE, Colors::Gray * SLOT_EMPTY_ALPHA);
         }
     }
 
+    // ドラッグ中アイテムのプレビュー
     if (m_draggingItem)
     {
         auto mouseState = Mouse::Get().GetState();
-        HWND hwnd = context.deviceResources.GetWindow();
-        RECT clientRect;
-        GetClientRect(hwnd, &clientRect);
-        float clientW = static_cast<float>(clientRect.right - clientRect.left);
-        float clientH = static_cast<float>(clientRect.bottom - clientRect.top);
-        float mouseX = static_cast<float>(mouseState.x) * (screenW / clientW);
-        float mouseY = static_cast<float>(mouseState.y) * (screenH / clientH);
+        float mouseX = 0.0f;
+        float mouseY = 0.0f;
+        ConvertToScreenSpace(context, mouseState.x, mouseState.y, mouseX, mouseY);
 
         const auto& shape = m_draggingItem->GetShape();
-        float itemTopLeftX = mouseX - (m_dragOffsetGridX * (SLOT_SIZE + PADDING)) - (SLOT_SIZE / 2.0f);
-        float itemTopLeftY = mouseY - (m_dragOffsetGridY * (SLOT_SIZE + PADDING)) - (SLOT_SIZE / 2.0f);
+        float itemTopLeftX = mouseX - (m_dragOffsetGridX * cellStep) - (SLOT_SIZE / 2.0f);
+        float itemTopLeftY = mouseY - (m_dragOffsetGridY * cellStep) - (SLOT_SIZE / 2.0f);
 
         for (int y = 0; y < m_draggingItem->GetHeight(); ++y)
             for (int x = 0; x < m_draggingItem->GetWidth(); ++x)
                 if (shape[y][x])
-                    DrawRect(itemTopLeftX + x * (SLOT_SIZE + PADDING), itemTopLeftY + y * (SLOT_SIZE + PADDING),
-                             SLOT_SIZE, SLOT_SIZE, Colors::Orange * 0.4f);
+                    DrawRect(itemTopLeftX + x * cellStep, itemTopLeftY + y * cellStep, SLOT_SIZE, SLOT_SIZE,
+                             Colors::Orange * DRAG_PREVIEW_ALPHA);
     }
     m_spriteBatch->End();
 
-    // ==========================================
-    // 2. 中間の描画 (インベントリ上の3Dアイコン)
-    // ==========================================
+    // 3Dモデルがマス目の裏に隠れないよう、深度バッファをクリアする
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView> dsv;
     deviceContext->OMGetRenderTargets(0, nullptr, dsv.GetAddressOf());
     if (dsv)
-        deviceContext->ClearDepthStencilView(dsv.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
+        deviceContext->ClearDepthStencilView(dsv.Get(), D3D11_CLEAR_DEPTH, DEPTH_CLEAR_VALUE, 0);
 
     deviceContext->OMSetDepthStencilState(context.commonStates.DepthDefault(), 0);
     deviceContext->RSSetState(context.commonStates.CullCounterClockwise());
 
+    // 画面ピクセル座標をそのまま使う正射影
     SimpleMath::Matrix proj =
-        SimpleMath::Matrix::CreateOrthographicOffCenter(0.0f, screenW, screenH, 0.0f, -1000.0f, 1000.0f);
+        SimpleMath::Matrix::CreateOrthographicOffCenter(0.0f, screenW, screenH, 0.0f, ORTHO_NEAR_Z, ORTHO_FAR_Z);
     SimpleMath::Matrix view = SimpleMath::Matrix::Identity;
 
     for (auto& placedItem : m_items)
     {
-        int startX = -1, startY = -1;
+        int startX = INVALID_GRID_POS, startY = INVALID_GRID_POS;
         if (FindItemPosition(placedItem, startX, startY))
         {
-            float posX = m_uiOrigin.x + startX * (SLOT_SIZE + PADDING) + (placedItem->GetWidth() * SLOT_SIZE) / 2.0f;
-            float posY = m_uiOrigin.y + startY * (SLOT_SIZE + PADDING) + (placedItem->GetHeight() * SLOT_SIZE) / 1.5f;
+            float posX = m_uiOrigin.x + startX * cellStep + (placedItem->GetWidth() * SLOT_SIZE) / 2.0f;
+            float posY =
+                m_uiOrigin.y + startY * cellStep + (placedItem->GetHeight() * SLOT_SIZE) / ICON_Y_ANCHOR_DIVISOR;
             placedItem->DrawIcon(deviceContext, context.commonStates, view, proj,
                                  SimpleMath::Vector3(posX, posY, 0.0f));
         }
     }
 
+    // ドラッグ中アイテムのアイコン
     if (m_draggingItem)
     {
         auto mouseState = Mouse::Get().GetState();
-        HWND hwnd = context.deviceResources.GetWindow();
-        RECT clientRect;
-        GetClientRect(hwnd, &clientRect);
-        float mouseX =
-            static_cast<float>(mouseState.x) * (screenW / static_cast<float>(clientRect.right - clientRect.left));
-        float mouseY =
-            static_cast<float>(mouseState.y) * (screenH / static_cast<float>(clientRect.bottom - clientRect.top));
+        float mouseX = 0.0f;
+        float mouseY = 0.0f;
+        ConvertToScreenSpace(context, mouseState.x, mouseState.y, mouseX, mouseY);
 
-        float itemCenterX =
-            mouseX + ((m_draggingItem->GetWidth() / 2.0f) - m_dragOffsetGridX - 0.5f) * (SLOT_SIZE + PADDING);
-        float itemCenterY =
-            mouseY + ((m_draggingItem->GetHeight() / 2.0f) - m_dragOffsetGridY - 0.5f) * (SLOT_SIZE + PADDING);
+        float itemCenterX = mouseX + ((m_draggingItem->GetWidth() / 2.0f) - m_dragOffsetGridX - 0.5f) * cellStep;
+        float itemCenterY = mouseY + ((m_draggingItem->GetHeight() / 2.0f) - m_dragOffsetGridY - 0.5f) * cellStep;
         m_draggingItem->DrawIcon(deviceContext, context.commonStates, view, proj,
                                  SimpleMath::Vector3(itemCenterX, itemCenterY, 0.0f));
     }
 
-    // ==========================================
-    // 3. 詳細画面 (Inspect View) の背景パネル
-    // ==========================================
+    // 詳細画面の背景パネル
     deviceContext->OMSetDepthStencilState(context.commonStates.DepthNone(), 0);
     m_spriteBatch->Begin();
     if (m_showInspectView && m_inspectItem)
     {
-        float inspectX = screenW * INSPECT_VIEW_X_RATIO;
-        float inspectY = screenH * INSPECT_VIEW_Y_RATIO;
-        float inspectW = screenW * INSPECT_VIEW_W_RATIO;
-        float inspectH = screenH * INSPECT_VIEW_H_RATIO;
-
-        DrawRect(inspectX, inspectY, inspectW, inspectH, Colors::DarkSlateGray * 0.9f);
-        DrawRect(inspectX + INSPECT_PANEL_MARGIN, inspectY + INSPECT_PANEL_MARGIN,
-                 inspectW - (INSPECT_PANEL_MARGIN * 2.0f), inspectH - (INSPECT_PANEL_MARGIN * 2.0f),
-                 Colors::Black * 0.8f);
+        DrawRect(inspectRect.x, inspectRect.y, inspectRect.w, inspectRect.h,
+                 Colors::DarkSlateGray * INSPECT_FRAME_ALPHA);
+        DrawRect(inspectRect.x + INSPECT_PANEL_MARGIN, inspectRect.y + INSPECT_PANEL_MARGIN,
+                 inspectRect.w - (INSPECT_PANEL_MARGIN * 2.0f), inspectRect.h - (INSPECT_PANEL_MARGIN * 2.0f),
+                 Colors::Black * INSPECT_BG_ALPHA);
     }
     m_spriteBatch->End();
 
-    // ==========================================
-    // 4. 詳細画面 (Inspect View) の3Dモデル
-    // ==========================================
+    // 詳細画面の3Dモデル
     if (m_showInspectView && m_inspectItem)
     {
         deviceContext->OMSetDepthStencilState(context.commonStates.DepthDefault(), 0);
         if (dsv)
-            deviceContext->ClearDepthStencilView(dsv.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
+            deviceContext->ClearDepthStencilView(dsv.Get(), D3D11_CLEAR_DEPTH, DEPTH_CLEAR_VALUE, 0);
 
-        float inspectX = screenW * INSPECT_VIEW_X_RATIO;
-        float inspectY = screenH * INSPECT_VIEW_Y_RATIO;
-        float inspectW = screenW * INSPECT_VIEW_W_RATIO;
-        float inspectH = screenH * INSPECT_VIEW_H_RATIO;
-
-        float modelX = inspectX + inspectW * INSPECT_MODEL_X_RATIO;
-        float modelY = inspectY + inspectH * INSPECT_MODEL_Y_RATIO;
+        float modelX = inspectRect.x + inspectRect.w * INSPECT_MODEL_X_RATIO;
+        float modelY = inspectRect.y + inspectRect.h * INSPECT_MODEL_Y_RATIO;
 
         m_inspectItem->DrawInspect(deviceContext, context.commonStates, view, proj,
                                    SimpleMath::Vector3(modelX, modelY, 0.0f), m_inspectRotationY);
     }
 
-    // ==========================================
-    // 5. 最前面の描画 (各種UIテキスト、コンテキストメニュー)
-    // ==========================================
+    // 最前面の描画
     deviceContext->OMSetDepthStencilState(context.commonStates.DepthNone(), 0);
     m_spriteBatch->Begin();
 
     // 詳細画面のテキスト描画
-    if (m_showInspectView && m_inspectItem)
+    if (m_showInspectView && m_inspectItem && m_textRenderer)
     {
-        float inspectX = screenW * INSPECT_VIEW_X_RATIO;
-        float inspectY = screenH * INSPECT_VIEW_Y_RATIO;
-        float inspectW = screenW * INSPECT_VIEW_W_RATIO;
-        float inspectH = screenH * INSPECT_VIEW_H_RATIO;
+        // アイテム名
+        std::string name = m_inspectItem->GetName();
+        std::wstring wname(name.begin(), name.end());
+        RECT nameRect = {(LONG)inspectRect.x, (LONG)(inspectRect.y + INSPECT_NAME_OFFSET_Y),
+                         (LONG)(inspectRect.x + inspectRect.w),
+                         (LONG)(inspectRect.y + INSPECT_NAME_OFFSET_Y + INSPECT_NAME_HEIGHT)};
+        m_textRenderer->DrawStringInRect(m_spriteBatch.get(), wname.c_str(), nameRect, TEXT_COLOR_WHITE,
+                                         TextAlignment::Center, TEXT_SCALE_INSPECT_NAME);
 
-        if (m_textRenderer)
-        {
-            std::string name = m_inspectItem->GetName();
-            std::wstring wname(name.begin(), name.end());
-            RECT nameRect = {(LONG)inspectX, (LONG)(inspectY + INSPECT_NAME_OFFSET_Y), (LONG)(inspectX + inspectW),
-                             (LONG)(inspectY + INSPECT_NAME_OFFSET_Y + INSPECT_NAME_HEIGHT)};
-            m_textRenderer->DrawStringInRect(m_spriteBatch.get(), wname.c_str(), nameRect, Color(1.f, 1.f, 1.f, 1.f),
-                                             TextAlignment::Center, 1.2f);
+        // 価格
+        std::wstring wprice = L"Value: " + std::to_wstring(m_inspectItem->GetValue()) + L" G";
+        float priceTop = inspectRect.y + inspectRect.h - INSPECT_PRICE_OFFSET_BOTTOM;
+        RECT priceRect = {(LONG)inspectRect.x, (LONG)priceTop, (LONG)(inspectRect.x + inspectRect.w),
+                          (LONG)(priceTop + INSPECT_PRICE_HEIGHT)};
+        m_textRenderer->DrawStringInRect(m_spriteBatch.get(), wprice.c_str(), priceRect, TEXT_COLOR_PRICE,
+                                         TextAlignment::Center, TEXT_SCALE_INSPECT_PRICE);
 
-            std::wstring wprice = L"Value: " + std::to_wstring(m_inspectItem->GetValue()) + L" G";
-            RECT priceRect = {(LONG)inspectX, (LONG)(inspectY + inspectH - INSPECT_PRICE_OFFSET_BOTTOM),
-                              (LONG)(inspectX + inspectW),
-                              (LONG)(inspectY + inspectH - INSPECT_PRICE_OFFSET_BOTTOM + INSPECT_PRICE_HEIGHT)};
-            m_textRenderer->DrawStringInRect(m_spriteBatch.get(), wprice.c_str(), priceRect,
-                                             Color(1.f, 0.8f, 0.2f, 1.f), TextAlignment::Center, 0.8f);
+        // 説明文
+        std::wstring wdesc = m_inspectItem->GetDescription();
+        m_textRenderer->DrawString(
+            m_spriteBatch.get(), wdesc.c_str(),
+            Vector2(inspectRect.x + INSPECT_TEXT_MARGIN_X, inspectRect.y + inspectRect.h * INSPECT_DESC_Y_RATIO),
+            TEXT_COLOR_DESCRIPTION, TextAlignment::Left, TEXT_SCALE_INSPECT_DESC);
 
-            std::wstring wdesc = m_inspectItem->GetDescription();
-            m_textRenderer->DrawString(
-                m_spriteBatch.get(), wdesc.c_str(),
-                Vector2(inspectX + INSPECT_TEXT_MARGIN_X, inspectY + inspectH * INSPECT_DESC_Y_RATIO),
-                Color(0.8f, 0.8f, 0.8f, 1.f), TextAlignment::Left, 0.6f);
-
-            m_textRenderer->DrawString(
-                m_spriteBatch.get(), L"Right Click to Close",
-                Vector2(inspectX + INSPECT_TEXT_MARGIN_X, inspectY + inspectH - INSPECT_HINT_OFFSET_BOTTOM),
-                Color(0.5f, 0.5f, 0.5f, 1.f), TextAlignment::Left, 0.5f);
-        }
+        // 操作ヒント
+        m_textRenderer->DrawString(
+            m_spriteBatch.get(), L"Right Click to Close",
+            Vector2(inspectRect.x + INSPECT_TEXT_MARGIN_X, inspectRect.y + inspectRect.h - INSPECT_HINT_OFFSET_BOTTOM),
+            TEXT_COLOR_HINT, TextAlignment::Left, TEXT_SCALE_INSPECT_HINT);
     }
 
     // ツールチップ
@@ -391,15 +378,15 @@ void Inventory::Draw(GameContext& context)
     {
         float tX = m_hoverPos.x + TOOLTIP_OFFSET_X;
         float tY = m_hoverPos.y + TOOLTIP_OFFSET_Y;
-        DrawRect(tX, tY, TOOLTIP_WIDTH, TOOLTIP_HEIGHT, Colors::Black * 0.8f);
+        DrawRect(tX, tY, TOOLTIP_WIDTH, TOOLTIP_HEIGHT, Colors::Black * TOOLTIP_BG_ALPHA);
         if (m_textRenderer)
         {
             std::string name = m_hoveredItem->GetName();
             std::wstring wname(name.begin(), name.end());
             RECT textRect = {(LONG)(tX + TEXT_PADDING_X), (LONG)tY, (LONG)(tX + TOOLTIP_WIDTH),
                              (LONG)(tY + TOOLTIP_HEIGHT)};
-            m_textRenderer->DrawStringInRect(m_spriteBatch.get(), wname.c_str(), textRect, Color(1.f, 1.f, 1.f, 1.f),
-                                             TextAlignment::Left, 0.6f);
+            m_textRenderer->DrawStringInRect(m_spriteBatch.get(), wname.c_str(), textRect, TEXT_COLOR_WHITE,
+                                             TextAlignment::Left, TEXT_SCALE_TOOLTIP);
         }
     }
 
@@ -408,25 +395,27 @@ void Inventory::Draw(GameContext& context)
     {
         float mX = m_contextMenuPos.x;
         float mY = m_contextMenuPos.y;
-        DrawRect(mX, mY, CONTEXT_MENU_WIDTH, CONTEXT_MENU_HEIGHT, Colors::DarkRed * 0.9f);
+        const float innerWidth = CONTEXT_MENU_WIDTH - (MENU_INNER_OFFSET * 2.0f);
+        const float innerHeight = MENU_ITEM_HEIGHT - (MENU_INNER_OFFSET * 2.0f);
 
-        DrawRect(mX + MENU_INNER_OFFSET, mY + MENU_INNER_OFFSET, CONTEXT_MENU_WIDTH - (MENU_INNER_OFFSET * 2.0f),
-                 MENU_ITEM_HEIGHT - (MENU_INNER_OFFSET * 2.0f), Colors::SteelBlue * 0.9f);
-        DrawRect(mX + MENU_INNER_OFFSET, mY + MENU_ITEM_HEIGHT + MENU_INNER_OFFSET,
-                 CONTEXT_MENU_WIDTH - (MENU_INNER_OFFSET * 2.0f), MENU_ITEM_HEIGHT - (MENU_INNER_OFFSET * 2.0f),
-                 Colors::IndianRed * 0.9f);
+        // 外枠,Inspect,Drop Item項目の順に重ねて描画する
+        DrawRect(mX, mY, CONTEXT_MENU_WIDTH, CONTEXT_MENU_HEIGHT, Colors::DarkRed * CONTEXT_MENU_ALPHA);
+        DrawRect(mX + MENU_INNER_OFFSET, mY + MENU_INNER_OFFSET, innerWidth, innerHeight,
+                 Colors::SteelBlue * CONTEXT_MENU_ALPHA);
+        DrawRect(mX + MENU_INNER_OFFSET, mY + MENU_ITEM_HEIGHT + MENU_INNER_OFFSET, innerWidth, innerHeight,
+                 Colors::IndianRed * CONTEXT_MENU_ALPHA);
 
         if (m_textRenderer)
         {
             RECT textRectInspect = {(LONG)(mX + TEXT_PADDING_X), (LONG)mY, (LONG)(mX + CONTEXT_MENU_WIDTH),
                                     (LONG)(mY + MENU_ITEM_HEIGHT)};
-            m_textRenderer->DrawStringInRect(m_spriteBatch.get(), L"Inspect", textRectInspect,
-                                             Color(1.f, 1.f, 1.f, 1.f), TextAlignment::Left, 0.5f);
+            m_textRenderer->DrawStringInRect(m_spriteBatch.get(), L"Inspect", textRectInspect, TEXT_COLOR_WHITE,
+                                             TextAlignment::Left, TEXT_SCALE_MENU);
 
             RECT textRectDrop = {(LONG)(mX + TEXT_PADDING_X), (LONG)(mY + MENU_ITEM_HEIGHT),
                                  (LONG)(mX + CONTEXT_MENU_WIDTH), (LONG)(mY + CONTEXT_MENU_HEIGHT)};
-            m_textRenderer->DrawStringInRect(m_spriteBatch.get(), L"Drop Item", textRectDrop, Color(1.f, 1.f, 1.f, 1.f),
-                                             TextAlignment::Left, 0.5f);
+            m_textRenderer->DrawStringInRect(m_spriteBatch.get(), L"Drop Item", textRectDrop, TEXT_COLOR_WHITE,
+                                             TextAlignment::Left, TEXT_SCALE_MENU);
         }
     }
 
@@ -435,7 +424,14 @@ void Inventory::Draw(GameContext& context)
 }
 
 /**
- * @brief 指定した座標に四角形を描画します。
+ * @brief 指定した座標に四角形を描画する
+ * 
+ * @param x 左上のX座標
+ * @param y 左上のY座標
+ * @param width 矩形の幅
+ * @param height 矩形の高さ
+ * 
+ * @param color 描画色
  */
 void Inventory::DrawRect(float x, float y, float width, float height, FXMVECTOR color)
 {
@@ -448,7 +444,47 @@ void Inventory::DrawRect(float x, float y, float width, float height, FXMVECTOR 
 }
 
 /**
+ * @brief ウィンドウ座標のマウス位置を、描画解像度の座標へ変換する
+ * 
+ * @param context ゲーム全体の共有データ
+ * @param rawX ウィンドウ（クライアント領域）上のマウスX座標
+ * @param rawY ウィンドウ（クライアント領域）上のマウスY座標
+ * @param outX 変換後のX座標
+ * @param outY 変換後のY座標
+ */
+void Inventory::ConvertToScreenSpace(GameContext& context, int rawX, int rawY, float& outX, float& outY) const
+{
+    HWND hwnd = context.deviceResources.GetWindow();
+    RECT clientRect;
+    GetClientRect(hwnd, &clientRect);
+
+    float clientW = static_cast<float>(clientRect.right - clientRect.left);
+    float clientH = static_cast<float>(clientRect.bottom - clientRect.top);
+    auto size = context.deviceResources.GetOutputSize();
+    float screenW = static_cast<float>(size.right - size.left);
+    float screenH = static_cast<float>(size.bottom - size.top);
+
+    outX = static_cast<float>(rawX) * (screenW / clientW);
+    outY = static_cast<float>(rawY) * (screenH / clientH);
+}
+
+/**
+ * @brief 詳細画面のパネル矩形の算出
+ * 
+ * @param screenW 描画解像度の幅
+ * @param screenH 描画解像度の高さ
+ * 
+ * @return 詳細パネルの矩形
+ */
+Inventory::UiRect Inventory::GetInspectRect(float screenW, float screenH) const
+{
+    return {screenW * INSPECT_VIEW_X_RATIO, screenH * INSPECT_VIEW_Y_RATIO, screenW * INSPECT_VIEW_W_RATIO,
+            screenH * INSPECT_VIEW_H_RATIO};
+}
+
+/**
  * @brief 捨てられたアイテムのリストを取得し、内部のリストをクリアします。
+ * @return 捨てられたアイテムのリスト
  */
 std::vector<std::shared_ptr<Item>> Inventory::GetAndClearDroppedItems()
 {
@@ -471,6 +507,7 @@ void Inventory::Clear()
 
 /**
  * @brief インベントリ内の全アイテムの合計価値を計算します。
+ * @return 合計価値
  */
 int Inventory::GetTotalValue() const
 {
@@ -481,7 +518,13 @@ int Inventory::GetTotalValue() const
 }
 
 /**
- * @brief アイテムが指定した座標に配置可能かを判定します。
+ * @brief アイテムが指定した座標に配置可能かを判定する
+ * 
+ * @param item 配置するアイテム
+ * @param startX 配置する左上のグリッドX座標
+ * @param startY 配置する左上のグリッドY座標
+ * 
+ * @return 範囲内かつ他のアイテムと重ならない場合は true
  */
 bool Inventory::CanPlaceItem(const Item* item, int startX, int startY) const
 {
@@ -507,7 +550,13 @@ bool Inventory::CanPlaceItem(const Item* item, int startX, int startY) const
 }
 
 /**
- * @brief アイテムを指定した座標に配置します。
+ * @brief アイテムを指定した座標に配置する
+ * 
+ * @param item 配置するアイテム
+ * @param startX 配置する左上のグリッドX座標
+ * @param startY 配置する左上のグリッドY座標
+ * 
+ * @return 配置に成功したら true
  */
 bool Inventory::PlaceItem(std::shared_ptr<Item> item, int startX, int startY)
 {
@@ -523,7 +572,11 @@ bool Inventory::PlaceItem(std::shared_ptr<Item> item, int startX, int startY)
 }
 
 /**
- * @brief アイテムを空いている場所に自動で配置します。
+ * @brief アイテムを空いている場所に自動で配置する
+ * 
+ * @param item 配置するアイテム
+ * 
+ * @return 配置できる場所が見つかり、配置に成功したら true
  */
 bool Inventory::AutoAddItem(std::shared_ptr<Item> item)
 {
@@ -535,7 +588,11 @@ bool Inventory::AutoAddItem(std::shared_ptr<Item> item)
 }
 
 /**
- * @brief 指定した名前のアイテムをインベントリから1つ探して削除（消費）します。
+ * @brief 指定した名前のアイテムをインベントリから1つ探して削除
+ * 
+ * @param name 削除するアイテムの名前
+ * 
+ * @return 該当アイテムが見つかり削除できたら true
  */
 bool Inventory::RemoveItemByName(const std::string& name)
 {
@@ -563,7 +620,14 @@ bool Inventory::RemoveItemByName(const std::string& name)
 }
 
 /**
- * @brief 指定した座標にあるアイテムを取り出します。
+ * @brief 指定した座標にあるアイテムを取り出す
+ * 
+ * @param gridX 取り出すマスのX座標
+ * @param gridY 取り出すマスのY座標
+ * @param outStartX 取り出したアイテムの左上X座標
+ * @param outStartY 取り出したアイテムの左上Y座標
+ * 
+ * @return 取り出したアイテム。範囲外または空のマスなら nullptr
  */
 std::shared_ptr<Item> Inventory::TakeItem(int gridX, int gridY, int& outStartX, int& outStartY)
 {
@@ -575,11 +639,13 @@ std::shared_ptr<Item> Inventory::TakeItem(int gridX, int gridY, int& outStartX, 
 
     if (FindItemPosition(targetItem, outStartX, outStartY))
     {
+        // グリッド上の全マスから該当アイテムを取り除く
         for (int y = 0; y < INVENTORY_HEIGHT; ++y)
             for (int x = 0; x < INVENTORY_WIDTH; ++x)
                 if (m_grid[y][x] == targetItem)
                     m_grid[y][x] = nullptr;
 
+        // 所持アイテムリストからも取り除く
         for (auto it = m_items.begin(); it != m_items.end(); ++it)
         {
             if (*it == targetItem)
@@ -594,6 +660,12 @@ std::shared_ptr<Item> Inventory::TakeItem(int gridX, int gridY, int& outStartX, 
 
 /**
  * @brief アイテムの左上の座標を検索します。
+ * 
+ * @param item 検索するアイテム
+ * @param outX 見つかった左上X座標
+ * @param outY 見つかった左上Y座標
+ * 
+ * @return 見つかったら true
  */
 bool Inventory::FindItemPosition(std::shared_ptr<Item> item, int& outX, int& outY) const
 {
