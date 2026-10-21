@@ -1,5 +1,6 @@
 ﻿#include "pch.h"
 #include "MinimapUI.h"
+#include <Windows.h>
 #include <DirectXColors.h>
 
 using namespace DirectX;
@@ -7,14 +8,16 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    // --- ミニマップ設定の定数 ---
-    constexpr float MAP_SCALE = 15.0f;      // ミニマップの描画スケール（タイル1個のピクセルサイズ）
+    // ミニマップ設定の定数
+    constexpr float BASE_MAP_SCALE = 15.0f; // 基準となるミニマップの描画スケール
     constexpr int VISION_RADIUS = 1;        // プレイヤー周囲で視界が開放されるマスの広さ
-    constexpr float WORLD_GRID_SIZE = 4.0f; // ワールド空間での1マスのサイズ（3Dモデル上のグリッド間隔）
+    constexpr float WORLD_GRID_SIZE = 4.0f; // ワールド空間での1マスのサイズ
 
-    constexpr float UI_MARGIN_X = 30.0f; // 画面右端からの余白
-    constexpr float UI_MARGIN_Y = 30.0f; // 画面上端からの余白
-    constexpr float ICON_SCALE = 8.0f;   // プレイヤーや敵を示すアイコンのサイズ
+    constexpr float BASE_UI_MARGIN_X = 30.0f; // 基準となる画面右端からの余白
+    constexpr float BASE_UI_MARGIN_Y = 30.0f; // 基準となる画面上端からの余白
+    constexpr float BASE_ICON_SCALE = 8.0f;   // 基準となるアイコンのサイズ
+
+    constexpr float REFERENCE_SCREEN_WIDTH = 1920.0f; //論理画面面積
 }
 
 MinimapUI::MinimapUI()
@@ -70,26 +73,26 @@ void MinimapUI::CreateIconTexture(ID3D11Device* device)
 }
 
 /**
- * @brief ワールド空間の3D座標をミニマップUI上の2D座標に変換します。
+ * @brief ワールド空間の3D座標をミニマップUI上の2D座標に変換する
  *
  * @param worldPos 変換元のワールド座標
  * @return ミニマップ上のローカル2D座標
  */
-Vector2 MinimapUI::WorldToMinimapPos(const Vector3& worldPos) const
+Vector2 MinimapUI::WorldToMinimapPos(const Vector3& worldPos, float currentScale) const
 {
     // ワールド座標をグリッド単位に変換
     float gridX = worldPos.x / WORLD_GRID_SIZE;
     float gridY = -worldPos.z / WORLD_GRID_SIZE;
 
     // グリッドの中心を基準にしつつ、UI上のピクセル座標にスケーリング
-    float uiX = (gridX + 0.5f) * MAP_SCALE;
-    float uiY = (gridY + 0.5f) * MAP_SCALE;
+    float uiX = (gridX + 0.5f) * currentScale;
+    float uiY = (gridY + 0.5f) * currentScale;
 
     return Vector2(uiX, uiY);
 }
 
 /**
- * @brief プレイヤーや敵の位置を更新し、プレイヤーの現在階層と周囲の視界を解放します。
+ * @brief プレイヤーや敵の位置を更新し、プレイヤーの周囲の視界を解放します。
  *
  * @param playerPos プレイヤーの現在のワールド座標
  * @param enemyPositions 敵のワールド座標のリスト
@@ -101,10 +104,8 @@ void MinimapUI::Update(const Vector3& playerPos, const std::vector<Vector3>& ene
 
     if (m_currentStage)
     {
-        // プレイヤーの現在高さを元に、いる階層を算出する
         m_currentFloorIdx = m_currentStage->GetFloorIndex(playerPos.y);
 
-        // 未知の階層に到達した場合は、探索状態を記録する3次元配列を動的に拡張する
         if (m_currentFloorIdx >= m_explored.size())
         {
             m_explored.resize(m_currentFloorIdx + 1,
@@ -114,7 +115,7 @@ void MinimapUI::Update(const Vector3& playerPos, const std::vector<Vector3>& ene
         int pX = 0, pY = 0;
         m_currentStage->WorldToGrid(playerPos, pX, pY);
 
-        // プレイヤーの周囲のマスを探索済みに変更する
+        // プレイヤーの周囲のマスのみを探索済みに変更する
         for (int y = -VISION_RADIUS; y <= VISION_RADIUS; ++y)
         {
             for (int x = -VISION_RADIUS; x <= VISION_RADIUS; ++x)
@@ -124,7 +125,6 @@ void MinimapUI::Update(const Vector3& playerPos, const std::vector<Vector3>& ene
 
                 if (targetX >= 0 && targetX < m_mapWidth && targetY >= 0 && targetY < m_mapHeight)
                 {
-                    // 現在の階層のみ視界を開放する
                     m_explored[m_currentFloorIdx][targetY][targetX] = true;
                 }
             }
@@ -133,7 +133,7 @@ void MinimapUI::Update(const Vector3& playerPos, const std::vector<Vector3>& ene
 }
 
 /**
- * @brief 探索済みのマップ領域と、同じ階層にいるキャラクターを画面に描画します。
+ * @brief 探索済みのマップ領域と、キャラクター・出口の位置を描画します。
  *
  * @param gameContext ゲーム全体の共有データ
  */
@@ -146,74 +146,145 @@ void MinimapUI::Render(GameContext& gameContext)
 
     auto size = gameContext.deviceResources.GetOutputSize();
     float screenWidth = static_cast<float>(size.right - size.left);
-    float mapDisplayWidth = m_mapWidth * MAP_SCALE;
 
-    // 画面右上を基準にミニマップの原点を計算
-    Vector2 mapOrigin(screenWidth - mapDisplayWidth - UI_MARGIN_X, UI_MARGIN_Y);
+    // 現在の画面幅と基準幅の比率を計算し、UIスケールを決定する
+    float uiScaleRatio = screenWidth / REFERENCE_SCREEN_WIDTH;
 
-    m_spriteBatch->Begin(SpriteSortMode_Deferred, m_states->NonPremultiplied(), m_states->PointClamp());
+    // スケール比率を適用した現在の描画パラメータ
+    float currentMapScale = BASE_MAP_SCALE * uiScaleRatio;
+    float currentMarginX = BASE_UI_MARGIN_X * uiScaleRatio;
+    float currentMarginY = BASE_UI_MARGIN_Y * uiScaleRatio;
+    float currentIconScale = BASE_ICON_SCALE * uiScaleRatio;
 
-    Vector2 tileScale(MAP_SCALE, MAP_SCALE);
-    Vector2 tileOrigin(0.0f, 0.0f);
+    // 描画すべき要素が存在する範囲を計算する
+    int minX = m_mapWidth, maxX = -1;
+    int minY = m_mapHeight, maxY = -1;
+    bool hasVisibleContent = false;
 
-    // グリッドを走査し、現在の階層の探索済みのマスのみを描画する
+    // 探索済みのマスをカウント
     for (int y = 0; y < m_mapHeight; ++y)
     {
         for (int x = 0; x < m_mapWidth; ++x)
         {
-            // 未探索マスは何も描画せず真っ暗にする
-            if (!m_explored[m_currentFloorIdx][y][x])
-                continue;
-
-            int tile = m_currentStage->GetTile(m_currentFloorIdx, x, y);
-            Color tileColor;
-
-            if (tile == Stage::TILE_WALL)
+            if (m_explored[m_currentFloorIdx][y][x])
             {
-                tileColor = Color(0.0f, 0.0f, 0.0f, 0.8f);
-            }
-            else if (tile == Stage::TILE_EXIT)
-            {
-                tileColor = Color(0.0f, 1.0f, 0.0f, 0.8f);
-            }
-            else if (tile >= Stage::TILE_STAIRS_N && tile <= Stage::TILE_STAIRS_W)
-            {
-                tileColor = Color(1.0f, 1.0f, 0.0f, 0.8f); // 階段は黄色
-            }
-            else if (tile == Stage::TILE_NONE)
-            {
-                tileColor = Color(1.0f, 1.0f, 1.0f, 0.4f); // 通常の床は半透明の白
-            }
-            else
-            {
-                continue;
+                minX = std::min(minX, x);
+                maxX = std::max(maxX, x);
+                minY = std::min(minY, y);
+                maxY = std::max(maxY, y);
+                hasVisibleContent = true;
             }
 
-            Vector2 pos = mapOrigin + Vector2(x * MAP_SCALE, y * MAP_SCALE);
-            m_spriteBatch->Draw(m_iconTexture.Get(), pos, nullptr, tileColor, 0.0f, tileOrigin, tileScale);
+            // 出口マスも常時表示対象のため範囲に含める
+            if (m_currentStage->GetTile(m_currentFloorIdx, x, y) == Stage::TILE_EXIT)
+            {
+                minX = std::min(minX, x);
+                maxX = std::max(maxX, x);
+                minY = std::min(minY, y);
+                maxY = std::max(maxY, y);
+                hasVisibleContent = true;
+            }
         }
     }
 
-    // プレイヤーのアイコンを描画する
-    Vector2 playerUIPos = mapOrigin + WorldToMinimapPos(m_playerPos);
-    Vector2 iconOrigin(0.5f, 0.5f);
-    Vector2 iconScale(ICON_SCALE, ICON_SCALE);
-    m_spriteBatch->Draw(m_iconTexture.Get(), playerUIPos, nullptr, Colors::Cyan, 0.0f, iconOrigin, iconScale);
-
-    // 敵のアイコンを描画する（見えている範囲かつ同じ階層の場合のみ）
+    // 敵の位置も常時表示対象のため範囲に含める
     for (const auto& enemyPos : m_enemyPositions)
     {
         if (m_currentStage->GetFloorIndex(enemyPos.y) == m_currentFloorIdx)
         {
             int eX = 0, eY = 0;
             m_currentStage->WorldToGrid(enemyPos, eX, eY);
-
-            // 敵がいるマスが探索済みの場合のみ表示する
-            if (eX >= 0 && eX < m_mapWidth && eY >= 0 && eY < m_mapHeight && m_explored[m_currentFloorIdx][eY][eX])
+            if (eX >= 0 && eX < m_mapWidth && eY >= 0 && eY < m_mapHeight)
             {
-                Vector2 enemyUIPos = mapOrigin + WorldToMinimapPos(enemyPos);
-                m_spriteBatch->Draw(m_iconTexture.Get(), enemyUIPos, nullptr, Colors::Red, 0.0f, iconOrigin, iconScale);
+                minX = std::min(minX, eX);
+                maxX = std::max(maxX, eX);
+                minY = std::min(minY, eY);
+                maxY = std::max(maxY, eY);
+                hasVisibleContent = true;
             }
+        }
+    }
+
+    if (!hasVisibleContent)
+        return;
+
+    // 実際の描画範囲のグリッド幅と高さ
+    int activeWidth = maxX - minX + 1;
+    int activeHeight = maxY - minY + 1;
+
+    float actualDisplayWidth = activeWidth * currentMapScale;
+
+    // minX, minYのマスが指定位置に来るように座標調整
+    Vector2 mapOrigin(screenWidth - actualDisplayWidth - currentMarginX - (minX * currentMapScale),
+                      currentMarginY - (minY * currentMapScale));
+
+    m_spriteBatch->Begin(SpriteSortMode_Deferred, m_states->NonPremultiplied(), m_states->PointClamp());
+
+    Vector2 tileScale(currentMapScale, currentMapScale);
+    Vector2 tileOrigin(0.0f, 0.0f);
+
+    // 背景の黒板を描画
+    float bgPadding = 10.0f * uiScaleRatio;
+    Vector2 bgPos(screenWidth - actualDisplayWidth - currentMarginX - bgPadding, currentMarginY - bgPadding);
+    Vector2 bgScale(actualDisplayWidth + (bgPadding * 2.0f), (activeHeight * currentMapScale) + (bgPadding * 2.0f));
+    m_spriteBatch->Draw(m_iconTexture.Get(), bgPos, nullptr, Color(0.0f, 0.0f, 0.0f, 0.5f), 0.0f, tileOrigin, bgScale);
+
+    // グリッドを走査し、探索済みのマスのみ壁・床・階段を描画する
+    for (int y = 0; y < m_mapHeight; ++y)
+    {
+        for (int x = 0; x < m_mapWidth; ++x)
+        {
+            int tile = m_currentStage->GetTile(m_currentFloorIdx, x, y);
+
+            // 出口マスは未探索でも常時緑色で表示
+            if (tile == Stage::TILE_EXIT)
+            {
+                Vector2 pos = mapOrigin + Vector2(x * currentMapScale, y * currentMapScale);
+                m_spriteBatch->Draw(m_iconTexture.Get(), pos, nullptr, Color(0.0f, 1.0f, 0.0f, 0.8f), 0.0f, tileOrigin,
+                                    tileScale);
+                continue;
+            }
+
+            // 出口以外のマスはプレイヤーが歩いた場所のみ描画
+            if (!m_explored[m_currentFloorIdx][y][x])
+                continue;
+
+            Color tileColor;
+            if (tile == Stage::TILE_WALL)
+            {
+                tileColor = Color(0.2f, 0.2f, 0.2f, 0.8f);
+            }
+            else if (tile >= Stage::TILE_STAIRS_N && tile <= Stage::TILE_STAIRS_W)
+            {
+                tileColor = Color(1.0f, 1.0f, 0.0f, 0.8f);
+            }
+            else if (tile == Stage::TILE_NONE)
+            {
+                tileColor = Color(0.8f, 0.8f, 0.8f, 0.6f);
+            }
+            else
+            {
+                continue;
+            }
+
+            Vector2 pos = mapOrigin + Vector2(x * currentMapScale, y * currentMapScale);
+            m_spriteBatch->Draw(m_iconTexture.Get(), pos, nullptr, tileColor, 0.0f, tileOrigin, tileScale);
+        }
+    }
+
+    // プレイヤーのアイコンを描画
+    Vector2 playerUIPos = mapOrigin + WorldToMinimapPos(m_playerPos, currentMapScale);
+    Vector2 iconOrigin(0.5f, 0.5f);
+    Vector2 iconScale(currentIconScale, currentIconScale);
+    m_spriteBatch->Draw(m_iconTexture.Get(), playerUIPos, nullptr, Colors::Cyan, 0.0f, iconOrigin, iconScale);
+
+    // 敵のアイコンを描画
+    for (const auto& enemyPos : m_enemyPositions)
+    {
+        if (m_currentStage->GetFloorIndex(enemyPos.y) == m_currentFloorIdx)
+        {
+            Vector2 enemyUIPos = mapOrigin + WorldToMinimapPos(enemyPos, currentMapScale);
+            m_spriteBatch->Draw(m_iconTexture.Get(), enemyUIPos, nullptr, Colors::Red, 0.0f, iconOrigin, iconScale);
         }
     }
 

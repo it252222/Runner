@@ -198,6 +198,8 @@
     <ClInclude Include="ImaseLib\SceneManager.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="Scene\BaseScene\BaseScene.h" />
+    <ClInclude Include="Scene\GameOverScene\GameOver.h" />
+    <ClInclude Include="Scene\GameOverScene\GameOverScene.h" />
     <ClInclude Include="Scene\GameScene\GameScene.h" />
     <ClInclude Include="Scene\GameScene\Game\Component\DoorComponent.h" />
     <ClInclude Include="Scene\GameScene\Game\Component\ItemComponent.h" />
@@ -264,6 +266,8 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="Scene\BaseScene\BaseScene.cpp" />
+    <ClCompile Include="Scene\GameOverScene\GameOver.cpp" />
+    <ClCompile Include="Scene\GameOverScene\GameOverScene.cpp" />
     <ClCompile Include="Scene\GameScene\GamesScene.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Effect\EffectManager.cpp" />
     <ClCompile Include="Scene\GameScene\Game\Enemy\Enemy.cpp" />

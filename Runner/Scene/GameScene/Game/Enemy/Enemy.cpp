@@ -193,7 +193,6 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
         m_isInvestigatingSound = false;
     }
 
-    // --- BGMの共通制御（全エネミー共有の静的変数で管理） ---
     // 複数の敵が存在する場合、1体でもChase状態ならChaseBGMを鳴らし、全員がPatrol/LookAroundに戻ったらGameBGMに戻すためのタイマー制御
     static EnemyState s_prevBgmState = (EnemyState)-1;
     static float s_chaseBgmTimer = 0.0f;
@@ -205,6 +204,10 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
         {
             AudioManager::GetInstance().PlayBGM(L"Resources/Sounds/Chase.wav", 0.5f);
             s_prevBgmState = EnemyState::Chase;
+        }
+        else
+        {
+            AudioManager::GetInstance().StopSE(L"Resources/Sounds/Enemy_Run.wav");
         }
     }
     else
@@ -225,8 +228,6 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
     {
         case EnemyState::Patrol:
         {
-            // 巡回時のBGM再生はUpdate先頭の共通処理へ移動
-
             // 巡回目標がない場合は新しくランダムな目標を設定
             if (!m_hasPatrolTarget && !m_isInvestigatingSound)
             {
@@ -718,7 +719,7 @@ bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
     float dirX = dx / dist, dirZ = dz / dist;
     float forwardX = sin(m_yaw), forwardZ = cos(m_yaw);
     float dotProduct = (dirX * forwardX) + (dirZ * forwardZ);
-    float halfAngleRad = DirectX::XMConvertToRadians(SIGHT_ANGLE * 0.5f);
+    constexpr float halfAngleRad = DirectX::XMConvertToRadians(SIGHT_ANGLE * 0.5f);
     float threshold = cos(halfAngleRad);
 
     if (dotProduct >= threshold)

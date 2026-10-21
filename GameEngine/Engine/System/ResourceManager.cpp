@@ -43,7 +43,8 @@ public:
      *
      * @return 生成されたエフェクトの共有ポインタ
      */
-    std::shared_ptr<DirectX::IEffect> CreateEffect(const DirectX::IEffectFactory::EffectInfo& info, ID3D11DeviceContext* deviceContext) override
+    std::shared_ptr<DirectX::IEffect> CreateEffect(const DirectX::IEffectFactory::EffectInfo& info,
+                                                   ID3D11DeviceContext* deviceContext) override
     {
         // デバイスを使ってBasicEffectのインスタンスを生成する
         auto effect = std::make_shared<DirectX::BasicEffect>(m_device);
@@ -70,8 +71,7 @@ public:
     }
 
     /*
-     * @brief テクスチャを生成する関数（オーバーライド）
-     *        テクスチャが存在しないというエラーを完全に防ぐため、あえて何もロードしない。
+     * @brief テクスチャを生成する関数
      *
      * @param name テクスチャファイル名
      * @param deviceContext デバイスコンテキスト
@@ -82,9 +82,18 @@ public:
     void CreateTexture(const wchar_t* name, ID3D11DeviceContext* deviceContext,
                        ID3D11ShaderResourceView** textureView) override
     {
-        // 呼び出し元にnullptrを返し、テクスチャがないものとして扱わせる
         if (textureView)
-            *textureView = nullptr;
+        {
+            // ダミーの白テクスチャを返す
+            auto whiteTex = ResourceManager::GetInstance().GetWhiteTexture(m_device);
+            *textureView = whiteTex.Get();
+
+            // 呼び出し元で参照カウントを加算する
+            if (*textureView)
+            {
+                (*textureView)->AddRef();
+            }
+        }
     }
 };
 
@@ -101,7 +110,7 @@ ResourceManager& ResourceManager::GetInstance()
 }
 
 /*
- * @brief SDKMESHモデルを取得する。キャッシュにあればそれを返し、なければロードする。
+ * @brief SDKMESHモデルを取得する
  *
  * @param device Direct3Dデバイス
  * @param filePath モデルファイルのパス
@@ -119,7 +128,8 @@ std::shared_ptr<DirectX::Model> ResourceManager::GetModel(ID3D11Device* device, 
         return it->second;
 
     // キャッシュになかった場合は新規にSDKMESHファイルからモデルをロードする
-    auto model = DirectX::Model::CreateFromSDKMESH(device, filePath.c_str(), fxFactory, DirectX::ModelLoader_CounterClockwise | DirectX::ModelLoader_IncludeBones);
+    auto model = DirectX::Model::CreateFromSDKMESH(
+        device, filePath.c_str(), fxFactory, DirectX::ModelLoader_CounterClockwise | DirectX::ModelLoader_IncludeBones);
 
     // ロードに成功した場合
     if (model)
@@ -137,7 +147,7 @@ std::shared_ptr<DirectX::Model> ResourceManager::GetModel(ID3D11Device* device, 
 }
 
 /*
- * @brief アニメーションデータを取得する。キャッシュにあればそれを返し、なければロードする。
+ * @brief アニメーションデータを取得する
  *
  * @param filePath アニメーションファイルのパス
  *
@@ -168,7 +178,7 @@ std::shared_ptr<DX::AnimationSDKMESH> ResourceManager::GetAnimation(const std::w
 }
 
 /*
- * @brief WIC形式のテクスチャを取得する。キャッシュにあればそれを返し、なければロードする。
+ * @brief テクスチャを取得する
  *
  * @param device Direct3Dデバイス
  * @param filePath テクスチャファイルのパス
@@ -181,11 +191,21 @@ Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ResourceManager::GetTexture(ID3
     // すでに読み込み済みのテクスチャがないかキャッシュを検索する
     auto it = m_textures.find(filePath);
     // キャッシュに存在する場合はそれを返す
-    if (it != m_textures.end()) return it->second;
+    if (it != m_textures.end())
+        return it->second;
+
+    // 拡張子を取得
+    std::wstring ext = filePath.substr(filePath.find_last_of(L".") + 1);
+
+    // DDSファイルの場合はGetTextureDDSへ委譲
+    if (ext == L"dds")
+    {
+        return GetTextureDDS(device, filePath);
+    }
 
     // 新規に読み込むためのComPtrを準備
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> texture;
-    // ファイルからWICテクスチャをロードする
+    // ファイルからWICテクスチャ(PNG, JPGなど)をロードする
     if (SUCCEEDED(DirectX::CreateWICTextureFromFile(device, filePath.c_str(), nullptr, texture.GetAddressOf())))
     {
         // ロードに成功した場合はキャッシュに保存する
@@ -199,7 +219,7 @@ Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ResourceManager::GetTexture(ID3
 }
 
 /*
- * @brief CMOモデルを取得する。キャッシュにあればそれを返し、なければ安全なファクトリを使ってロードする。
+ * @brief CMOモデルを取得する
  *
  * @param device Direct3Dデバイス
  * @param filePath CMOモデルファイルのパス
@@ -213,7 +233,8 @@ std::shared_ptr<DirectX::Model> ResourceManager::GetModelCMO(ID3D11Device* devic
     // すでに読み込み済みのモデルがないかキャッシュを検索する
     auto it = m_models.find(filePath);
     // キャッシュに存在する場合はそれを返す
-    if (it != m_models.end()) return it->second;
+    if (it != m_models.end())
+        return it->second;
 
     try
     {
@@ -243,7 +264,7 @@ std::shared_ptr<DirectX::Model> ResourceManager::GetModelCMO(ID3D11Device* devic
 }
 
 /*
- * @brief DDS形式のテクスチャを取得する。キャッシュにあればそれを返し、なければロードする。
+ * @brief DDS形式のテクスチャを取得する
  *
  * @param device Direct3Dデバイス
  * @param filePath DDSファイルのパス

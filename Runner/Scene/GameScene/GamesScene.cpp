@@ -27,7 +27,7 @@ void GamesScene::Update(Imase::ISceneController<SceneId>& sceneController, GameC
 
     if (m_gameManager->GetIsPlayerDead())
     {
-        sceneController.RequestSwitch(SceneId::ResultScene);
+        sceneController.RequestSwitch(SceneId::GameOverScene);
     }
 
     if (m_gameManager->GetIsPlayerEscaped())

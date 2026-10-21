@@ -101,13 +101,41 @@ void UIManager::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::C
     if (m_operationUITexture)
     {
         auto outputSize = context.deviceResources.GetOutputSize();
-        RECT destRect;
-        destRect.left = 0;
-        destRect.top = 0;
-        destRect.right = outputSize.right - outputSize.left;  // 画面の幅に合わせて引き伸ばす
-        destRect.bottom = outputSize.bottom - outputSize.top; // 画面の高さに合わせて引き伸ばす
+        float screenWidth = static_cast<float>(outputSize.right - outputSize.left);
+        float screenHeight = static_cast<float>(outputSize.bottom - outputSize.top);
 
-        m_spriteBatch->Draw(m_operationUITexture.Get(), destRect, nullptr, DirectX::Colors::White);
+        // テクスチャの元のサイズを取得する
+        Microsoft::WRL::ComPtr<ID3D11Resource> resource;
+        m_operationUITexture->GetResource(resource.GetAddressOf());
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> tex2D;
+        if (SUCCEEDED(resource.As(&tex2D)))
+        {
+            D3D11_TEXTURE2D_DESC desc;
+            tex2D->GetDesc(&desc);
+
+            float texWidth = static_cast<float>(desc.Width);
+            float texHeight = static_cast<float>(desc.Height);
+
+            // 画面サイズに収まるようにアスペクト比を維持してスケールを計算する
+            float scale = screenWidth / texWidth;
+
+            DirectX::SimpleMath::Vector2 pos(0.0f, 0.0f);
+            DirectX::SimpleMath::Vector2 origin(0.0f, 0.0f);
+            DirectX::SimpleMath::Vector2 scaleVec(scale, scale);
+
+            m_spriteBatch->Draw(m_operationUITexture.Get(), pos, nullptr, DirectX::Colors::White, 0.0f, origin,
+                                scaleVec);
+        }
+        else
+        {
+            // フォールバック
+            RECT destRect;
+            destRect.left = 0;
+            destRect.top = 0;
+            destRect.right = outputSize.right - outputSize.left;
+            destRect.bottom = outputSize.bottom - outputSize.top;
+            m_spriteBatch->Draw(m_operationUITexture.Get(), destRect, nullptr, DirectX::Colors::White);
+        }
     }
 
     m_spriteBatch->End();

@@ -90,10 +90,9 @@ public:
     }
 
 private:
-    void GenerateShelvesAndItems(GameContext& context);
-    void GenerateDoors(GameContext& context);
+    void GenerateShelvesAndItems(GameContext& context, std::set<std::tuple<int, int, int>>& occupiedCells);
+    void GenerateDoors(GameContext& context, std::set<std::tuple<int, int, int>>& occupiedCells);
 
-    // 静的メッシュの描画用リソースと、各ポリゴンを描画する位置を保持する変換行列リスト
     std::unique_ptr<Wall> m_wallResource;                 // 壁を描画するためのリソース管理クラス
     std::vector<DirectX::XMFLOAT4X4> m_wallTransforms;    // 壁ポリゴンの配置行列リスト
     std::vector<DirectX::XMFLOAT4X4> m_floorTransforms;   // 床ポリゴンの配置行列リスト

@@ -541,6 +541,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
                 mutableStage->m_dynamicObjects.erase(targetObjIt);
                 m_canInteract = false;
                 foundItemComp = nullptr;
+                AudioManager::GetInstance().PlaySE(L"Resources/Sounds/ItemGet.wav");
             }
         }
         else if (foundDoorComp)

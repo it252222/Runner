@@ -6,6 +6,7 @@
 #include "Scene/TitleScene/TitleScene.h"
 #include "Scene/GameScene/GameScene.h"
 #include "Scene/ResultScene/ResulutScene.h"
+#include "Scene/GameOverScene/GameOverScene.h"
 #include "Scene/StageEditor/StageEditorScene.h"
 #include "InputManager.h"
 #include "Scene/GameScene/Game/Component/ItemComponent.h"
@@ -37,6 +38,7 @@ void GreedyEscape::Initialize(DX::DeviceResources* deviceResources, DX::StepTime
     m_sceneManager.RegisterScene<TitleScene>(SceneId::TitleScene);
     m_sceneManager.RegisterScene<GamesScene>(SceneId::GamesScene);
     m_sceneManager.RegisterScene<ResulutScene>(SceneId::ResultScene);
+    m_sceneManager.RegisterScene<GameOverScene>(SceneId::GameOverScene);
     m_sceneManager.RegisterScene<StageEditorScene>(SceneId::StageEditorScene);
 
     // ゲームコンテキストの設定

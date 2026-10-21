@@ -259,16 +259,20 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
 
     m_dynamicObjects.clear();
 
-    // ギミックやアイテムの自動生成処理の実行
-    GenerateShelvesAndItems(context);
-    GenerateDoors(context);
+    std::set<std::tuple<int, int, int>> occupiedCells;
+
+    // 先に扉を生成し、位置を占有登録する
+    GenerateDoors(context, occupiedCells);
+    // その後、扉と被らないように棚とアイテムを生成する
+    GenerateShelvesAndItems(context, occupiedCells);
 }
 
 /**
  * @brief 棚とアイテムの自動生成を行います。
  * @param context ゲーム全体の共有データ
+ * @param occupiedCells 扉などですでに占有されているグリッド座標のセット（参照渡し）
  */
-void Stage::GenerateShelvesAndItems(GameContext& context)
+void Stage::GenerateShelvesAndItems(GameContext& context, std::set<std::tuple<int, int, int>>& occupiedCells)
 {
     struct Candidate
     {
@@ -285,6 +289,10 @@ void Stage::GenerateShelvesAndItems(GameContext& context)
         {
             for (int x = 1; x < m_width - 1; ++x)
             {
+                // すでに扉などで占有されている場所は除外
+                if (occupiedCells.find({f, x, y}) != occupiedCells.end())
+                    continue;
+
                 int tile = m_grid3D[f][y][x];
                 bool isStairs = (tile >= TILE_STAIRS_N && tile <= TILE_STAIRS_W);
 
@@ -320,6 +328,9 @@ void Stage::GenerateShelvesAndItems(GameContext& context)
         int randomIndex = rand() % candidates.size();
         Candidate chosen = candidates[randomIndex];
         candidates.erase(candidates.begin() + randomIndex);
+
+        // 配置した場所を占有リストに追加
+        occupiedCells.insert({chosen.floor, chosen.gridX, chosen.gridY});
 
         DirectX::XMFLOAT3 pos = GridToWorld(chosen.gridX, chosen.gridY);
         pos.y = FLOOR_HEIGHT + (chosen.floor * FLOOR_SPACING);
@@ -366,10 +377,12 @@ void Stage::GenerateShelvesAndItems(GameContext& context)
 }
 
 /**
- * @brief マップ内の通路を検知し、扉を自動配置します。
+ * @brief マップ内の通路を検知し、扉を配置する
+ * 
  * @param context ゲーム全体の共有データ
+ * @param occupiedCells 占有されているグリッド座標のセット
  */
-void Stage::GenerateDoors(GameContext& context)
+void Stage::GenerateDoors(GameContext& context, std::set<std::tuple<int, int, int>>& occupiedCells)
 {
     struct DoorCandidate
     {
@@ -386,6 +399,10 @@ void Stage::GenerateDoors(GameContext& context)
         {
             for (int x = 1; x < m_width - 1; ++x)
             {
+                // すでに棚などで占有されている場所は除外
+                if (occupiedCells.find({f, x, y}) != occupiedCells.end())
+                    continue;
+
                 int tile = m_grid3D[f][y][x];
 
                 if (tile == TILE_NONE)
@@ -431,6 +448,9 @@ void Stage::GenerateDoors(GameContext& context)
         DoorCandidate chosen = candidates[randomIndex];
         candidates.erase(candidates.begin() + randomIndex);
 
+        // 配置した場所を占有リストに追加
+        occupiedCells.insert({chosen.floor, chosen.gridX, chosen.gridY});
+
         DirectX::XMFLOAT3 pos = GridToWorld(chosen.gridX, chosen.gridY);
         pos.y = FLOOR_HEIGHT + (chosen.floor * FLOOR_SPACING);
 
@@ -439,7 +459,6 @@ void Stage::GenerateDoors(GameContext& context)
             prefab->SetRotation(DirectX::SimpleMath::Vector3(0.0f, XMConvertToRadians(chosen.rotationY), 0.0f));
             if (auto* doorComp = prefab->GetComponent<DoorComponent>())
             {
-                // 初期状態でランダムに開いているか閉まっているかを設定する
                 bool randomOpen = (rand() % 2 == 0);
                 if (randomOpen)
                 {

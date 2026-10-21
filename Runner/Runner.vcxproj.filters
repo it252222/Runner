@@ -128,6 +128,12 @@
     <ClCompile Include="Scene\GameScene\Game\System\CollisionRenderer.cpp">
       <Filter>Scene\GamesScene\Game\System</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\GameOverScene\GameOver.cpp">
+      <Filter>Scene\GameOverScene</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\GameOverScene\GameOverScene.cpp">
+      <Filter>Scene\GameOverScene</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="GreedyEscape.h" />
@@ -284,6 +290,12 @@
     <ClInclude Include="Scene\GameScene\Game\UI\HudRenderer.h">
       <Filter>Scene\GamesScene\Game\UI</Filter>
     </ClInclude>
+    <ClInclude Include="Scene\GameOverScene\GameOver.h">
+      <Filter>Scene\GameOverScene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameOverScene\GameOverScene.h">
+      <Filter>Scene\GameOverScene</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="resource.rc" />
@@ -360,6 +372,9 @@
     </Filter>
     <Filter Include="Sound">
       <UniqueIdentifier>{3c264004-156e-4c1c-8903-b2634c31b777}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\GameOverScene">
+      <UniqueIdentifier>{a45abf55-e6ed-436f-bf7b-ff758509ee71}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

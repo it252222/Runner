@@ -20,7 +20,8 @@ public:
 
 private:
     void CreateIconTexture(ID3D11Device* device);
-    DirectX::SimpleMath::Vector2 WorldToMinimapPos(const DirectX::SimpleMath::Vector3& worldPos) const;
+    DirectX::SimpleMath::Vector2 WorldToMinimapPos(const DirectX::SimpleMath::Vector3& worldPos,
+                                                   float currentScale) const;
 
 private:
     // メンバー変数
@@ -29,7 +30,7 @@ private:
     std::unique_ptr<DirectX::SpriteBatch> m_spriteBatch; // 2D描画用
     std::unique_ptr<DirectX::CommonStates> m_states;     // ブレンドやサンプラーの状態管理用
 
-    // マップのタイルやアイコンを描画するための基準テクスチャ（白無地）
+    // マップのタイルやアイコンを描画するための基準テクスチャ
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_iconTexture;
 
     // ステージの全体サイズ
@@ -41,7 +42,6 @@ private:
     std::vector<DirectX::SimpleMath::Vector3> m_enemyPositions;
 
     // 探索済みマップを管理する3次元配列
-    // true なら探索済みとしてミニマップに表示される
     std::vector<std::vector<std::vector<bool>>> m_explored;
 
     // マップの構造データへの参照と、プレイヤーが現在いる階層

@@ -13,11 +13,11 @@ namespace
     const wchar_t* VS_PATH = L"Resources/Shaders/ObjectVS.cso";
     const wchar_t* PS_PATH = L"Resources/Shaders/WallPS.cso";
 
-    const wchar_t* TEX_DIFFUSE = L"Resources/Textures/wall_diffuse.png";
-    const wchar_t* TEX_NORMAL = L"Resources/Textures/wall_normal.png";
-    const wchar_t* TEX_SPEC = L"Resources/Textures/SpecularMap.png";
-    const wchar_t* TEX_AO = L"Resources/Textures/AmbientOcclusionMap.png";
-    const wchar_t* TEX_DRIP = L"Resources/Textures/drip_mask.png";
+    const wchar_t* TEX_DIFFUSE = L"Resources/Textures/wall_diffuse.dds";
+    const wchar_t* TEX_NORMAL = L"Resources/Textures/wall_normal.dds";
+    const wchar_t* TEX_SPEC = L"Resources/Textures/SpecularMap.dds";
+    const wchar_t* TEX_AO = L"Resources/Textures/AmbientOcclusionMap.dds";
+    const wchar_t* TEX_DRIP = L"Resources/Textures/drip_mask.dds";
 }
 
 Wall::Wall() : m_parallaxScale(DEFAULT_PARALLAX)
