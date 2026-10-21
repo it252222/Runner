@@ -6,33 +6,35 @@
 #include "InputManager.h"
 #include "../../../../AudioManager.h"
 #include "../GameEngine/EditorSelection.h"
-#include "../GameEngine/Engine/Component/SphereColliderComponent.h"
-#include "../GameEngine/Engine/Component/BoxColliderComponent.h"
 #include "../GameManager.h"
-#include "Scene/GameScene/Game/Component/ItemComponent.h"
-#include "Scene/GameScene/Game/Component/DoorComponent.h"
-#include "Scene/GameScene/Game/Component/LightComponent.h"
+#include "Scene/GameScene/Game/GameComponents.h"
 
 using namespace DirectX;
 
 Player::Player()
-    : GameObject("Player"), m_velocity(0, 0, 0), m_radius(0.4f), m_height(1.6f), m_interactTargetPos(0.0f, 0.0f, 0.0f),
-      m_stamina(MAX_STAMINA), m_isDashing(false), m_isExhausted(false)
+    : GameObject("Player")
+    , m_velocity(0, 0, 0)
+    , m_radius(0.4f)
+    , m_height(1.6f)
+    , m_interactTargetPos(0.0f, 0.0f, 0.0f)
+    , m_stamina(MAX_STAMINA)
+    , m_isDashing(false)
+    , m_isExhausted(false)
 {
     SetPosition(DirectX::SimpleMath::Vector3(0, 0, 0));
 
-    // プレイヤーの移動用球コライダー
+    // プレイヤーの移動用球コライダーを追加
     auto* col = AddComponent<SphereColliderComponent>();
     col->offset = DirectX::XMFLOAT3(0.0f, m_radius, 0.0f);
     col->radius = m_radius;
 
-    // ★ 松明の代わりに、プレイヤー自身に懐中電灯用の LightComponent を標準装備
+    // プレイヤー自身に懐中電灯用のスポットライトコンポーネントを標準装備
     auto* light = AddComponent<LightComponent>();
     if (light)
     {
         light->enabled = true;
-        light->type = LightComponent::LightType::Spot; // スポットライト
-        light->color = {1.0f, 0.95f, 0.8f};            // 温かみのある光
+        light->type = LightComponent::LightType::Spot;
+        light->color = {1.0f, 0.95f, 0.8f};
         light->intensity = 3.0f;
         light->range = 20.0f;
     }
@@ -45,26 +47,30 @@ Player::~Player()
 }
 
 /**
- * @brief プレイヤーの初期化
+ * @brief プレイヤーの初期化を行う
+ * 
+ * @param gameContext ゲーム全体の共有データ
+ * @param startPos 初期スポーン位置
+ * @param startYaw 初期を向く水平角度
  */
 void Player::Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos, float startYaw)
 {
     SetPosition(startPos);
 
-    // カメラを作成
+    // カメラの初期化
     m_camera = std::make_unique<Camera>();
     m_camera->Initialize(startPos, DirectX::XMConvertToRadians(startYaw));
 
-    // インベントリの作成
+    // インベントリの初期化
     m_inventory.Initialize(gameContext);
     m_inventory.AutoAddItem(std::make_shared<FuseItem>());
 
-    // エフェクトを作成
+    // 画面エフェクトマネージャーの初期化
     m_effectManager = std::make_unique<EffectManager>();
     m_effectManager->Initialize(gameContext.deviceResources.GetD3DDevice(),
                                 gameContext.deviceResources.GetD3DDeviceContext());
 
-    // プレイヤーアニメーターの初期化
+    // 3人称視点用プレイヤーアニメーターの初期化
     m_animator.Initialize(gameContext.deviceResources.GetD3DDevice(),
                           gameContext.deviceResources.GetD3DDeviceContext());
 
@@ -73,14 +79,14 @@ void Player::Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos, fl
 }
 
 /**
- * @brief プレイヤーの更新
+ * @brief プレイヤーの毎フレームの更新処を行う
  */
 void Player::Update(GameContext& gameContext, const Stage* stage)
 {
     float dt = float(gameContext.timer.GetElapsedSeconds());
     DirectX::SimpleMath::Vector3 currentPos = GetPosition();
 
-    // 死亡（ジャンプスケア）中の処理
+    // 死亡中の処理
     if (m_isDying)
     {
         m_deathTimer += dt;
@@ -102,7 +108,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     auto mouseState = input.GetMouseState();
     HWND hwnd = gameContext.deviceResources.GetWindow();
 
-    // インベントリのトグル処理
+    // インベントリの開閉トグル処理
     bool justClosed = false;
     if (input.GetActionDown("Inventory"))
     {
@@ -118,6 +124,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     static int prevMouseY = mouseState.y;
 
 #ifdef _DEBUG
+    // デバッグビルド時のマウスカーソル制御
     if (GetForegroundWindow() == hwnd)
     {
         if (m_isInventoryOpen || input.GetActionDown("Menu"))
@@ -152,6 +159,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
             ;
     }
 #else
+    // 製品版ビルド時のマウスカーソルロックと視点移動量計算
     if (GetForegroundWindow() == hwnd)
     {
         if (m_isInventoryOpen || input.GetActionDown("Menu"))
@@ -198,15 +206,15 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     prevMouseX = mouseState.x;
     prevMouseY = mouseState.y;
 
-    // ゲームパッドでもマウスでも視点を動かせるように右スティックを加算
+    // ゲームパッドの右スティック入力による視点移動の加算
     float padRightX = input.GetGamePadState().thumbSticks.rightX;
-    float padRightY = -input.GetGamePadState().thumbSticks.rightY; // DirectXではY上方向が正なので反転
+    float padRightY = -input.GetGamePadState().thumbSticks.rightY;
     if (std::abs(padRightX) > 0.1f)
         mouseDx += padRightX * 5.0f;
     if (std::abs(padRightY) > 0.1f)
         mouseDy += padRightY * 5.0f;
 
-    // 入力方向の計算
+    // 移動方向の入力計算
     float inputX = input.GetAxis("Right");
     float inputZ = input.GetAxis("Forward");
 
@@ -215,7 +223,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     if (isMoving)
         inputDir.Normalize();
 
-    // スタミナ・ダッシュ管理
+    // スタミナ・ダッシュ状態の管理
     if (m_isExhausted)
     {
         m_isDashing = false;
@@ -244,7 +252,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         }
     }
 
-    // 移動速度と変位の算出
+    // 移動速度と変位量の算出
     float currentSpeed = m_isDashing ? DASH_SPEED : WALK_SPEED;
     float s = sin(m_camera->GetYaw());
     float c = cos(m_camera->GetYaw());
@@ -255,7 +263,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
 
     auto* collider = GetComponent<SphereColliderComponent>();
 
-    // X軸の壁判定
+    // X軸方向の壁衝突判定
     currentPos.x += finalMoveX;
     if (collider && collider->enabled)
     {
@@ -264,7 +272,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
             currentPos.x -= finalMoveX;
     }
 
-    // Z軸の壁判定
+    // Z軸方向の壁衝突判定
     currentPos.z += finalMoveZ;
     if (collider && collider->enabled)
     {
@@ -377,7 +385,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         }
     }
 
-    // 重力と床判定
+    // 重力と床接地判定
     m_velocity.y -= GRAVITY * dt;
     currentPos.y += m_velocity.y * dt;
 
@@ -400,6 +408,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         }
     }
 
+    // カメラ視点切り替えキーの入力処理
     if (input.GetActionDown("CameraToggle"))
     {
         m_camera->ToggleThirdPerson();
@@ -414,6 +423,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     // カメラの更新
     m_camera->Update(dt, currentPos, m_height, mouseDx * 0.5f, mouseDy * 0.5f, isGrounded, isMoving, m_isDashing);
 
+    // 懐中電灯ライトコンポーネントの向きをカメラの視線に合わせる
     if (auto* lightComp = GetComponent<LightComponent>())
     {
         lightComp->direction = m_camera->GetForward();
@@ -422,9 +432,11 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     m_animator.Update(dt);
 
     if (m_effectManager)
+    {
         m_effectManager->Update(gameContext);
+    }
 
-    // 足音処理
+    // 足音の再生管理
     if (isMoving && isGrounded)
     {
         m_footstepTimer += dt;
@@ -516,6 +528,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         }
     }
 
+    // インタラクトキーが押された時の処理
     if (input.GetActionDown("Interact") && m_canInteract && targetObjIt != mutableStage->m_dynamicObjects.end())
     {
         if (foundItemComp)
@@ -537,17 +550,21 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     }
 }
 
+/**
+ * @brief プレイヤー自身およびUI、エフェクトの描画を行う
+ */
 void Player::Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, bool showHitboxes)
 {
     DirectX::SimpleMath::Vector3 currentPos = GetPosition();
 
+    // 3人称視点の場合のみ、プレイヤー自身の3Dモデルを描画する
     if (m_camera->GetIsThirdPerson())
     {
-        // 松明クラスがなくなったため、描画引数から松明情報を除外
         m_animator.Render(gameContext.deviceResources.GetD3DDeviceContext(), gameContext.commonStates, view, proj,
                           currentPos, m_camera->GetYaw(), {0, 0, 0}, {0, 0, 0}, 0.0f);
     }
 
+    // デバッグ用の位置マーカー描画
     if (gameContext.hasOverrideCamera && m_debugSphere)
     {
         auto markerWorld =
@@ -562,6 +579,7 @@ void Player::Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::
     if (sel.has_value() && sel->name == "Player")
         isSelected = true;
 
+    // エディタ選択時のコライダー表示
     if (gameContext.hasOverrideCamera && isSelected && m_debugSphere)
     {
         if (auto* collider = GetComponent<SphereColliderComponent>())
@@ -584,6 +602,7 @@ void Player::Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::
         m_inventory.Draw(gameContext);
     }
 
+    // ヒットボックス表示フラグが有効な場合のデバッグ描画
     if (showHitboxes && m_debugSphere)
     {
         if (auto* collider = GetComponent<SphereColliderComponent>())
@@ -598,7 +617,9 @@ void Player::Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::
 }
 
 /**
- * @brief 敵に捕まった際の死亡演出を開始する
+ * @brief 敵に捕まった際のジャンプスケアを開始します。
+ * 
+ * @param enemyFacePos 目の前に迫ってきた敵の顔の位置
  */
 void Player::CatchByEnemy(DirectX::XMFLOAT3 enemyFacePos)
 {

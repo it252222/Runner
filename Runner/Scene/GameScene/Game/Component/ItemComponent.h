@@ -36,14 +36,14 @@ public:
 
     /**
      * @brief プレイヤーがアイテムを拾ったときの処理
-     * 
+     *
      * @param inventory 格納先のインベントリ
      * @param effectManager エフェクトを発生させるためのマネージャー
      * @param worldPos アイテムが存在していたワールド座標
-     * 
+     *
      * @return インベントリへの追加に成功したらtrue
      */
-    bool OnPickedUp(Inventory& inventory, EffectManager* effectManager, const DirectX::SimpleMath::Vector3& worldPos)
+    const bool OnPickedUp(Inventory& inventory, EffectManager* effectManager, const DirectX::SimpleMath::Vector3& worldPos)
     {
         bool added = false;
 

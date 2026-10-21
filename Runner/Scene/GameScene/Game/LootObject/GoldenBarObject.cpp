@@ -3,22 +3,21 @@
 #include "../GameEngine/Engine/System/ResourceManager.h"
 #include <Effects.h>
 #include <d3dcompiler.h>
+
 #pragma comment(lib, "d3dcompiler.lib")
 
 /**
- * @brief 金塊オブジェクトを初期化
+ * @brief 金塊オブジェクトを初期化し、テクスチャやモデル、コライダーを設定する
  */
 void GoldenBarObject::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 position,
                                  DirectX::SimpleMath::Vector3 rotation)
 {
-    // 基底クラス(GameObject)の座標と回転を設定
     m_position = position;
     m_rotation = rotation;
 
-    // コンポーネントを追加する
+    // スフィアコライダーを追加してサイズとオフセットを設定
     auto* collider = AddComponent<SphereColliderComponent>();
     collider->radius = 0.35f;
-    // 場所のオフセット
     collider->offset = {0.0f, 0.2f, 0.0f};
 
     auto device = context.deviceResources.GetD3DDevice();
@@ -29,6 +28,7 @@ void GoldenBarObject::Initialize(GameContext& context, DirectX::SimpleMath::Vect
     m_model = rm.GetModelCMO(device, L"Resources/Models/GoldenBar.cmo", fx);
     m_texture = rm.GetTextureDDS(device, L"Resources/Models/GoldenBer.jpg.dds");
 
+    // シェーダーの読み込み
     Microsoft::WRL::ComPtr<ID3DBlob> vsBlob, psBlob;
     HRESULT hrVS = D3DReadFileToBlob(L"Resources/Shaders/ObjectVS.cso", vsBlob.GetAddressOf());
     if (SUCCEEDED(hrVS))
@@ -43,15 +43,12 @@ void GoldenBarObject::Initialize(GameContext& context, DirectX::SimpleMath::Vect
     if (SUCCEEDED(hrVS) && m_model)
     {
         const D3D11_INPUT_ELEMENT_DESC manualLayout[] = {
-            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
-             0},
+            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-            {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
-             0},
+            {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0}};
-        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
-                                  m_inputLayout.ReleaseAndGetAddressOf());
+        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), m_inputLayout.ReleaseAndGetAddressOf());
     }
 
     D3D11_BUFFER_DESC desc = {};
@@ -68,7 +65,7 @@ void GoldenBarObject::Initialize(GameContext& context, DirectX::SimpleMath::Vect
 }
 
 /**
- * @brief 金塊オブジェクトを描画
+ * @brief 金塊オブジェクトを3D空間に描画する
  */
 void GoldenBarObject::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos,
                              const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
@@ -91,6 +88,7 @@ void GoldenBarObject::Render(GameContext& context, const DirectX::XMFLOAT3& torc
         LightBufferData lb = context.currentLightData;
         deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &lb, 0, 0);
 
+        // 金塊用の高光沢・高金属質マテリアル設定
         MaterialBuffer mat;
         mat.metallic = 0.4f;
         mat.smoothness = 0.3f;
@@ -121,15 +119,12 @@ void GoldenBarObject::Render(GameContext& context, const DirectX::XMFLOAT3& torc
                       });
     }
 
-    // コンポーネントからコライダーを取得してデバッグ描画する
     if (showHitboxes && m_debugSphere)
     {
         auto* collider = GetComponent<SphereColliderComponent>();
         if (collider && collider->enabled)
         {
-            // GetWorldSphereを使って最新のワールド空間の球を取得
             DirectX::BoundingSphere sphere = collider->GetWorldSphere(m_position);
-
             auto debugWorld = DirectX::SimpleMath::Matrix::CreateScale(sphere.Radius * 2.0f) *
                               DirectX::SimpleMath::Matrix::CreateTranslation(sphere.Center);
 

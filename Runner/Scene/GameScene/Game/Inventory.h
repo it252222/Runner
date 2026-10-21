@@ -7,15 +7,15 @@
 #include <SpriteBatch.h>
 
 // インベントリ寸法定数
-constexpr int INVENTORY_WIDTH = 10;  // インベントリの横幅（マス数）
-constexpr int INVENTORY_HEIGHT = 10; // インベントリの縦幅（マス数）
+constexpr int INVENTORY_WIDTH = 5;  // インベントリの横幅（マス数）
+constexpr int INVENTORY_HEIGHT = 5; // インベントリの縦幅（マス数）
 
 class Inventory
 {
 private:
     // レイアウト定数
-    static constexpr float SLOT_SIZE = 45.0f; // 1マスのサイズ（ピクセル）
-    static constexpr float PADDING = 2.0f;    // マス間の隙間（ピクセル）
+    static constexpr float SLOT_SIZE = 90.0f; // 1マスのサイズ
+    static constexpr float PADDING = 4.0f;    // マス間の隙間
 
     static constexpr float TOOLTIP_OFFSET_X = 15.0f; // マウスからのツールチップXオフセット
     static constexpr float TOOLTIP_OFFSET_Y = 15.0f; // マウスからのツールチップYオフセット

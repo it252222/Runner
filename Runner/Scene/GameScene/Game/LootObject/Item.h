@@ -9,9 +9,7 @@
 #include <Effects.h>
 #include "../GameEngine/Engine/System/ResourceManager.h"
 
-/**
- * @brief ゲーム内アイテムの基本情報と描画機能を持つ基底クラス。
- */
+// ゲーム内アイテムの基本情報、インベントリでの形状、およびアイコン描画機能を持つ基底クラス
 class Item
 {
 public:
@@ -25,6 +23,7 @@ public:
 
     virtual ~Item() = default;
 
+    // --- ゲッター ---
     const std::string& GetName() const
     {
         return m_name;
@@ -51,7 +50,7 @@ public:
     }
 
     /**
-     * @brief インベントリ内でアイテムの形状（マス目）を90度回転させます。
+     * @brief インベントリ内でアイテムの形状を90度回転させます。
      */
     void Rotate()
     {
@@ -67,7 +66,7 @@ public:
     }
 
     /**
-     * @brief インベントリのマス目に収まるサイズで3Dアイコンとして描画します。
+     * @brief インベントリのマス目に収まるサイズで3Dアイコンとして描画する
      */
     void DrawIcon(ID3D11DeviceContext* context, DirectX::CommonStates& states, DirectX::SimpleMath::Matrix view,
                   DirectX::SimpleMath::Matrix proj, DirectX::SimpleMath::Vector3 screenPos)
@@ -109,8 +108,7 @@ public:
     }
 
     /**
-     * @brief 詳細確認画面（Inspect）用に、大きなサイズで3Dモデルを描画します。
-     * @param rotationY アニメーション用のY軸回転角度
+     * @brief 詳細画面用に、大きなサイズで3Dモデルを描画します。
      */
     void DrawInspect(ID3D11DeviceContext* context, DirectX::CommonStates& states, DirectX::SimpleMath::Matrix view,
                      DirectX::SimpleMath::Matrix proj, DirectX::SimpleMath::Vector3 screenPos, float rotationY)
@@ -129,56 +127,63 @@ public:
     }
 
 protected:
-    // 詳細画面(Inspect)で3Dモデルを描画する際の拡大倍率（アイコン時のスケールに乗算される）
-    static constexpr float INSPECT_MODEL_SCALE_MULTIPLIER = 3.5f;
+    static constexpr float INSPECT_MODEL_SCALE_MULTIPLIER = 3.5f; // 詳細確認画面での拡大倍率
 
-    std::string m_name;
-    std::vector<std::vector<bool>> m_shape;
-    int m_value;
-    std::wstring m_description;
+    std::string m_name;                     // アイテム名
+    std::vector<std::vector<bool>> m_shape; // インベントリでの占有マス形状
+    int m_value;                            // アイテムの価値
+    std::wstring m_description;             // アイテムの説明文
 
-    std::wstring m_modelPath;
-    float m_uiScale;
-    DirectX::SimpleMath::Vector3 m_uiRotation;
-    std::shared_ptr<DirectX::Model> m_model;
+    std::wstring m_modelPath;                  // 3Dモデルのファイルパス
+    float m_uiScale;                           // UI上のアイコン表示スケール
+    DirectX::SimpleMath::Vector3 m_uiRotation; // UI表示時の初期回転角度
+    std::shared_ptr<DirectX::Model> m_model;   // 共有3Dモデルリソース
 };
 
-/**
- * @brief 金塊のアイテム情報
- */
+// --- 各種個別アイテムクラス ---
+
+// 金塊アイテム
 class GoldenBarItem : public Item
 {
 public:
     GoldenBarItem()
-        : Item("Golden Bar", {{true, true, true}, {true, true, true}}, 5000, L"Resources/Models/GoldenBar.cmo", 40.0f,
+        : Item("Golden Bar", 
+            {
+                {true, true, true}
+            ,   {true, true, true}
+            }, 5000, L"Resources/Models/GoldenBar.cmo", 40.0f,
                DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0),
                L"純金の重厚な延べ棒。\n暗闇の中でも鮮やかに輝いている。\n極めて高価である。")
     {
     }
 };
 
-/**
- * @brief ティーポットのアイテム情報
- */
+// ティーポットアイテム
 class UtahTeapotItem : public Item
 {
 public:
     UtahTeapotItem()
-        : Item("Utah_Teapot", {{true, true, true}, {true, true, true}, {true, true, true}}, 4000,
+        : Item("Utah_Teapot", 
+            {
+                {true, true, true},
+                {true, true, true},
+                {true, true, true}
+            }, 4000,
                L"Resources/Models/Utah_Teapot.sdkmesh", 25.0f, DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0),
                L"何の変哲もない普通のティーポット\nなぜだか親しみのある形をしている")
     {
     }
 };
 
-/**
- * @brief ヒューズのアイテム情報
- */
+// ヒューズアイテム
 class FuseItem : public Item
 {
 public:
     FuseItem()
-        : Item("Fuse", {{true}}, 500, L"Resources/Models/Fuse.cmo", 350.0f,
+        : Item("Fuse", 
+            {
+            {true}
+            }, 500, L"Resources/Models/Fuse.cmo", 350.0f,
                DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0),
                L"電気を通すヒューズ\nこれがあれば扉が開きそうだ")
     {

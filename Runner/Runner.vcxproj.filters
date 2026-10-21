@@ -358,6 +358,9 @@
     <Filter Include="Scene\GamesScene\Game\Component">
       <UniqueIdentifier>{a70a1739-6f14-4417-a6e9-eb635d12879d}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Sound">
+      <UniqueIdentifier>{3c264004-156e-4c1c-8903-b2634c31b777}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Shaders\FloorPS.hlsl">

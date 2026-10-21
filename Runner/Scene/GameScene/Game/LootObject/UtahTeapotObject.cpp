@@ -3,19 +3,19 @@
 #include "../GameEngine/Engine/System/ResourceManager.h"
 #include <Effects.h>
 #include <d3dcompiler.h>
+
 #pragma comment(lib, "d3dcompiler.lib")
 
 /**
- * @brief ティーポットオブジェクトを初期化し、共有リソースからモデルを読み込む
+ * @brief ティーポットオブジェクトを初期化し、SDKMESH形式のモデルを読み込みます。
  */
 void UtahTeapotObject::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 position,
                                   DirectX::SimpleMath::Vector3 rotation)
 {
-    // 基底クラスの座標と回転を設定
     m_position = position;
     m_rotation = rotation;
 
-    // コンポーネントを追加する
+    // スフィアコライダーを追加
     auto* collider = AddComponent<SphereColliderComponent>();
     collider->radius = 0.35f;
     collider->offset = {0.0f, 0.2f, 0.0f};
@@ -25,9 +25,9 @@ void UtahTeapotObject::Initialize(GameContext& context, DirectX::SimpleMath::Vec
     fx.SetDirectory(L"Resources/Models");
 
     auto& rm = ResourceManager::GetInstance();
-
     m_model = rm.GetModel(device, L"Resources/Models/Utah_Teapot.sdkmesh", fx);
 
+    // シェーダーの読み込み
     Microsoft::WRL::ComPtr<ID3DBlob> vsBlob, psBlob;
     HRESULT hrVS = D3DReadFileToBlob(L"Resources/Shaders/ObjectVS.cso", vsBlob.GetAddressOf());
     if (SUCCEEDED(hrVS))
@@ -42,15 +42,12 @@ void UtahTeapotObject::Initialize(GameContext& context, DirectX::SimpleMath::Vec
     if (SUCCEEDED(hrVS) && m_model)
     {
         const D3D11_INPUT_ELEMENT_DESC manualLayout[] = {
-            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
-             0},
+            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-            {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
-             0},
+            {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0}};
-        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
-                                  m_inputLayout.ReleaseAndGetAddressOf());
+        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), m_inputLayout.ReleaseAndGetAddressOf());
     }
 
     D3D11_BUFFER_DESC desc = {};
@@ -76,9 +73,7 @@ void UtahTeapotObject::Render(GameContext& context, const DirectX::XMFLOAT3& tor
     if (m_model)
     {
         auto deviceContext = context.deviceResources.GetD3DDeviceContext();
-
         auto scale = DirectX::SimpleMath::Matrix::CreateScale(0.15f, 0.15f, 0.15f);
-
         auto rot = DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(m_rotation.y, m_rotation.x, m_rotation.z);
         auto pos = DirectX::SimpleMath::Matrix::CreateTranslation(m_position);
         DirectX::SimpleMath::Matrix world = scale * rot * pos;
@@ -123,14 +118,12 @@ void UtahTeapotObject::Render(GameContext& context, const DirectX::XMFLOAT3& tor
                       });
     }
 
-    // コンポーネントからコライダーを取得してデバッグ描画する
     if (showHitboxes && m_debugSphere)
     {
         auto* collider = GetComponent<SphereColliderComponent>();
         if (collider && collider->enabled)
         {
             DirectX::BoundingSphere sphere = collider->GetWorldSphere(m_position);
-
             auto debugWorld = DirectX::SimpleMath::Matrix::CreateScale(sphere.Radius * 2.0f) *
                               DirectX::SimpleMath::Matrix::CreateTranslation(sphere.Center);
 

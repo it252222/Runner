@@ -7,76 +7,78 @@
 #include <string>
 #include <Model.h>
 
-class Elevator // ステージの脱出地点となるエレベーターの制御・描画を行うクラス
+// ステージの脱出地点となるエレベーターの制御・描画を行うクラス
+class Elevator
 {
 public:
+    // エレベーターの進行状況を示す列挙型
     enum class State
     {
-        Open,    // ドアが開いて待機中
-        Closing, // ドアが閉まっている最中
-        Fading   // ドアが閉まりきり、画面暗転中
+        Open,    // ドアが開いて待機中の状態
+        Closing, // ドアが閉まっている最中のアニメーション状態
+        Fading   // ドアが閉まりきり、画面が暗転している状態
     };
 
-    Elevator(); // コンストラクタ
+    Elevator();
 
-    void Initialize(GameContext& context, DirectX::SimpleMath::Vector3 pos, float rotY); // モデルや当たり判定の初期化
-    void Update(float dt); // 状態（ドアの開閉や暗転）の更新
-    void Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj); // 3Dモデルの描画
+    void Initialize(GameContext& context, DirectX::SimpleMath::Vector3 pos, float rotY);
+    void Update(float dt);
+    void Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj);
 
     bool IsLookingAtButton(const DirectX::SimpleMath::Vector3& cameraPos,
-                           const DirectX::SimpleMath::Vector3& cameraForward) const; // ボタンを視認しているか判定
-    bool TryInteract(const DirectX::SimpleMath::Vector3& cameraPos,
-                     const DirectX::SimpleMath::Vector3& cameraForward); // ボタン操作を試みる
+                           const DirectX::SimpleMath::Vector3& cameraForward) const;
+    bool TryInteract(const DirectX::SimpleMath::Vector3& cameraPos, const DirectX::SimpleMath::Vector3& cameraForward);
 
-    bool CheckCollision(const DirectX::BoundingSphere& playerSphere) const;           // すり抜け防止の当たり判定
-    bool RayCast(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3& end) const; // 視線やレイの遮蔽判定
+    bool CheckCollision(const DirectX::BoundingSphere& playerSphere) const;
+    bool RayCast(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3& end) const;
 
     State GetState() const
     {
         return m_state;
-    } // 現在の状態を取得
+    }
     float GetFadeAlpha() const
     {
         return m_fadeAlpha;
-    } // フェードアウトの進行度(0.0~1.0)を取得
-    DirectX::SimpleMath::Vector3 GetButtonWorldPosition() const; // ボタンのワールド座標を取得
+    }
+    DirectX::SimpleMath::Vector3 GetButtonWorldPosition() const;
 
 private:
     // --- レイアウト・アニメーション定数 ---
-    static constexpr float WALL_SIZE = 4.0f;      // 壁のサイズ
-    static constexpr float WALL_THICKNESS = 0.2f; // 壁の厚み
-    static constexpr float DOOR_WIDTH = 2.0f;     // ドアの幅
+    static constexpr float WALL_SIZE = 4.0f;      // エレベーターの壁の幅・高さ
+    static constexpr float WALL_THICKNESS = 0.2f; // 当たり判定として設定する壁の厚み
+    static constexpr float DOOR_WIDTH = 2.0f;     // ドア1枚あたりの幅
     static constexpr float DOOR_HEIGHT = 4.0f;    // ドアの高さ
 
     static constexpr float WALL_CENTER_Y = 2.0f;   // 壁の中心のY座標
-    static constexpr float DOOR_CENTER_Z = 1.9f;   // ドアのZ座標（奥行き位置）
+    static constexpr float DOOR_CENTER_Z = 1.9f;   // 原点からドアまでのZ軸方向の距離
     static constexpr float DOOR_SLIDE_DIST = 1.8f; // ドアが閉まる際のスライド距離
 
-    static constexpr float BUTTON_SIZE = 0.2f;  // ボタンのサイズ
-    static constexpr float BUTTON_POS_X = -1.7f; // ボタンのX座標
-    static constexpr float BUTTON_POS_Y = 1.5f; // ボタンのY座標（高さ）
-    static constexpr float BUTTON_POS_Z = 0.0f; // ボタンのZ座標
+    static constexpr float BUTTON_SIZE = 0.2f; // 当たり判定を持つ操作ボタンのサイズ
 
-    static constexpr float DOOR_CLOSE_SPEED = 0.5f; // ドアの閉まる速度
-    static constexpr float FADE_SPEED = 0.5f;       // 暗転の速度
+    static const DirectX::SimpleMath::Vector3 BUTTON_LOCAL_POS; // エレベーター内でのボタンのローカル座標
 
-    static constexpr float INTERACT_MAX_DIST = 3.0f;       // ボタンを押せる最大距離
+    static constexpr float DOOR_CLOSE_SPEED = 0.5f; // ドアが閉まる際のアニメーション速度
+    static constexpr float FADE_SPEED = 0.5f;       // 脱出成功時の画面暗転の速度
+
+    static constexpr float INTERACT_MAX_DIST = 3.0f;       // プレイヤーがボタンを押せる最大距離
     static constexpr float INTERACT_DOT_THRESHOLD = 0.92f; // ボタンを視認していると判定する内積の閾値
 
-    DirectX::SimpleMath::Vector3 m_position; // エレベーターのワールド座標
+    // エレベーターの状態
+    DirectX::SimpleMath::Vector3 m_position; // エレベーターが配置されているワールド座標の中心位置
     float m_rotationY;                       // エレベーターのY軸回転角度
-    State m_state;                           // 現在の状態
+    State m_state;                           // エレベーターの現在の状態
 
-    float m_doorCloseProgress; // ドアの閉まり具合（0.0~1.0）
-    float m_fadeAlpha;         // 画面暗転のアルファ値（0.0~1.0）
+    float m_doorCloseProgress; // ドアの閉まり具合を示す進行度
+    float m_fadeAlpha;         // 脱出時の画面暗転のアルファ値
 
-    // --- 3Dモデル関連 ---
-    std::shared_ptr<DirectX::Model> m_elevatorModel;     // エレベーター本体
-    std::shared_ptr<DirectX::Model> m_elevatorLeftDoor;  // 左ドア
-    std::shared_ptr<DirectX::Model> m_elevatorRightDoor; // 右ドア
+    // 3Dモデル関連リソース
+    std::shared_ptr<DirectX::Model> m_elevatorModel;     // エレベーター本体の3Dモデル
+    std::shared_ptr<DirectX::Model> m_elevatorLeftDoor;  // 左ドアの3Dモデル
+    std::shared_ptr<DirectX::Model> m_elevatorRightDoor; // 右ドアの3Dモデル
 
-    DirectX::BoundingOrientedBox m_backWallBox;  // 奥壁の当たり判定
-    DirectX::BoundingOrientedBox m_leftWallBox;  // 左壁の当たり判定
-    DirectX::BoundingOrientedBox m_rightWallBox; // 右壁の当たり判定
-    DirectX::BoundingOrientedBox m_doorBox;      // ドアの当たり判定
+    // 当たり判定・視線遮蔽用のコライダー
+    DirectX::BoundingOrientedBox m_backWallBox;  // エレベーター奥の壁の当たり判定
+    DirectX::BoundingOrientedBox m_leftWallBox;  // エレベーター左側の壁の当たり判定
+    DirectX::BoundingOrientedBox m_rightWallBox; // エレベーター右側の壁の当たり判定
+    DirectX::BoundingOrientedBox m_doorBox;      // 閉鎖時のドア部分の当たり判定
 };

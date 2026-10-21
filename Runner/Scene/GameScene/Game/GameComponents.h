@@ -9,3 +9,4 @@
 // ゲーム側コンポーネント
 #include "Component/DoorComponent.h"                                // ドアコンポーネント
 #include "Component/LightComponent.h"                               // ライトコンポーネント
+#include "Component/ItemComponent.h"								// アイテムコンポーネント

@@ -12,40 +12,46 @@
 #include <memory>
 #include <DirectXMath.h>
 
+// マップ内に自動生成するアイテムの種類
 enum class SpawnItemType
 {
-    GoldenBar,
-    UtahTeapot,
-    Fuse
+    GoldenBar,  // 金塊
+    UtahTeapot, // ティーポット
+    Fuse        // ヒューズ（ドア解錠用）
 };
 
+// 迷路ステージ全体の構造（壁、床、アイテム、ギミックなど）を管理・描画するクラス
 class Stage : public ICollisionSource
 {
 private:
-    static constexpr float WALL_SIZE = 4.0f;
-    static constexpr float FLOOR_HEIGHT = -2.0f;
-    static constexpr float CEILING_HEIGHT = 2.0f;
-    static constexpr float FLOOR_SPACING = 4.0f;
+    // 空間生成・配置用の定数
+    static constexpr float WALL_SIZE = 4.0f;      // グリッド1マスあたりの幅・奥行きのサイズ
+    static constexpr float FLOOR_HEIGHT = -2.0f;  // 1階の床の基準Y座標
+    static constexpr float CEILING_HEIGHT = 2.0f; // 1階の天井の基準Y座標
+    static constexpr float FLOOR_SPACING = 4.0f;  // 階層間の高さの差
 
-    static constexpr float SHELF_OFFSET = 1.5f;
-    static constexpr float ITEM_Y_OFFSET = 1.07f;
-    static constexpr int MAX_SHELVES = 10;
-    static constexpr int ITEM_SPAWN_CHANCE = 60;
+    static constexpr float SHELF_OFFSET = 1.5f;   // 棚を壁際に寄せるためのオフセット
+    static constexpr float ITEM_Y_OFFSET = 1.2f; // 棚の上にアイテムを乗せるための高さオフセット
+    static constexpr int MAX_SHELVES = 10;        // 1階層あたりに配置される棚の最大数
+    static constexpr int ITEM_SPAWN_CHANCE = 60;  // 配置された棚の上にアイテムが生成される確率
 
-    static constexpr int MAX_DOORS_PER_FLOOR = 4;
+    static constexpr int MAX_DOORS_PER_FLOOR = 4; // 1階層あたりに配置されるドアの最大数
 
 public:
-    static constexpr int TILE_NONE = 0;
-    static constexpr int TILE_WALL = 1;
-    static constexpr int TILE_EXIT = 2;
-    static constexpr int TILE_STAIRS_N = 3;
-    static constexpr int TILE_STAIRS_E = 4;
-    static constexpr int TILE_STAIRS_S = 5;
-    static constexpr int TILE_STAIRS_W = 6;
+    // タイルの種類を表す定数
+    static constexpr int TILE_NONE = 0;     // 何もない通路
+    static constexpr int TILE_WALL = 1;     // 壁
+    static constexpr int TILE_EXIT = 2;     // 脱出用エレベーターの配置ポイント
+    static constexpr int TILE_STAIRS_N = 3; // 北向きに登る階段
+    static constexpr int TILE_STAIRS_E = 4; // 東向きに登る階段
+    static constexpr int TILE_STAIRS_S = 5; // 南向きに登る階段
+    static constexpr int TILE_STAIRS_W = 6; // 西向きに登る階段
 
-    std::vector<std::unique_ptr<GameObject>> m_dynamicObjects; // アイテムのリスト
+    // 動的に配置されたゲームオブジェクトのリスト
+    std::vector<std::unique_ptr<GameObject>> m_dynamicObjects;
 
     Stage();
+
     void Initialize(GameContext& context, const std::vector<std::string>& csvPaths);
 
     void RenderWalls(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
@@ -78,7 +84,6 @@ public:
     bool IsWallForEnemy(int floorIdx, int x, int y) const;
     void WorldToGrid(const DirectX::XMFLOAT3& worldPos, int& gridX, int& gridY) const;
     DirectX::XMFLOAT3 GridToWorld(int gridX, int gridY) const;
-
     Elevator* GetElevator() const
     {
         return m_elevator.get();
@@ -88,19 +93,25 @@ private:
     void GenerateShelvesAndItems(GameContext& context);
     void GenerateDoors(GameContext& context);
 
-    std::unique_ptr<Wall> m_wallResource;
-    std::vector<DirectX::XMFLOAT4X4> m_wallTransforms;
-    std::vector<DirectX::XMFLOAT4X4> m_floorTransforms;
-    std::vector<DirectX::XMFLOAT4X4> m_ceilingTransforms;
-    std::vector<DirectX::XMFLOAT4X4> m_stairTransforms;
+    // 静的メッシュの描画用リソースと、各ポリゴンを描画する位置を保持する変換行列リスト
+    std::unique_ptr<Wall> m_wallResource;                 // 壁を描画するためのリソース管理クラス
+    std::vector<DirectX::XMFLOAT4X4> m_wallTransforms;    // 壁ポリゴンの配置行列リスト
+    std::vector<DirectX::XMFLOAT4X4> m_floorTransforms;   // 床ポリゴンの配置行列リスト
+    std::vector<DirectX::XMFLOAT4X4> m_ceilingTransforms; // 天井ポリゴンの配置行列リスト
+    std::vector<DirectX::XMFLOAT4X4> m_stairTransforms;   // 階段モデルの配置行列リスト
 
-    std::vector<DirectX::BoundingBox> m_wallColliders;
-    std::vector<DirectX::BoundingBox> m_floorColliders;
+    // 地形の固定コライダー
+    std::vector<DirectX::BoundingBox> m_wallColliders;  // 壁や階段横の落下防止用コライダーリスト
+    std::vector<DirectX::BoundingBox> m_floorColliders; // 床部分のコライダーリスト
 
+    // マップ全体のグリッドデータ
     std::vector<std::vector<std::vector<int>>> m_grid3D;
-    int m_width = 0;
-    int m_height = 0;
-    int m_depth = 0;
 
-    std::unique_ptr<Elevator> m_elevator;
+    // マップの全体サイズ
+    int m_width = 0;  // X方向の最大グリッド数
+    int m_height = 0; // Y(Z)方向の最大グリッド数
+    int m_depth = 0;  // 階層数
+
+    // ゴール地点のギミック
+    std::unique_ptr<Elevator> m_elevator; // 脱出用エレベーター
 };

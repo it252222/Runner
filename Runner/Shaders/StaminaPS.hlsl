@@ -1,33 +1,34 @@
 cbuffer StaminaBuffer : register(b0)
 {
-    float ratio; // スタミナの割合 (0.0 ~ 1.0)
-    int isExhausted; // スタミナ枯渇
-    float2 padding;
+    float ratio; // スタミナの残量割合 
+    int isExhausted; // スタミナ枯渇状態かどうか
+    float2 padding; // パディング
 };
 
 float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD0) : SV_TARGET
 {
-    // UIの端っこを判定して白い枠線を描画する
-    if (tex.x < 0.02 || tex.x > 0.98 || tex.y < 0.1 || tex.y > 0.9)
-    {
-        return float4(1.0f, 1.0f, 1.0f, 1.0f); // 白い枠
-    }
-    
-    // UVのX座標がスタミナ残量以下なら、状態に応じた色でゲージを描画する
-    if (tex.x <= ratio)
-    {
-        if (isExhausted == 1)
-        {
-            // ペナルティ中は赤色
-            return float4(0.8f, 0.2f, 0.2f, 0.9f);
-        }
-        else
-        {
-            // 通常時（ダッシュ可能）は緑色
-            return float4(0.2f, 0.8f, 0.2f, 0.9f);
-        }
-    }
-    
-    // 消費された部分は半透明の暗いグレーにする
-    return float4(0.2f, 0.2f, 0.2f, 0.5f);
+    // 境界の上下左右にいるかを判定
+    float isBorderX = step(tex.x, 0.02f) + step(0.98f, tex.x);
+    float isBorderY = step(tex.y, 0.1f) + step(0.9f, tex.y);
+    float isBorder = saturate(isBorderX + isBorderY);
+
+    // UVのX座標がスタミナ割合以下なら 
+    float isInsideBar = step(tex.x, ratio);
+
+    // 枯渇状態のときの赤色、通常時の緑色を lerp で選択
+    float4 normalColor = float4(0.2f, 0.8f, 0.2f, 0.9f); // 緑色（通常時）
+    float4 exhaustedColor = float4(0.8f, 0.2f, 0.2f, 0.9f); // 赤色（ペナルティ中）
+    float4 barColor = lerp(normalColor, exhaustedColor, float(isExhausted));
+
+    // スタミナ消費部分の色：半透明の暗いグレー
+    float4 emptyColor = float4(0.2f, 0.2f, 0.2f, 0.5f);
+
+    // ゲージ内なら barColor、ゲージ外なら emptyColor を選択
+    float4 contentColor = lerp(emptyColor, barColor, isInsideBar);
+
+    // 最終的な色の合成
+    float4 whiteBorder = float4(1.0f, 1.0f, 1.0f, 1.0f);
+    float4 finalColor = lerp(contentColor, whiteBorder, isBorder);
+
+    return finalColor;
 }

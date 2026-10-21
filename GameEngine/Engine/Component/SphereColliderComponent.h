@@ -34,7 +34,8 @@ public:
      *
      * @return 計算されたワールド空間上のBoundingSphere
      */
-    DirectX::BoundingSphere GetWorldSphere(const DirectX::XMFLOAT3& ownerPos, const DirectX::XMFLOAT3& ownerRot = DirectX::XMFLOAT3(0, 0, 0)) const
+    DirectX::BoundingSphere GetWorldSphere(const DirectX::XMFLOAT3& ownerPos,
+                                           const DirectX::XMFLOAT3& ownerRot = DirectX::XMFLOAT3(0, 0, 0)) const
     {
         // 戻り値となる境界球の構造体
         DirectX::BoundingSphere sphere;
@@ -64,5 +65,5 @@ public:
     nlohmann::json SaveToJson() const override;
 
     // JSON形式からデシリアライズする
-    void LoadFromJson(const nlohmann::json& j) override;
+    void LoadFromJson(const nlohmann::json& /*j*/) override;
 };

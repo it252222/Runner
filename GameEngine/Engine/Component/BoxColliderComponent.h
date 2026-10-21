@@ -82,5 +82,5 @@ public:
     nlohmann::json SaveToJson() const override;
 
     // JSON形式からデシリアライズする
-    void LoadFromJson(const nlohmann::json& j) override;
+    void LoadFromJson(const nlohmann::json& /*j*/) override;
 };

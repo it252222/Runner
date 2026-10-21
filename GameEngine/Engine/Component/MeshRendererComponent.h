@@ -21,9 +21,10 @@ public:
     bool DrawInspector() override;
 
     // 毎フレーム呼ばれる実際の描画処理
-    void Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
-                float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
-                GameObject* owner, bool showHitboxes) override;
+    void Render(GameContext& /*context*/, const DirectX::XMFLOAT3& /*torchPos*/,
+                const DirectX::XMFLOAT3& /*torchColor*/, float /*torchRange*/, const DirectX::XMFLOAT3& /*cameraPos*/,
+                DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, GameObject* /*owner*/,
+                bool /*showHitboxes*/) override;
 
     /*
      * @brief 外部からモデルファイルとテクスチャファイルを指定して読み込む
@@ -34,15 +35,15 @@ public:
      *
      * @return なし
      */
-    void LoadModel(GameContext& context, const std::string& model, const std::string& texture);
+    void LoadModel(GameContext& /*context*/, const std::string& model, const std::string& texture);
 
     // JSONから設定をデシリアライズする
-    void LoadFromJson(const nlohmann::json& j) override;
+    void LoadFromJson(const nlohmann::json& /*j*/) override;
     // 現在の設定をJSONにシリアライズする
     nlohmann::json SaveToJson() const override;
 
     // ゲームへのインスタンス化完了時に呼ばれ、必要なリソースロードをトリガーする
-    void OnInstantiated(GameContext& context) override;
+    void OnInstantiated(GameContext& /*context*/) override;
 
     // InspectorやJSONでの公開パラメーター
     std::string modelPath;                                   // モデルファイルのパス

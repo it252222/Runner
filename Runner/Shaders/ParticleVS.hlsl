@@ -1,10 +1,11 @@
 #include "Particle.hlsli"
 
+// パーティクル用頂点シェーダー
 GS_INPUT VS(VS_INPUT input)
 {
     GS_INPUT output;
     
-    // CPUから受け取った点のデータを、そのままジオメトリシェーダーへ流す
+    // そのままジオメトリシェーダーへパススルーする
     output.Pos = input.Pos;
     output.Size = input.Size;
     output.Color = input.Color;

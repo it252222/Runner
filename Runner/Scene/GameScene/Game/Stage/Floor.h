@@ -9,62 +9,64 @@
 class Floor
 {
 private:
+    // 1つの頂点情報を表す構造体
     struct Vertex
     {
-        DirectX::SimpleMath::Vector3 pos;
-        DirectX::SimpleMath::Vector2 tex;
-        DirectX::SimpleMath::Vector3 norm;
-        DirectX::SimpleMath::Vector3 tangent;
+        DirectX::SimpleMath::Vector3 pos;     // 頂点座標
+        DirectX::SimpleMath::Vector2 tex;     // UV座標
+        DirectX::SimpleMath::Vector3 norm;    // 法線ベクトル
+        DirectX::SimpleMath::Vector3 tangent; // 接線ベクトル
     };
 
+    // 座標変換用の定数バッファ
     struct TransformConstantBuffer
     {
-        DirectX::XMFLOAT4X4 world;
-        DirectX::XMFLOAT4X4 view;
-        DirectX::XMFLOAT4X4 projection;
+        DirectX::XMFLOAT4X4 world;      // ワールド変換行列
+        DirectX::XMFLOAT4X4 view;       // ビュー変換行列
+        DirectX::XMFLOAT4X4 projection; // プロジェクション変換行列
     };
 
-    // 複数ライトに対応させた定数バッファ構造体
+    // 複数ライト・視差マッピング用の定数バッファ
     struct LightConstantBuffer
     {
-        DirectX::XMFLOAT3 cameraPos;
-        float parallaxScale;
+        DirectX::XMFLOAT3 cameraPos; // カメラのワールド座標
+        float parallaxScale;         // 視差マッピングの深さスケール
 
-        DirectX::XMFLOAT3 globalLightDir;
-        float globalLightIntensity;
-        DirectX::XMFLOAT3 globalLightColor;
-        float ambientIntensity;
+        DirectX::XMFLOAT3 globalLightDir;   // 平行光源の向き
+        float globalLightIntensity;         // 平行光源の強さ
+        DirectX::XMFLOAT3 globalLightColor; // 平行光源の色
+        float ambientIntensity;             // アンビエント光の強さ
 
-        int activeLightCount;
-        DirectX::XMFLOAT3 padding;
+        int activeLightCount;      // 現在有効なポイント/スポットライトの数
+        DirectX::XMFLOAT3 padding; // 16バイトアライメント用のパディング
 
-        LocalLightData localLights[MAX_LIGHTS];
+        LocalLightData localLights[MAX_LIGHTS]; // 動的ライト情報の配列
     };
 
 public:
     Floor();
 
-    // 初期化処理
     void Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool isCeiling = false);
-
-    // 描画処理
     void Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                 float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
                 DirectX::CXMMATRIX world);
 
 private:
-    Microsoft::WRL::ComPtr<ID3D11Buffer> m_vertexBuffer;
-    Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader;
-    Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pixelShader;
-    Microsoft::WRL::ComPtr<ID3D11InputLayout> m_inputLayout;
-    Microsoft::WRL::ComPtr<ID3D11Buffer> m_transformCB;
-    Microsoft::WRL::ComPtr<ID3D11Buffer> m_lightCB;
+    // 描画用のDirectXリソース
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_vertexBuffer;       // 頂点バッファ
+    Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader; // 頂点シェーダー
+    Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pixelShader;   // ピクセルシェーダー
+    Microsoft::WRL::ComPtr<ID3D11InputLayout> m_inputLayout;   // 頂点レイアウト
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_transformCB;        // 変換行列用定数バッファ
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_lightCB;            // ライト用定数バッファ
 
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_colorSRV;
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_normalSRV;
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_heightSRV;
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_aoSRV;
+    // テクスチャリソース
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_colorSRV;  // カラーマップ
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_normalSRV; // ノーマルマップ
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_heightSRV; // スペキュラマップ
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_aoSRV;     // オクルージョンマップ
 
-    float m_parallaxScale;
-    bool m_isCeiling;
+    // 描画設定パラメータ
+    float m_parallaxScale; // 視差マッピングの凹凸スケール
+    bool m_isCeiling;      // 天井として描画するかどうかのフラグ
 };

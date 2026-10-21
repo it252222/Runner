@@ -17,7 +17,7 @@ public:
     bool DrawInspector() override;
 
     // 毎フレームの更新処理
-    void Update(float dt, GameObject* owner, const ICollisionSource* collisionSource) override;
+    void Update(float /*dt*/, GameObject* /*owner*/, const ICollisionSource* /*collisionSource*/) override;
 
     /*
      * @brief 経過時間に基づいて重力などの加速度を速度に加算する
@@ -29,7 +29,8 @@ public:
     void Integrate(float dt)
     {
         // キネマティックの場合は何もしない
-        if (isKinematic) return;
+        if (isKinematic)
+            return;
 
         // 重力が有効な場合、Y軸下方向へ重力加速度を加算する
         if (useGravity)

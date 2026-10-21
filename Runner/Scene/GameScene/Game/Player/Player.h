@@ -10,44 +10,36 @@
 #include <memory>
 #include <DirectXMath.h>
 #include <DirectXCollision.h>
-
 #include "../GameEngine/Engine/Component/GameObject.h"
 
-/**
- * @brief プレイヤーキャラクターを管理するクラス
- */
 class Player : public GameObject
 {
 private:
-    // 定数パラメーター
-    static constexpr float GRAVITY = 15.0f;            // 重力
-    static constexpr float JUMP_SPEED = 6.0f;          // ジャンプ力
-    static constexpr float INTERACT_DISTANCE = 3.0f;   // アイテムを拾える距離
-    static constexpr float JUMP_SCARE_DURATION = 1.5f; // カメラの揺れの大きさ
+    // 物理・移動に関する定数
+    static constexpr float GRAVITY = 15.0f;            // プレイヤーに働く重力の強さ
+    static constexpr float JUMP_SPEED = 6.0f;          // ジャンプ時の初速度
+    static constexpr float INTERACT_DISTANCE = 3.0f;   // アイテムやドアを操作できる最大距離
+    static constexpr float JUMP_SCARE_DURATION = 1.5f; // ジャンプスケア演出の継続時間
 
-    static constexpr float WALK_SPEED = 4.0f;                  // 歩く速度
-    static constexpr float DASH_SPEED = 7.0f;                  // 走る速度
-    static constexpr float MAX_STAMINA = 100.0f;               // スタミナ最大値
-    static constexpr float STAMINA_DECREASE_RATE = 40.0f;      // スタミナの減る速度
-    static constexpr float STAMINA_RECOVER_RATE = 20.0f;       // スタミナの回復速度
-    static constexpr float STAMINA_RECOVERY_THRESHOLD = 30.0f; // スタミナがなくなった時の制限
+    static constexpr float WALK_SPEED = 4.0f;                  // 通常歩行時の移動速度
+    static constexpr float DASH_SPEED = 7.0f;                  // ダッシュ時の移動速度
+    static constexpr float MAX_STAMINA = 100.0f;               // スタミナの最大値
+    static constexpr float STAMINA_DECREASE_RATE = 40.0f;      // ダッシュ中に減るスタミナの速度
+    static constexpr float STAMINA_RECOVER_RATE = 20.0f;       // 非ダッシュ時に回復するスタミナの速度
+    static constexpr float STAMINA_RECOVERY_THRESHOLD = 30.0f; // 息切れ状態から回復可能になる閾値
 
-    static constexpr float WALK_INTERVAL = 0.45f; // 歩く足音の間隔(秒)
-    static constexpr float RUN_INTERVAL = 0.28f;  // 走る足音の間隔(秒)
+    static constexpr float WALK_INTERVAL = 0.45f; // 歩行時の足音再生間隔
+    static constexpr float RUN_INTERVAL = 0.28f;  // 走行時の足音再生間隔
 
 public:
     Player();
     ~Player();
 
-    /** @brief プレイヤーの初期化 */
     void Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos, float startYaw = 0.0f);
-
-    /** @brief プレイヤーの更新 */
     void Update(GameContext& gameContext, const Stage* stage);
-
-    /** @brief プレイヤーの描画 */
     void Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, bool showHitboxes = false);
 
+    // インベントリ関連
     Inventory& GetInventory()
     {
         return m_inventory;
@@ -56,13 +48,12 @@ public:
     {
         return m_inventory;
     }
-
     bool IsInventoryOpen() const
     {
         return m_isInventoryOpen;
     }
 
-    // プレイヤーの現在位置を取得（GameObjectのGetPositionを利用）
+    // 位置・カメラ・ステータス取得
     DirectX::XMFLOAT3 GetPosition() const
     {
         auto pos = GameObject::GetPosition();
@@ -83,7 +74,6 @@ public:
         return m_isDying;
     }
 
-    /** @brief 敵に捕まった際の死亡演出を開始する */
     void CatchByEnemy(DirectX::XMFLOAT3 enemyFacePos);
 
     bool CanInteract() const
@@ -103,57 +93,52 @@ public:
     {
         return m_isExhausted;
     }
-
-    // 敵がダッシュ音を検知するための状態取得
     bool GetIsDashing() const
     {
         return m_isDashing;
-    }
+    } 
 
     void SetPosition(const DirectX::SimpleMath::Vector3& pos) override
     {
         GameObject::SetPosition(pos);
     }
-
     void SetPosition(const DirectX::XMFLOAT3& pos)
     {
         GameObject::SetPosition(DirectX::SimpleMath::Vector3(pos.x, pos.y, pos.z));
     }
 
-    // エフェクトへのアクセサ
     EffectManager* GetEffectManager() const
     {
         return m_effectManager.get();
     }
 
 private:
-    DirectX::XMFLOAT3 m_velocity;
-    float m_height;
-    float m_radius;
+    // 物理・ステータス変数
+    DirectX::XMFLOAT3 m_velocity; // プレイヤーの移動速度ベクトル
+    float m_height;               // プレイヤーの目の高さ
+    float m_radius;               // 当たり判定用球体の半径
 
-    std::unique_ptr<Camera> m_camera;
-    Inventory m_inventory;
-    bool m_isInventoryOpen = false;
-    bool m_prevTabState = false;
+    // サブシステム
+    std::unique_ptr<Camera> m_camera;                           // 視点カメラ
+    Inventory m_inventory;                                      // 所持品インベントリ
+    bool m_isInventoryOpen = false;                             // インベントリ画面が開いているかどうか
+    std::unique_ptr<EffectManager> m_effectManager;             // 画面エフェクトマネージャー
+    PlayerAnimator m_animator;                                  // 3人称視点時のプレイヤーアニメーター
+    std::unique_ptr<DirectX::GeometricPrimitive> m_debugSphere; // デバッグ用コリジョン表示モデル
 
-    bool m_prevF5 = false;
-    bool m_prevF = false;
+    // インタラクト
+    bool m_canInteract = false;            // 現在オブジェクトを操作できるかどうか
+    DirectX::XMFLOAT3 m_interactTargetPos; // 操作対象オブジェクトの中心座標
 
-    std::unique_ptr<EffectManager> m_effectManager;
+    // 死亡・演出関
+    bool m_isDying = false;           // 敵に捕まって死亡演出中かどうか
+    bool m_isDead = false;            // 完全にお亡くなりになったかどうか
+    float m_deathTimer = 0.0f;        // 死亡演出の経過時間
+    DirectX::XMFLOAT3 m_enemyFacePos; // 敵の顔の位置
 
-    bool m_canInteract = false;
-    DirectX::XMFLOAT3 m_interactTargetPos;
-
-    bool m_isDying = false;
-    bool m_isDead = false;
-    float m_deathTimer = 0.0f;
-    DirectX::XMFLOAT3 m_enemyFacePos = {0, 0, 0};
-
-    float m_stamina;
-    bool m_isDashing;
-    float m_footstepTimer = 0.0f;
-    bool m_isExhausted;
-
-    std::unique_ptr<DirectX::GeometricPrimitive> m_debugSphere;
-    PlayerAnimator m_animator;
+    // スタミナ・移動状態
+    float m_stamina;              // 現在のスタミナ残量
+    bool m_isDashing;             // ダッシュ中かどうか
+    float m_footstepTimer = 0.0f; // 足音再生用のタイマー
+    bool m_isExhausted;           // スタミナ切れ状態かどうか
 };

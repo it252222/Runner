@@ -3,6 +3,11 @@
 #include <fstream>
 #include <nlohmann/json.hpp>
 
+/**
+ * @brief 指定されたJSONファイルからマップ設定データを読み込む
+ * 
+ * @param jsonPath 読み込むJSONファイルのパス
+ */
 void MapManager::LoadMapConfig(const std::string& jsonPath)
 {
     m_mapDataList.clear();
@@ -13,17 +18,21 @@ void MapManager::LoadMapConfig(const std::string& jsonPath)
     nlohmann::json j;
     file >> j;
 
+    // JSON内のマップ配列を走査してパース
     for (const auto& mapObj : j["maps"])
     {
         MapData data;
         data.name = mapObj["name"];
 
+        // ステージ構造を構築するためのCSVファイルパス群を取得
         for (const auto& path : mapObj["csvPaths"])
             data.csvPaths.push_back(path);
 
+        // プレイヤーの初期位置と向きを取得
         data.playerStart = {mapObj["playerStart"]["x"], mapObj["playerStart"]["y"], mapObj["playerStart"]["z"]};
         data.playerStartYaw = mapObj.value("playerStartYaw", 0.0f);
 
+        // 敵の初期配置と巡回チェックポイント情報の取得
         if (mapObj.contains("enemies"))
         {
             for (const auto& eObj : mapObj["enemies"])
@@ -44,6 +53,7 @@ void MapManager::LoadMapConfig(const std::string& jsonPath)
             data.enemies.push_back(eData);
         }
 
+        // 配置予定のプレハブ情報の取得
         if (mapObj.contains("prefabs"))
         {
             for (const auto& pObj : mapObj["prefabs"])
@@ -58,6 +68,11 @@ void MapManager::LoadMapConfig(const std::string& jsonPath)
     }
 }
 
+/**
+ * @brief 現在のマップデータを元のJSONファイルへ上書き保存する
+ * 
+ * @param jsonPath 保存先のJSONファイルパス
+ */
 void MapManager::SaveMapConfig(const std::string& jsonPath)
 {
     std::ifstream inFile(jsonPath);
@@ -68,16 +83,19 @@ void MapManager::SaveMapConfig(const std::string& jsonPath)
     inFile >> j;
     inFile.close();
 
+    // 現在のマップインデックスが有効範囲内かチェック
     if (m_currentMapIndex < 0 || static_cast<size_t>(m_currentMapIndex) >= j["maps"].size())
         return;
 
     auto& mapObj = j["maps"][m_currentMapIndex];
     const auto& mapData = m_mapDataList[m_currentMapIndex];
 
+    // プレイヤーの最新開始位置をJSONに反映
     mapObj["playerStart"]["x"] = mapData.playerStart.x;
     mapObj["playerStart"]["y"] = mapData.playerStart.y;
     mapObj["playerStart"]["z"] = mapData.playerStart.z;
 
+    // 敵の最新開始位置をJSONに反映
     if (mapObj.contains("enemies"))
     {
         for (size_t i = 0; i < mapData.enemies.size() && i < mapObj["enemies"].size(); ++i)
@@ -94,6 +112,7 @@ void MapManager::SaveMapConfig(const std::string& jsonPath)
         mapObj["enemyStart"]["z"] = mapData.enemies[0].startPos.z;
     }
 
+    // プレハブの配置情報をJSONに反映
     nlohmann::json prefabsJson = nlohmann::json::array();
     for (const auto& pInfo : mapData.prefabs)
     {
@@ -104,6 +123,7 @@ void MapManager::SaveMapConfig(const std::string& jsonPath)
     }
     mapObj["prefabs"] = prefabsJson;
 
+    // ファイルへインデント付きで書き出し
     std::ofstream outFile(jsonPath);
     if (outFile.is_open())
     {
@@ -111,22 +131,43 @@ void MapManager::SaveMapConfig(const std::string& jsonPath)
     }
 }
 
+/**
+ * @brief 現在選択されているマップのデータを取得する
+ * 
+ * @return MapDataの参照
+ */
 const MapData& MapManager::GetCurrentMapData() const
 {
     return m_mapDataList[m_currentMapIndex];
 }
 
+/**
+ * @brief マップデータが正常に読み込まれているかを判定する
+ * 
+ * @data 読み込まれていれば true
+ */
 bool MapManager::HasMapData() const
 {
     return !m_mapDataList.empty();
 }
 
+/**
+ * @brief プレイヤーのスタート位置データを更新する
+ * 
+ * @param pos 更新する新しいワールド座標
+ */
 void MapManager::UpdatePlayerStart(const DirectX::XMFLOAT3& pos)
 {
     if (m_currentMapIndex >= 0 && m_currentMapIndex < m_mapDataList.size())
         m_mapDataList[m_currentMapIndex].playerStart = pos;
 }
 
+/**
+ * @brief 指定したインデックスの敵のスタート位置データを更新する
+ * 
+ * @param index 敵のインデックス
+ * @param pos 更新する新しいワールド座標
+ */
 void MapManager::UpdateEnemyStart(size_t index, const DirectX::XMFLOAT3& pos)
 {
     if (m_currentMapIndex >= 0 && m_currentMapIndex < m_mapDataList.size())
@@ -136,6 +177,11 @@ void MapManager::UpdateEnemyStart(size_t index, const DirectX::XMFLOAT3& pos)
     }
 }
 
+/**
+ * @brief プレハブの配置データリストを更新する
+ * 
+ * @param prefabs 新しいプレハブ配置情報のリスト
+ */
 void MapManager::UpdatePrefabs(const std::vector<MapData::PrefabSpawnInfo>& prefabs)
 {
     if (m_currentMapIndex >= 0 && m_currentMapIndex < m_mapDataList.size())

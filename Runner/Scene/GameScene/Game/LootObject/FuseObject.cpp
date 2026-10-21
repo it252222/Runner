@@ -3,26 +3,34 @@
 #include "../GameEngine/Engine/System/ResourceManager.h"
 #include <Effects.h>
 #include <d3dcompiler.h>
+
 #pragma comment(lib, "d3dcompiler.lib")
 
+/**
+ * @brief ヒューズオブジェクトを初期化し、当たり判定の設定とモデルの読み込みを行う
+ */
 void FuseObject::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 position,
                             DirectX::SimpleMath::Vector3 rotation)
 {
+    // メンバー変数にワールド位置と回転を保存
     m_position = position;
     m_rotation = rotation;
 
-    // 拾うための当たり判定を付与
+    // プレイヤーが近づいて拾うための当たり判定をコンポーネントとして追加
     auto* collider = AddComponent<SphereColliderComponent>();
-    collider->radius = 0.35f;
-    collider->offset = {0.0f, 0.2f, 0.0f};
+    collider->radius = 0.35f;              // 当たり判定の大きさ
+    collider->offset = {0.0f, 0.2f, 0.0f}; // オブジェクトの中心からのオフセット位置
 
+    // D3Dデバイスとエフェクトファクトリーの取得
     auto device = context.deviceResources.GetD3DDevice();
     DirectX::EffectFactory fx(device);
     fx.SetDirectory(L"Resources/Models");
 
+    // リソースマネージャーを介してヒューズの3Dモデルを取得
     auto& rm = ResourceManager::GetInstance();
     m_model = rm.GetModelCMO(device, L"Resources/Models/Fuse.cmo", fx);
 
+    // カスタムシェーダーをファイルから読み込み
     Microsoft::WRL::ComPtr<ID3DBlob> vsBlob, psBlob;
     HRESULT hrVS = D3DReadFileToBlob(L"Resources/Shaders/ObjectVS.cso", vsBlob.GetAddressOf());
     if (SUCCEEDED(hrVS))
@@ -34,33 +42,39 @@ void FuseObject::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 p
         device->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr,
                                   m_pixelShader.ReleaseAndGetAddressOf());
 
+    // 頂点シェーダーの入力レイアウトを構築
     if (SUCCEEDED(hrVS) && m_model)
     {
         const D3D11_INPUT_ELEMENT_DESC manualLayout[] = {
-            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
-             0},
+            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-            {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
-             0},
+            {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0}};
-        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
-                                  m_inputLayout.ReleaseAndGetAddressOf());
+        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), m_inputLayout.ReleaseAndGetAddressOf());
     }
 
+    // 各種定数バッファを生成
     D3D11_BUFFER_DESC desc = {};
     desc.Usage = D3D11_USAGE_DEFAULT;
     desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+
     desc.ByteWidth = sizeof(TransformBufferData);
     device->CreateBuffer(&desc, nullptr, m_transformBuffer.ReleaseAndGetAddressOf());
+
     desc.ByteWidth = sizeof(LightBufferData);
     device->CreateBuffer(&desc, nullptr, m_lightBuffer.ReleaseAndGetAddressOf());
+
     desc.ByteWidth = sizeof(MaterialBuffer);
     device->CreateBuffer(&desc, nullptr, m_materialBuffer.ReleaseAndGetAddressOf());
 
+    // ヒットボックス視覚化用のデバッグ用スフィアを生成
     m_debugSphere = DirectX::GeometricPrimitive::CreateSphere(context.deviceResources.GetD3DDeviceContext(), 1.0f);
 }
 
+/**
+ * @brief ヒューズオブジェクトを3D空間に描画し、必要に応じてヒットボックスを表示する
+ */
 void FuseObject::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                         float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
                         DirectX::CXMMATRIX proj, bool showHitboxes)
@@ -68,30 +82,36 @@ void FuseObject::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos,
     if (m_model)
     {
         auto deviceContext = context.deviceResources.GetD3DDeviceContext();
+
+        // オブジェクトのワールド変換行列を計算
         auto scale = DirectX::SimpleMath::Matrix::CreateScale(0.5f, 0.5f, 0.5f);
         auto rot = DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(m_rotation.y, m_rotation.x, m_rotation.z);
         auto pos = DirectX::SimpleMath::Matrix::CreateTranslation(m_position);
         DirectX::SimpleMath::Matrix world = scale * rot * pos;
 
+        // 座標変換行列の定数バッファをGPU側へ転送
         TransformBufferData tb;
         tb.world = DirectX::XMMatrixTranspose(world);
         tb.view = DirectX::XMMatrixTranspose(view);
         tb.projection = DirectX::XMMatrixTranspose(proj);
         deviceContext->UpdateSubresource(m_transformBuffer.Get(), 0, nullptr, &tb, 0, 0);
 
+        // ライティング情報の定数バッファを更新
         LightBufferData lb = context.currentLightData;
         deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &lb, 0, 0);
 
+        // 材質の定数バッファを更新
         MaterialBuffer mat;
-        mat.metallic = 0.4f;
-        mat.smoothness = 0.3f;
-        mat.lightIntensity = 10.0f;
+        mat.metallic = 0.4f;        // わずかに金属的な質感を付与
+        mat.smoothness = 0.3f;      // 適度な光沢を持たせる
+        mat.lightIntensity = 10.0f; // 光の反射強調度
         deviceContext->UpdateSubresource(m_materialBuffer.Get(), 0, nullptr, &mat, 0, 0);
 
+        // 3Dモデルの描画実行
         m_model->Draw(deviceContext, context.commonStates, world, view, proj, false,
                       [&]()
                       {
-                          deviceContext->RSSetState(context.commonStates.CullClockwise());
+                          deviceContext->RSSetState(context.commonStates.CullClockwise()); // 時計回りの面をカリング
                           if (m_vertexShader)
                               deviceContext->VSSetShader(m_vertexShader.Get(), nullptr, 0);
                           if (m_pixelShader)
@@ -99,6 +119,7 @@ void FuseObject::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos,
                           if (m_inputLayout)
                               deviceContext->IASetInputLayout(m_inputLayout.Get());
 
+                          // 定数バッファを頂点・ピクセルシェーダーの両方にセット
                           ID3D11Buffer* buffers[] = {m_transformBuffer.Get(), m_lightBuffer.Get(),
                                                      m_materialBuffer.Get()};
                           deviceContext->VSSetConstantBuffers(0, 3, buffers);
@@ -106,6 +127,7 @@ void FuseObject::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos,
                       });
     }
 
+    // デバッグ用ヒットボックス表示フラグが有効な場合、コライダーの範囲を黄色い球体で描画
     if (showHitboxes && m_debugSphere)
     {
         auto* collider = GetComponent<SphereColliderComponent>();

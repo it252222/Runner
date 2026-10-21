@@ -10,6 +10,9 @@ PlayerAnimator::PlayerAnimator()
 {
 }
 
+/**
+ * @brief プレイヤーの3Dモデルと歩行アニメーションデータを読み込んで初期化します。
+ */
 void PlayerAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 {
     EffectFactory fx(device);
@@ -22,7 +25,7 @@ void PlayerAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* conte
     if (!m_model)
         return;
 
-    // ★EnemyAnimatorの完璧な初期化ロジックをそのまま使用
+    // ボーン配列の初期化とバインドポーズのコピー
     size_t nbones = m_model->bones.size();
     m_animBone = ModelBone::MakeArray(nbones);
     m_model->CopyBoneTransformsTo(nbones, m_animBone.get());
@@ -35,12 +38,14 @@ void PlayerAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* conte
         m_bone[j] = XMMatrixMultiply(m_model->invBindPoseMatrices[j], m_bone[j]);
     }
 
+    // アニメーションファイルのロードとバインド
     m_animation = std::make_unique<DX::AnimationSDKMESH>();
     if (SUCCEEDED(m_animation->Load(L"Resources/Models/Player_Walk.sdkmesh_anim")))
     {
         m_animation->Bind(*m_model);
     }
 
+    // エフェクト側の設定
     m_model->UpdateEffects(
         [&](IEffect* effect)
         {
@@ -52,6 +57,9 @@ void PlayerAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* conte
         });
 }
 
+/**
+ * @brief アニメーションの再生時間を進め、ボーンのポーズを更新します。
+ */
 void PlayerAnimator::Update(float dt, bool forceTPose)
 {
     if (!m_model || !m_animation)
@@ -62,20 +70,24 @@ void PlayerAnimator::Update(float dt, bool forceTPose)
         m_animation->Update(dt);
     }
 
-    // ★無駄な計算を削除！Applyに全て任せます
     size_t nbones = m_model->bones.size();
     m_animation->Apply(*m_model, nbones, m_bone.get());
 }
 
+/**
+ * @brief プレイヤーのスキンドメッシュを描画する
+ */
 void PlayerAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, CXMMATRIX view, CXMMATRIX proj,
                             XMFLOAT3 position, float yaw, XMFLOAT3 torchPos, XMFLOAT3 torchColor, float torchRange)
 {
     if (!m_model)
         return;
 
+    // ワールド変換行列の構築
     XMMATRIX world = XMMatrixScaling(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE) * XMMatrixRotationY(yaw + XM_PI) *
                      XMMatrixTranslation(position.x, position.y, position.z);
 
+    // 周囲の光源からの影響度を計算
     XMVECTOR lightPos = XMLoadFloat3(&torchPos);
     XMVECTOR playerPos = XMLoadFloat3(&position);
     XMVECTOR lightDir = XMVectorSubtract(playerPos, lightPos);
@@ -92,6 +104,7 @@ void PlayerAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, 
     float g = std::min(torchColor.y * attenuation + 0.05f, 1.0f);
     float b = std::min(torchColor.z * attenuation + 0.05f, 1.0f);
 
+    // メッシュパーツのマテリアルパラメータを更新
     for (const auto& mesh : m_model->meshes)
     {
         for (const auto& part : mesh->meshParts)
@@ -122,6 +135,7 @@ void PlayerAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, 
         }
     }
 
+    // スキニングメッシュの描画実行
     size_t nbones = m_model->bones.size();
     m_model->DrawSkinned(context, states, nbones, m_bone.get(), world, view, proj);
 }

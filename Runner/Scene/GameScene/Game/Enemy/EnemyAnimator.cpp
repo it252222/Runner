@@ -4,12 +4,17 @@
 #include <algorithm>
 #include <cmath>
 
-    using namespace DirectX;
+using namespace DirectX;
 
-EnemyAnimator::EnemyAnimator() : m_sightRange(7.0f), m_sightAngle(90.0f)
+EnemyAnimator::EnemyAnimator() 
+    : m_sightRange(7.0f)
+    , m_sightAngle(90.0f)
 {
 }
 
+/**
+ * @brief 敵の3Dモデル、歩行アニメーション、および視界範囲を示すコーン形状を初期化します。
+ */
 void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, float sightRange, float sightAngle)
 {
     m_sightRange = sightRange;
@@ -18,7 +23,7 @@ void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
     EffectFactory fx(device);
     fx.SetDirectory(L"Resources/Models");
 
-    // モデルの読み込み (SdkmeshTest準拠のフラグ設定)
+    // リソースマネージャーまたはモデルローダーから歩行モデルを読み込み
     auto& rm = ResourceManager::GetInstance();
     m_model = Model::CreateFromSDKMESH(device, L"Resources/Models/Walking.sdkmesh", fx,
                                        ModelLoader_CounterClockwise | ModelLoader_IncludeBones);
@@ -26,7 +31,7 @@ void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
     if (!m_model)
         return;
 
-    // スケルトン行列の初期化
+    // ボーン配列の初期化とバインドポーズのコピー
     size_t nbones = m_model->bones.size();
     m_animBone = ModelBone::MakeArray(nbones);
     m_model->CopyBoneTransformsTo(nbones, m_animBone.get());
@@ -39,7 +44,7 @@ void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
         m_bone[j] = XMMatrixMultiply(m_model->invBindPoseMatrices[j], m_bone[j]);
     }
 
-    // 3. アニメーションの読み込みとバインド
+    // アニメーションファイルのロードとバインド
     m_animation = std::make_unique<DX::AnimationSDKMESH>();
     if (SUCCEEDED(m_animation->Load(L"Resources/Models/Walking.sdkmesh_anim")))
     {
@@ -57,13 +62,13 @@ void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
             }
         });
 
-    // 視界コーンの初期化
+    // 視界範囲を可視化するためのコーンのプリミティブを生成
     float diameter = m_sightRange * 2.0f * tanf(XMConvertToRadians(m_sightAngle * 0.5f));
     m_cone = GeometricPrimitive::CreateCone(context, diameter, m_sightRange, 32);
 
     m_coneEffect = std::make_unique<BasicEffect>(device);
     m_coneEffect->SetLightingEnabled(false);
-    m_coneEffect->SetDiffuseColor(XMVectorSet(1.0f, 0.0f, 0.0f, 1.0f));
+    m_coneEffect->SetDiffuseColor(XMVectorSet(1.0f, 0.0f, 0.0f, 1.0f)); // 半透明の赤色
     m_coneEffect->SetAlpha(0.30f);
 
     const void* shaderCode = nullptr;
@@ -74,6 +79,9 @@ void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
                               m_inputLayout.ReleaseAndGetAddressOf());
 }
 
+/**
+ * @brief アニメーションの再生時間を進め、ボーンのポーズを更新します。
+ */
 void EnemyAnimator::Update(float dt, bool forceTPose)
 {
     if (!m_model || !m_animation)
@@ -89,16 +97,7 @@ void EnemyAnimator::Update(float dt, bool forceTPose)
 }
 
 /**
- * @brief 敵のスキンメッシュモデルと、視界を表すコーンを描画します。
- * @param context デバイスコンテキスト
- * @param states 共通ステート
- * @param view ビュー行列
- * @param proj プロジェクション行列
- * @param position キャラクターのワールド座標
- * @param yaw キャラクターのY軸回転
- * @param torchPos 松明の位置
- * @param torchColor 松明の色
- * @param torchRange 松明の光が届く範囲
+ * @brief 敵のスキンドメッシュモデルと、視界を表す赤いコーンを描画します。
  */
 void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, CXMMATRIX view, CXMMATRIX proj,
                            XMFLOAT3 position, float yaw, XMFLOAT3 torchPos, XMFLOAT3 torchColor, float torchRange)
@@ -106,9 +105,11 @@ void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, C
     if (!m_model)
         return;
 
+    // ワールド変換行列の構築
     XMMATRIX world = XMMatrixScaling(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE) * XMMatrixRotationY(yaw + XM_PI) *
                      XMMatrixTranslation(position.x, position.y, position.z);
 
+    // 周囲の光源からの影響度を計算
     XMVECTOR lightPos = XMLoadFloat3(&torchPos);
     XMVECTOR enemyPos = XMLoadFloat3(&position);
     XMVECTOR lightDir = XMVectorSubtract(enemyPos, lightPos);
@@ -125,6 +126,7 @@ void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, C
     float g = std::min(torchColor.y * attenuation + 0.05f, 1.0f);
     float b = std::min(torchColor.z * attenuation + 0.05f, 1.0f);
 
+    // 各メッシュパーツのマテリアルパラメータを更新
     for (const auto& mesh : m_model->meshes)
     {
         for (const auto& part : mesh->meshParts)
@@ -155,9 +157,11 @@ void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, C
         }
     }
 
+    // スキニングメッシュの描画実行
     size_t nbones = m_model->bones.size();
     m_model->DrawSkinned(context, states, nbones, m_bone.get(), world, view, proj);
 
+    // 視界範囲コーンの描画
     if (m_cone)
     {
         m_coneEffect->SetView(view);

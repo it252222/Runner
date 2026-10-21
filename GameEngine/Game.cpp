@@ -252,8 +252,8 @@ void Game::Render()
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 #else
-    // Releaseモード（ゲームのみ）の描画
-    // 仮想レンダーターゲットではなく、ウィンドウのバックバッファ（画面そのもの）に直接描画する
+    // Releaseモードの描画
+    // 仮想レンダーターゲットではなく、ウィンドウのバックバッファに直接描画する
     auto renderTarget = m_deviceResources->GetRenderTargetView();
     auto depthStencil = m_deviceResources->GetDepthStencilView();
 

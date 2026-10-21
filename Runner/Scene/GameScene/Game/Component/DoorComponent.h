@@ -70,7 +70,7 @@ public:
         LoadModels(context);
     }
 
-    void Update(float dt, GameObject* owner, const ICollisionSource* collisionSource) override
+    void Update(float dt, GameObject* owner, const ICollisionSource* /* collisionSource */) override
     {
         if (!owner)
             return;
@@ -156,7 +156,7 @@ public:
 
             try
             {
-                AudioManager::GetInstance().PlaySE(L"Resources/Sounds/DoorClose.wav", DOOR_SE_VOLUME);
+                AudioManager::GetInstance().PlaySE(L"Resources/Sounds/Door_Close.wav", DOOR_SE_VOLUME);
             }
             catch (...)
             {
@@ -176,7 +176,7 @@ public:
 
                 try
                 {
-                    AudioManager::GetInstance().PlaySE(L"Resources/Sounds/DoorOpen.wav", DOOR_SE_VOLUME);
+                    AudioManager::GetInstance().PlaySE(L"Resources/Sounds/Door_Open.wav", DOOR_SE_VOLUME);
                 }
                 catch (...)
                 {
@@ -185,9 +185,9 @@ public:
         }
     }
 
-    void Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
-                float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
-                GameObject* owner, bool showHitboxes) override
+    void Render(GameContext& context, const DirectX::XMFLOAT3& /*torchPos*/, const DirectX::XMFLOAT3& /*torchColor*/,
+                float /*torchRange*/, const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
+                GameObject* owner, bool /*showHitboxes*/) override
     {
         if (!m_isLoaded)
             LoadModels(context);

@@ -3,33 +3,30 @@
 #include <DirectXMath.h>
 #include <cmath>
 
-/**
- * @brief プレイヤーの視点を制御するカメラクラス
- */
+// プレイヤーの視点を制御するクラス
 class Camera
 {
 private:
+    // カメラ調整用の定数パラメータ
     static constexpr float BASE_SENSITIVITY = 0.003f; // 基本のマウス感度
-    static constexpr float PITCH_LIMIT = 1.5f;        // 上下視点の制限（ラジアン）
+    static constexpr float PITCH_LIMIT = 1.5f;        // 上下視点の角度制限
 
-    static constexpr float CAMERA_SMOOTHING_SPEED = 15.0f; // カメラの移動ラグ
-    static constexpr float HEADBOB_WALK_FREQ = 8.0f;       // 歩きのカメラ揺れ頻度
-    static constexpr float HEADBOB_DASH_FREQ = 10.0f;      // 走りのカメラ揺れ頻度
-    static constexpr float HEADBOB_WALK_AMP = 0.06f;       // 歩きのカメラ揺れ幅
-    static constexpr float HEADBOB_DASH_AMP = 0.12f;       // 走りのカメラ揺れ幅
+    static constexpr float CAMERA_SMOOTHING_SPEED = 15.0f; // カメラの追従遅延速度
+    static constexpr float HEADBOB_WALK_FREQ = 8.0f;       // 歩行時の頭の揺れの頻度
+    static constexpr float HEADBOB_DASH_FREQ = 10.0f;      // ダッシュ時の頭の揺れ頻度
+    static constexpr float HEADBOB_WALK_AMP = 0.06f;       // 歩行時の揺れの大きさ
+    static constexpr float HEADBOB_DASH_AMP = 0.12f;       // ダッシュ時の揺れの大きさ
 
-    static constexpr float JUMP_SCARE_SHAKE_MAX = 0.15f;   // ジャンプスケアのカメラ揺れ
-    static constexpr float JUMP_SCARE_PITCH_OFFSET = 1.0f; // ジャンプスケアの揺れ幅
-    static constexpr float THIRD_PERSON_DISTANCE = 3.0f;   // 3人称視点時のカメラ後退距離
+    static constexpr float JUMP_SCARE_SHAKE_MAX = 0.15f;   // ジャンプスケア発生時のカメラ揺れの最大値
+    static constexpr float JUMP_SCARE_PITCH_OFFSET = 1.0f; // ジャンプスケア時の視線ピッチオフセット
+    static constexpr float THIRD_PERSON_DISTANCE = 3.0f;   // 3人称視点時のプレイヤーからのカメラ後退距離
 
 public:
     Camera();
 
     void Initialize(DirectX::XMFLOAT3 startPos, float startYaw);
-
     void Update(float dt, DirectX::XMFLOAT3 playerPos, float playerHeight, float mouseDx, float mouseDy,
                 bool isGrounded, bool isMoving, bool isDashing);
-
     void UpdateJumpScare(float dt, DirectX::XMFLOAT3 playerPos, float playerHeight, DirectX::XMFLOAT3 enemyFacePos,
                          float timer, float duration);
 
@@ -47,6 +44,7 @@ public:
         return m_pitch;
     }
 
+    // 視点の切り替え（1人称 ⇔ 3人称）
     void ToggleThirdPerson()
     {
         m_isThirdPerson = !m_isThirdPerson;
@@ -57,14 +55,14 @@ public:
     }
 
 private:
-    DirectX::XMFLOAT3 m_position;
+    DirectX::XMFLOAT3 m_position; // カメラの現在のワールド座標
 
-    float m_yaw;
-    float m_pitch;
-    float m_targetYaw;
-    float m_targetPitch;
+    float m_yaw;         // 水平方向の回転角
+    float m_pitch;       // 垂直方向の回転角
+    float m_targetYaw;   // 水平方向の目標回転角
+    float m_targetPitch; // 垂直方向の目標回転角
 
-    float m_headBobTimer;
-    float m_headBobOffsetY;
-    bool m_isThirdPerson;
+    float m_headBobTimer;   // 揺れアニメーション用タイマー
+    float m_headBobOffsetY; // 揺れによって発生するY軸方向のオフセット値
+    bool m_isThirdPerson;   // 3人称視点モードが有効かどうかを示すフラグ
 };

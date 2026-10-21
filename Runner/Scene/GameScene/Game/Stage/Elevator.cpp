@@ -1,9 +1,23 @@
 ﻿#include "pch.h"
 #include "Elevator.h"
 #include "../GameEngine/Engine/System/ResourceManager.h"
+#include "../../../../AudioManager.h"
 
 using namespace DirectX;
 using namespace DirectX::SimpleMath;
+
+namespace
+{
+    // 3Dモデルファイルパス
+    const wchar_t* MODEL_MAIN = L"Resources/Models/Elevator.cmo";
+    const wchar_t* MODEL_LEFT = L"Resources/Models/Elevator_Left.cmo";
+    const wchar_t* MODEL_RIGHT = L"Resources/Models/Elevator_Right.cmo";
+
+    constexpr float RENDER_SCALE = 4.0f;
+}
+
+// ボタンのローカル座標定義
+const Vector3 Elevator::BUTTON_LOCAL_POS(-2.0f, 1.5f, 0.5f);
 
 inline std::wstring ToWString(const std::string& str)
 {
@@ -14,19 +28,16 @@ inline std::wstring ToWString(const std::string& str)
     MultiByteToWideChar(CP_UTF8, 0, &str[0], (int)str.size(), &wstrTo[0], size_needed);
     return wstrTo;
 }
-
-/**
- * @brief コンストラクタ。
- */
 Elevator::Elevator() : m_rotationY(0.0f), m_state(State::Open), m_doorCloseProgress(0.0f), m_fadeAlpha(0.0f)
 {
 }
 
 /**
- * @brief エレベーターのモデルや当たり判定を初期化します。
+ * @brief エレベーターのモデルや当たり判定を初期化する
+ *
  * @param context ゲーム全体の共有データ
- * @param pos エレベーターのワールド座標（中心）
- * @param rotY エレベーターのY軸回転角度（度数法）
+ * @param pos エレベーターのワールド座標
+ * @param rotY エレベーターのY軸回転角度
  */
 void Elevator::Initialize(GameContext& context, Vector3 pos, float rotY)
 {
@@ -39,19 +50,18 @@ void Elevator::Initialize(GameContext& context, Vector3 pos, float rotY)
     DirectX::EffectFactory fx(device);
     fx.SetDirectory(L"Resources/Models");
 
-    // 作成されたエレベーターのモデルファイルをロード（3つのパーツ）
+    // エレベーターのパーツの読み込み
     auto& rm = ResourceManager::GetInstance();
-    m_elevatorModel = rm.GetModelCMO(device, L"Resources/Models/Elevator.cmo", fx);
-    m_elevatorLeftDoor = rm.GetModelCMO(device, L"Resources/Models/Elevator_Left.cmo", fx);
-    m_elevatorRightDoor = rm.GetModelCMO(device, L"Resources/Models/Elevator_Right.cmo", fx);
+    m_elevatorModel = rm.GetModelCMO(device, MODEL_MAIN, fx);
+    m_elevatorLeftDoor = rm.GetModelCMO(device, MODEL_LEFT, fx);
+    m_elevatorRightDoor = rm.GetModelCMO(device, MODEL_RIGHT, fx);
 
     Matrix baseTransform =
         Matrix::CreateRotationY(XMConvertToRadians(m_rotationY)) * Matrix::CreateTranslation(m_position);
 
     // 当たり判定用ボックスの構築
-    // ★ ご要望に合わせて前後の当たり判定（奥壁とドア）を逆にしました！
 
-    // 奥壁（Z = -DOOR_CENTER_Z 側に配置）
+    // 奥壁
     BoundingOrientedBox backWall(XMFLOAT3(0.0f, WALL_CENTER_Y, -DOOR_CENTER_Z),
                                  XMFLOAT3(WALL_SIZE / 2.0f, WALL_SIZE / 2.0f, WALL_THICKNESS / 2.0f),
                                  XMFLOAT4(0, 0, 0, 1));
@@ -76,28 +86,32 @@ void Elevator::Initialize(GameContext& context, Vector3 pos, float rotY)
 }
 
 /**
- * @brief エレベーターの状態（ドアの開閉や暗転）を更新します。
- * @param dt 前フレームからの経過時間（秒）
+ * @brief エレベーターの状態を更新する
+ *
+ * @param dt 前フレームからの経過時間
  */
 void Elevator::Update(float dt)
 {
     if (m_state == State::Closing)
     {
+        // ドアが閉まるアニメーションを進行
         m_doorCloseProgress += dt * DOOR_CLOSE_SPEED;
         if (m_doorCloseProgress >= 1.0f)
         {
             m_doorCloseProgress = 1.0f;
-            m_state = State::Fading;
+            m_state = State::Fading; // 閉まりきったら暗転フェーズへ移行
         }
     }
     else if (m_state == State::Fading)
     {
+        // 画面の暗転アニメーションを進行
         m_fadeAlpha += dt * FADE_SPEED;
     }
 }
 
 /**
- * @brief エレベーターの3Dモデルを描画します。
+ * @brief エレベーターの3Dモデルを描画する
+ *
  * @param context ゲーム全体の共有データ
  * @param view ビュー行列
  * @param proj プロジェクション行列
@@ -106,33 +120,29 @@ void Elevator::Render(GameContext& context, CXMMATRIX view, CXMMATRIX proj)
 {
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
 
-    // 描画時のみ、モデル本体のサイズを4.0倍に拡大する
-    Matrix scaleMat = Matrix::CreateScale(4.0f);
+    // 描画用のスケールと配置行列の合成
+    Matrix scaleMat = Matrix::CreateScale(RENDER_SCALE);
     Matrix rotMat = Matrix::CreateRotationY(XMConvertToRadians(m_rotationY));
     Matrix transMat = Matrix::CreateTranslation(m_position);
-
     Matrix renderTransform = scaleMat * rotMat * transMat;
 
+    // 描画処理の共通関数
     auto drawModel = [&](std::shared_ptr<DirectX::Model>& model, const Matrix& world)
     {
         if (model)
         {
             model->Draw(deviceContext, context.commonStates, world, view, proj, false,
-                        [&]()
-                        {
-                            // 光を綺麗に当てて透けを防ぐためにCullNoneを設定
-                            deviceContext->RSSetState(context.commonStates.CullNone());
-                        });
+                        [&]() { deviceContext->RSSetState(context.commonStates.CullNone()); });
         }
     };
 
-    // 本体（壁・床・操作パネルなど）の描画
+    // 本体の描画
     drawModel(m_elevatorModel, renderTransform);
 
-    // ドアの開閉計算（m_doorCloseProgress = 0.0のとき全開、1.0のとき完全閉鎖）
-    float openFactor = 1.0f - m_doorCloseProgress; // 1.0(開) 〜 0.0(閉)
+    // ドアの開閉計算
+    float openFactor = 1.0f - m_doorCloseProgress;
 
-    // ドアのスライド
+    // 左右のドアをそれぞれ逆方向にスライドさせて描画する
     Matrix leftDoor = Matrix::CreateTranslation(-openFactor * (DOOR_SLIDE_DIST / 4.0f), 0.0f, 0.0f) * renderTransform;
     drawModel(m_elevatorLeftDoor, leftDoor);
 
@@ -141,24 +151,26 @@ void Elevator::Render(GameContext& context, CXMMATRIX view, CXMMATRIX proj)
 }
 
 /**
- * @brief 3D空間上のボタンのワールド座標を取得します。
+ * @brief 3D空間上のボタンのワールド座標を取得する
+ *
  * @return ボタンの中心座標
  */
 Vector3 Elevator::GetButtonWorldPosition() const
 {
-    // 定数にスケールが含まれているので、基本の回転と平行移動のみ適用
     Matrix rotMat = Matrix::CreateRotationY(XMConvertToRadians(m_rotationY));
     Matrix transMat = Matrix::CreateTranslation(m_position);
     Matrix baseTransform = rotMat * transMat;
 
-    return Vector3::Transform(Vector3(BUTTON_POS_X, BUTTON_POS_Y, BUTTON_POS_Z), baseTransform);
+    return Vector3::Transform(Vector3(BUTTON_LOCAL_POS), baseTransform);
 }
 
 /**
- * @brief カメラ（プレイヤーの視点）がエレベーターのボタンを捉えているか判定します。
+ * @brief カメラがエレベーターのボタンを捉えているか判定する
+ *
  * @param cameraPos カメラのワールド座標
  * @param cameraForward カメラの前方ベクトル
- * @return ボタンを視認できる距離と角度であれば true を返します。
+ *
+ * @return ボタンを視認できる距離と角度であれば true
  */
 bool Elevator::IsLookingAtButton(const Vector3& cameraPos, const Vector3& cameraForward) const
 {
@@ -170,7 +182,7 @@ bool Elevator::IsLookingAtButton(const Vector3& cameraPos, const Vector3& camera
     float dist = toButton.Length();
 
     if (dist > INTERACT_MAX_DIST)
-        return false;
+        return false; // 遠すぎる場合は無効
 
     toButton.Normalize();
     float dot = toButton.Dot(cameraForward);
@@ -179,25 +191,36 @@ bool Elevator::IsLookingAtButton(const Vector3& cameraPos, const Vector3& camera
 }
 
 /**
- * @brief エレベーターのボタンにインタラクト（操作）を試みます。
+ * @brief エレベーターのボタンにインタラクトする
+ * 
  * @param cameraPos カメラのワールド座標
  * @param cameraForward カメラの前方ベクトル
- * @return 操作に成功し、ドアが閉まり始めた場合は true を返します。
+ * 
+ * @return 操作に成功した場合は true
  */
 bool Elevator::TryInteract(const Vector3& cameraPos, const Vector3& cameraForward)
 {
     if (IsLookingAtButton(cameraPos, cameraForward))
     {
         m_state = State::Closing;
+        try
+        {
+            AudioManager::GetInstance().PlaySE(L"Resources/Sounds/Elevator.wav", 1.0f);
+        }
+        catch (...)
+        {
+        }
         return true;
     }
     return false;
 }
 
 /**
- * @brief プレイヤーや敵がエレベーターの壁やドアをすり抜けないように判定します。
+ * @brief プレイヤーや敵がエレベーターの壁やドアをすり抜けないように判定する
+ *
  * @param playerSphere 判定対象の境界球
- * @return 衝突している場合は true を返します。
+ *
+ * @return 衝突している場合は true
  */
 bool Elevator::CheckCollision(const DirectX::BoundingSphere& playerSphere) const
 {
@@ -207,11 +230,13 @@ bool Elevator::CheckCollision(const DirectX::BoundingSphere& playerSphere) const
     float wallTopY = m_position.y + WALL_SIZE;
     float wallBottomY = m_position.y;
 
+    // 上下の高さを外れている場合は判定をスキップ
     if (wallTopY <= footY + 0.4f)
         return false;
     if (wallBottomY >= headY - 0.2f)
         return false;
 
+    // 左右と奥の壁の衝突判定
     if (m_backWallBox.Intersects(playerSphere))
         return true;
     if (m_leftWallBox.Intersects(playerSphere))
@@ -219,6 +244,7 @@ bool Elevator::CheckCollision(const DirectX::BoundingSphere& playerSphere) const
     if (m_rightWallBox.Intersects(playerSphere))
         return true;
 
+    // ドアが閉まっているの場合は入口も壁として扱う
     if (m_state != State::Open)
     {
         if (m_doorBox.Intersects(playerSphere))
@@ -229,10 +255,12 @@ bool Elevator::CheckCollision(const DirectX::BoundingSphere& playerSphere) const
 }
 
 /**
- * @brief 指定した線分がエレベーターの壁やドアで遮られるかを判定します（視線判定用）。
+ * @brief 指定した線分がエレベーターの壁やドアで遮られるかを判定する
+ *
  * @param start 線分の始点
  * @param end 線分の終点
- * @return 遮られている場合は true を返します。
+ *
+ * @return 遮られている場合は true
  */
 bool Elevator::RayCast(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3& end) const
 {
@@ -245,6 +273,7 @@ bool Elevator::RayCast(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3& 
     XMVECTOR vDirNorm = XMVectorDivide(vDir, XMVectorReplicate(length));
 
     float dist = 0.0f;
+    // 3方向の固定壁へのレイキャスト
     if (m_backWallBox.Intersects(vStart, vDirNorm, dist) && dist < length)
         return true;
     if (m_leftWallBox.Intersects(vStart, vDirNorm, dist) && dist < length)
@@ -252,6 +281,7 @@ bool Elevator::RayCast(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3& 
     if (m_rightWallBox.Intersects(vStart, vDirNorm, dist) && dist < length)
         return true;
 
+    // ドア閉鎖中の視線遮蔽
     if (m_state != State::Open)
     {
         if (m_doorBox.Intersects(vStart, vDirNorm, dist) && dist < length)

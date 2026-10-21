@@ -95,7 +95,7 @@ bool MeshRendererComponent::DrawInspector()
 /*
  * @brief モデルとテクスチャ、シェーダーなどのリソースをメモリにロードする
  *
- * @param context ゲームコンテキスト（デバイスの取得などに使用）
+ * @param context ゲームコンテキスト
  * @param model モデルファイルのパス
  * @param texture テクスチャファイルのパス
  *
@@ -253,14 +253,14 @@ void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3
     bool isCMO = (modelPath.find(".cmo") != std::string::npos);
     bool hasTexture = !texturePath.empty();
 
-    // CMOモデルで、テクスチャが指定されていない場合（棚やドアなど）
+    // CMOモデルで、テクスチャが指定されていない場合
     if (isCMO && !hasTexture)
     {
         // ★テクスチャのない棚やドアなどは、マテリアル色を引き継いだ上で透けを防止して標準機能で描画する！
         m_model->Draw(deviceContext, context.commonStates, world, view, proj, false,
                       [&]()
                       {
-                          // バックフェイスカリングを行わない（裏面も描画して透けを防ぐ）
+                          // バックフェイスカリングを行わない
                           deviceContext->RSSetState(context.commonStates.CullNone());
                       });
     }
@@ -280,7 +280,7 @@ void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3
         LightBufferData lb = context.currentLightData;
         deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &lb, 0, 0);
 
-        // マテリアルパラメータ（金属感や滑らかさ）をバッファへ更新
+        // マテリアルパラメータをバッファへ更新
         MaterialBuffer mat;
         mat.metallic = DEFAULT_METALLIC;
         mat.smoothness = DEFAULT_SMOOTHNESS;

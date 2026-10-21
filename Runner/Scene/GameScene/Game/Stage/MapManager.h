@@ -8,6 +8,7 @@
 class MapManager
 {
 public:
+    // シングルトンインスタンスの取得
     static MapManager& GetInstance()
     {
         static MapManager instance;
@@ -22,10 +23,13 @@ public:
     const MapData& GetCurrentMapData() const;
     bool HasMapData() const;
 
+    // 現在のマップインデックスの取得
     int GetCurrentMapIndex() const
     {
         return m_currentMapIndex;
     }
+
+    // 現在のマップインデックスの設定
     void SetCurrentMapIndex(int index)
     {
         m_currentMapIndex = index;
@@ -37,9 +41,10 @@ public:
     void UpdatePrefabs(const std::vector<MapData::PrefabSpawnInfo>& prefabs);
 
 private:
-    MapManager() = default;
-    ~MapManager() = default;
+    MapManager() = default;  // シングルトンのためコンストラクタを隠蔽
+    ~MapManager() = default; // デストラクタを隠蔽
 
-    std::vector<MapData> m_mapDataList;
-    int m_currentMapIndex = 0;
+    // --- メンバー変数 ---
+    std::vector<MapData> m_mapDataList; // 読み込んだ全てのマップ情報のリスト
+    int m_currentMapIndex = 0;          // 現在選択されているマップのインデックス
 };

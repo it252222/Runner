@@ -14,7 +14,7 @@ public:
     // Inspectorに表示する名前
     virtual const char* GetTypeName() const = 0;
 
-    // 戻り値: 値が変更されたら true
+    // 値が変更されたら true
     virtual bool DrawInspector() = 0;
 
     // 毎フレームの更新処理
