@@ -1,0 +1,48 @@
+{
+    "children": [],
+    "components": [
+        {
+            "ambientIntensity": 0.0,
+            "color": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "direction": [
+                0.0,
+                -1.0,
+                0.0
+            ],
+            "enabled": true,
+            "globalColor": [
+                0.800000011920929,
+                0.7098039388656616,
+                0.0
+            ],
+            "globalDir": [
+                1.0,
+                -1.0,
+                0.5
+            ],
+            "globalIntensity": 0.4000000059604645,
+            "innerAngle": 0.8460000157356262,
+            "intensity": 0.0,
+            "lightType": 1,
+            "outerAngle": 0.800000011920929,
+            "overrideGlobalLight": true,
+            "range": 5.5,
+            "type": "Light"
+        }
+    ],
+    "name": "GlobalLight",
+    "position": [
+        5.099999904632568,
+        2.0,
+        -19.100000381469727
+    ],
+    "rotation": [
+        0.0,
+        0.0,
+        0.0
+    ]
+}

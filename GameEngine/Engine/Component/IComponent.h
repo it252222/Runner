@@ -17,13 +17,18 @@ public:
     // 値が変更されたら true
     virtual bool DrawInspector() = 0;
 
-    // 毎フレームの更新処理
-    virtual void Update(float dt, GameObject* owner, const ICollisionSource* collisionSource) {}
+// 毎フレームの更新処理
+    virtual void Update(float /*dt*/, GameObject* /*owner*/, const ICollisionSource* /*collisionSource*/)
+    {
+    }
 
     // 描画処理
-    virtual void Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
-        float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
-        DirectX::CXMMATRIX proj, GameObject* owner, bool showHitboxes = false) {}
+    virtual void Render(GameContext& /*context*/, const DirectX::XMFLOAT3& /*torchPos*/,
+                        const DirectX::XMFLOAT3& /*torchColor*/, float /*torchRange*/,
+                        const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX /*view*/,
+                        DirectX::CXMMATRIX /*proj*/, GameObject* /*owner*/, bool /*showHitboxes*/ = false)
+    {
+    }
 
     // json読み書き用
     virtual nlohmann::json SaveToJson() const
@@ -32,8 +37,12 @@ public:
         j["type"] = GetTypeName();
         return j;
     }
-    virtual void LoadFromJson(const nlohmann::json& j) {}
+    virtual void LoadFromJson(const nlohmann::json& /*j*/)
+    {
+    }
 
     // モデル読み込みなど、GameContextが必要な後処理用
-    virtual void OnInstantiated(GameContext& context) {}
+    virtual void OnInstantiated(GameContext& /*context*/)
+    {
+    }
 };

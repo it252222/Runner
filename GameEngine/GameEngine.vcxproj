@@ -85,7 +85,7 @@
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
-      <AdditionalIncludeDirectories>$(ProjectDir);C:\Users\it252222\Documents\Visual Studio 2026\GameEngine\GameEngine\ImGui;C:\Users\it252222\Documents\Visual Studio 2026\GameEngine\GameEngine\ImGui\backends;"C:\Users\it252222\Documents\Visual Studio 2026\Runner\Runner";%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)..\..\GameEngine\GameEngine\ImGui;$(ProjectDir)..\..\GameEngine\GameEngine\ImGui\backends;$(ProjectDir)..\Runner</AdditionalIncludeDirectories>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <WarningLevel>Level4</WarningLevel>
@@ -109,7 +109,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
-      <AdditionalIncludeDirectories>$(ProjectDir);C:\Users\it252222\Documents\Visual Studio 2026\GameEngine\GameEngine\ImGui;C:\Users\it252222\Documents\Visual Studio 2026\GameEngine\GameEngine\ImGui\backends;"C:\Users\it252222\Documents\Visual Studio 2026\Runner\Runner";%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)..\..\GameEngine\GameEngine\ImGui;$(ProjectDir)..\..\GameEngine\GameEngine\ImGui\backends;$(ProjectDir)..\Runner</AdditionalIncludeDirectories>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <WarningLevel>Level4</WarningLevel>
@@ -132,7 +132,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <ClCompile>
-      <AdditionalIncludeDirectories>$(ProjectDir);C:\Users\it252222\Documents\Visual Studio 2026\GameEngine\GameEngine\ImGui;C:\Users\it252222\Documents\Visual Studio 2026\GameEngine\GameEngine\ImGui\backends;"C:\Users\it252222\Documents\Visual Studio 2026\Runner\Runner";%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)..\..\GameEngine\GameEngine\ImGui;$(ProjectDir)..\..\GameEngine\GameEngine\ImGui\backends;$(ProjectDir)..\Runner</AdditionalIncludeDirectories>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <WarningLevel>Level4</WarningLevel>
@@ -160,7 +160,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
-      <AdditionalIncludeDirectories>$(ProjectDir);C:\Users\it252222\Documents\Visual Studio 2026\GameEngine\GameEngine\ImGui;C:\Users\it252222\Documents\Visual Studio 2026\GameEngine\GameEngine\ImGui\backends;"C:\Users\it252222\Documents\Visual Studio 2026\Runner\Runner";%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)..\..\GameEngine\GameEngine\ImGui;$(ProjectDir)..\..\GameEngine\GameEngine\ImGui\backends;$(ProjectDir)..\Runner</AdditionalIncludeDirectories>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <WarningLevel>Level4</WarningLevel>

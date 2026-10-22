@@ -1,0 +1,170 @@
+{
+    "children": [
+        {
+            "children": [],
+            "components": [
+                {
+                    "ambientIntensity": 0.20000000298023224,
+                    "color": [
+                        0.7215686440467834,
+                        0.5137255191802979,
+                        0.27843138575553894
+                    ],
+                    "direction": [
+                        0.0,
+                        -1.0,
+                        0.0
+                    ],
+                    "enabled": true,
+                    "globalColor": [
+                        0.800000011920929,
+                        0.8999999761581421,
+                        1.0
+                    ],
+                    "globalDir": [
+                        0.5,
+                        -1.0,
+                        0.5
+                    ],
+                    "globalIntensity": 0.5,
+                    "innerAngle": 0.5,
+                    "intensity": 3.5,
+                    "lightType": 0,
+                    "offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "outerAngle": 0.8460000157356262,
+                    "overrideGlobalLight": false,
+                    "range": 3.5999999046325684,
+                    "type": "Light"
+                }
+            ],
+            "name": "PointLight",
+            "position": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "rotation": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "children": [],
+            "components": [
+                {
+                    "ambientIntensity": 0.20000000298023224,
+                    "color": [
+                        0.9264705777168274,
+                        0.7766002416610718,
+                        0.3269895911216736
+                    ],
+                    "direction": [
+                        0.0,
+                        0.0,
+                        1.0
+                    ],
+                    "enabled": false,
+                    "globalColor": [
+                        0.800000011920929,
+                        0.8999999761581421,
+                        1.0
+                    ],
+                    "globalDir": [
+                        0.5,
+                        -1.0,
+                        0.5
+                    ],
+                    "globalIntensity": 0.5,
+                    "innerAngle": 0.2809999883174896,
+                    "intensity": 1.7000000476837158,
+                    "lightType": 1,
+                    "offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "outerAngle": 0.45399999618530273,
+                    "overrideGlobalLight": false,
+                    "range": 9.0,
+                    "type": "Light"
+                }
+            ],
+            "name": "New Object 0",
+            "position": [
+                0.0,
+                0.800000011920929,
+                0.0
+            ],
+            "rotation": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        }
+    ],
+    "components": [
+        {
+            "enabled": true,
+            "offset": [
+                0.0,
+                0.4000000059604645,
+                0.0
+            ],
+            "radius": 0.4000000059604645,
+            "type": "Sphere Collider"
+        },
+        {
+            "ambientIntensity": 0.20000000298023224,
+            "color": [
+                1.0,
+                0.949999988079071,
+                0.800000011920929
+            ],
+            "direction": [
+                0.0,
+                0.0,
+                1.0
+            ],
+            "enabled": true,
+            "globalColor": [
+                0.800000011920929,
+                0.8999999761581421,
+                1.0
+            ],
+            "globalDir": [
+                0.5,
+                -1.0,
+                0.5
+            ],
+            "globalIntensity": 0.5,
+            "innerAngle": 0.18799999356269836,
+            "intensity": 10.0,
+            "lightType": 1,
+            "offset": [
+                0.0,
+                1.5,
+                0.0
+            ],
+            "outerAngle": 0.37299999594688416,
+            "overrideGlobalLight": false,
+            "range": 30.0,
+            "type": "Light"
+        }
+    ],
+    "name": "Player",
+    "position": [
+        4.0,
+        0.0,
+        -4.0
+    ],
+    "rotation": [
+        0.0,
+        0.0,
+        0.0
+    ]
+}

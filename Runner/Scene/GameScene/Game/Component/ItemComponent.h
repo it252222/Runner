@@ -43,7 +43,7 @@ public:
      *
      * @return インベントリへの追加に成功したらtrue
      */
-    const bool OnPickedUp(Inventory& inventory, EffectManager* effectManager, const DirectX::SimpleMath::Vector3& worldPos)
+    bool OnPickedUp(Inventory& inventory, EffectManager* effectManager, const DirectX::SimpleMath::Vector3& worldPos) const
     {
         bool added = false;
 

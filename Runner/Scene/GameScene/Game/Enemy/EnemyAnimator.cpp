@@ -63,8 +63,13 @@ void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
         });
 
     // 視界範囲を可視化するためのコーンのプリミティブを生成
-    float diameter = m_sightRange * 2.0f * tanf(XMConvertToRadians(m_sightAngle * 0.5f));
-    m_cone = GeometricPrimitive::CreateCone(context, diameter, m_sightRange, 32);
+    float halfAngle = XMConvertToRadians(m_sightAngle * 0.5f);
+    float correctedHeight = m_sightRange * cosf(halfAngle);   // 実際のコーンの高さ
+    float diameter = (m_sightRange * sinf(halfAngle)) * 2.0f; // 実際のコーンの底面の直径
+
+    // m_sightRange の代わりに補正した高さを渡す
+    m_cone = GeometricPrimitive::CreateCone(context, diameter, correctedHeight, 32);
+
 
     m_coneEffect = std::make_unique<BasicEffect>(device);
     m_coneEffect->SetLightingEnabled(false);
@@ -167,7 +172,10 @@ void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, C
         m_coneEffect->SetView(view);
         m_coneEffect->SetProjection(proj);
 
-        float offset = m_sightRange * 0.5f;
+        float halfAngle = XMConvertToRadians(m_sightAngle * 0.5f);
+        float correctedHeight = m_sightRange * cosf(halfAngle);
+        float offset = correctedHeight * 0.5f;
+
         XMMATRIX coneWorld = XMMatrixScaling(1.0f, 1.0f, 0.01f) * XMMatrixTranslation(0.0f, -offset, 0.0f) *
                              XMMatrixRotationX(-XM_PIDIV2) * XMMatrixRotationY(yaw) *
                              XMMatrixTranslation(position.x, position.y + 0.5f, position.z);

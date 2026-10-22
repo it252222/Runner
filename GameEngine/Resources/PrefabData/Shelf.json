@@ -1,0 +1,105 @@
+{
+    "components": [
+        {
+            "enabled": true,
+            "extents": [
+                1.0,
+                0.05999999865889549,
+                0.5
+            ],
+            "moveWithDoor": true,
+            "offset": [
+                0.0,
+                1.0,
+                0.0
+            ],
+            "type": "Box Collider"
+        },
+        {
+            "enabled": true,
+            "extents": [
+                1.0,
+                0.05999999865889549,
+                0.5
+            ],
+            "moveWithDoor": true,
+            "offset": [
+                0.0,
+                2.0,
+                0.0
+            ],
+            "type": "Box Collider"
+        },
+        {
+            "enabled": true,
+            "extents": [
+                0.05999999865889549,
+                1.4500000476837158,
+                0.5
+            ],
+            "moveWithDoor": true,
+            "offset": [
+                -0.949999988079071,
+                1.5,
+                0.0
+            ],
+            "type": "Box Collider"
+        },
+        {
+            "enabled": true,
+            "extents": [
+                0.05999999865889549,
+                1.4500000476837158,
+                0.5
+            ],
+            "moveWithDoor": true,
+            "offset": [
+                0.949999988079071,
+                1.5,
+                0.0
+            ],
+            "type": "Box Collider"
+        },
+        {
+            "enabled": true,
+            "extents": [
+                1.0,
+                0.05999999865889549,
+                0.5
+            ],
+            "moveWithDoor": true,
+            "offset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "type": "Box Collider"
+        },
+        {
+            "enabled": true,
+            "extents": [
+                1.0,
+                0.05999999865889549,
+                0.5
+            ],
+            "moveWithDoor": true,
+            "offset": [
+                0.0,
+                3.0,
+                0.0
+            ],
+            "type": "Box Collider"
+        },
+        {
+            "modelPath": "Resources/Models/shelf.cmo",
+            "scale": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "texturePath": "Resources/Models/mokume__natural01.dds",
+            "type": "Mesh Renderer"
+        }
+    ],
+    "name": "Shelf"
+}

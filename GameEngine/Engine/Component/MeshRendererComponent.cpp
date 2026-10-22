@@ -36,7 +36,7 @@ namespace
  *
  * @return 変換後のワイド文字列
  */
-inline std::wstring ToWString(const std::string& str)
+static inline std::wstring ToWString(const std::string& str)
 {
     // 空文字の場合は空のワイド文字列を返す
     if (str.empty())
@@ -220,10 +220,10 @@ void MeshRendererComponent::LoadModel(GameContext& context, const std::string& m
  *
  * @return なし
  */
-void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos,
-                                   const DirectX::XMFLOAT3& torchColor, float torchRange,
-                                   const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
-                                   GameObject* owner, bool showHitboxes)
+void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3& /*torchPos*/,
+                                   const DirectX::XMFLOAT3& /*torchColor*/, float /*torchRange*/,
+                                   const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
+                                   GameObject* owner, bool /*showHitboxes*/)
 {
     // UIからの変更等で再ロードが必要な場合はロード処理を実行
     if (m_needsLoad)
@@ -270,7 +270,7 @@ void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3
         // ★テクスチャのあるオブジェクトは、光沢などを計算するカスタムシェーダーで描画する！
 
         // トランスフォーム行列をシェーダー向けに転置してバッファへ更新
-        TransformBufferData tb;
+        TransformBufferData tb = {};
         tb.world = DirectX::XMMatrixTranspose(world);
         tb.view = DirectX::XMMatrixTranspose(view);
         tb.projection = DirectX::XMMatrixTranspose(proj);
@@ -281,7 +281,7 @@ void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3
         deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &lb, 0, 0);
 
         // マテリアルパラメータをバッファへ更新
-        MaterialBuffer mat;
+        MaterialBuffer mat = {};
         mat.metallic = DEFAULT_METALLIC;
         mat.smoothness = DEFAULT_SMOOTHNESS;
         mat.lightIntensity = DEFAULT_LIGHT_INTENSITY;

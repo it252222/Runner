@@ -75,9 +75,10 @@ void FuseObject::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 p
 /**
  * @brief ヒューズオブジェクトを3D空間に描画し、必要に応じてヒットボックスを表示する
  */
-void FuseObject::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
-                        float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
-                        DirectX::CXMMATRIX proj, bool showHitboxes)
+void FuseObject::Render(GameContext& context, const DirectX::XMFLOAT3& /*torchPos*/,
+                        const DirectX::XMFLOAT3& /*torchColor*/, float /*torchRange*/,
+                        const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
+                        bool showHitboxes)
 {
     if (m_model)
     {
@@ -90,7 +91,7 @@ void FuseObject::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos,
         DirectX::SimpleMath::Matrix world = scale * rot * pos;
 
         // 座標変換行列の定数バッファをGPU側へ転送
-        TransformBufferData tb;
+        TransformBufferData tb = {};
         tb.world = DirectX::XMMatrixTranspose(world);
         tb.view = DirectX::XMMatrixTranspose(view);
         tb.projection = DirectX::XMMatrixTranspose(proj);
@@ -101,7 +102,7 @@ void FuseObject::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos,
         deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &lb, 0, 0);
 
         // 材質の定数バッファを更新
-        MaterialBuffer mat;
+        MaterialBuffer mat = {};
         mat.metallic = 0.4f;        // わずかに金属的な質感を付与
         mat.smoothness = 0.3f;      // 適度な光沢を持たせる
         mat.lightIntensity = 10.0f; // 光の反射強調度

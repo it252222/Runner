@@ -67,8 +67,8 @@ void GoldenBarObject::Initialize(GameContext& context, DirectX::SimpleMath::Vect
 /**
  * @brief 金塊オブジェクトを3D空間に描画する
  */
-void GoldenBarObject::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos,
-                             const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
+void GoldenBarObject::Render(GameContext& context, const DirectX::XMFLOAT3& /*torchPos*/,
+                             const DirectX::XMFLOAT3& /*torchColor*/, float /*torchRange*/, const DirectX::XMFLOAT3& /*cameraPos*/,
                              DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, bool showHitboxes)
 {
     if (m_model)
@@ -79,7 +79,7 @@ void GoldenBarObject::Render(GameContext& context, const DirectX::XMFLOAT3& torc
         auto pos = DirectX::SimpleMath::Matrix::CreateTranslation(m_position);
         DirectX::SimpleMath::Matrix world = scale * rot * pos;
 
-        TransformBufferData tb;
+        TransformBufferData tb = {};
         tb.world = DirectX::XMMatrixTranspose(world);
         tb.view = DirectX::XMMatrixTranspose(view);
         tb.projection = DirectX::XMMatrixTranspose(proj);
@@ -89,7 +89,7 @@ void GoldenBarObject::Render(GameContext& context, const DirectX::XMFLOAT3& torc
         deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &lb, 0, 0);
 
         // 金塊用の高光沢・高金属質マテリアル設定
-        MaterialBuffer mat;
+        MaterialBuffer mat = {};
         mat.metallic = 0.4f;
         mat.smoothness = 0.3f;
         mat.lightIntensity = 10.0f;

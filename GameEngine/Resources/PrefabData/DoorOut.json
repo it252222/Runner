@@ -1,0 +1,80 @@
+{
+    "components": [
+        {
+            "modelPath": "Resources/Models/DoorOut.cmo",
+            "scale": [
+                1.9500000476837158,
+                1.9500000476837158,
+                1.0
+            ],
+            "texturePath": "",
+            "type": "Mesh Renderer"
+        },
+        {
+            "enabled": true,
+            "extents": [
+                0.6000000238418579,
+                1.4500000476837158,
+                0.3499999940395355
+            ],
+            "moveWithDoor": false,
+            "offset": [
+                1.399999976158142,
+                1.600000023841858,
+                0.0
+            ],
+            "type": "Box Collider"
+        },
+        {
+            "doorOpenOffset": [
+                -1.5,
+                0.0,
+                0.0
+            ],
+            "doorPrefab": "Door",
+            "fuseOffset": [
+                1.0,
+                0.5,
+                0.0
+            ],
+            "fusePrefab": "",
+            "scale": [
+                2.0,
+                2.0,
+                2.0
+            ],
+            "type": "Door"
+        },
+        {
+            "enabled": true,
+            "extents": [
+                0.6000000238418579,
+                1.5,
+                0.3499999940395355
+            ],
+            "moveWithDoor": false,
+            "offset": [
+                -1.399999976158142,
+                1.649999976158142,
+                0.0
+            ],
+            "type": "Box Collider"
+        },
+        {
+            "enabled": true,
+            "extents": [
+                0.8999999761581421,
+                1.5499999523162842,
+                0.20999999344348907
+            ],
+            "moveWithDoor": true,
+            "offset": [
+                0.0,
+                1.649999976158142,
+                0.0
+            ],
+            "type": "Box Collider"
+        }
+    ],
+    "name": "DoorOut"
+}

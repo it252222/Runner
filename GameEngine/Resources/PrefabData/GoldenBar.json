@@ -1,36 +1,31 @@
 {
     "components": [
         {
-            "modelPath": "Resources/Models/GoldenBar.cmo",
-            "scale": {
-                "x": 1.0,
-                "y": 1.0,
-                "z": 1.0
-            },
+            "type": "RigidBody"
+        },
+        {
+            "modelPath": "Resources/Models/GoldenBar.cmo ",
+            "scale": [
+                0.30000001192092896,
+                0.30000001192092896,
+                0.30000001192092896
+            ],
             "texturePath": "Resources/Models/GoldenBer.jpg.dds",
-            "type": "MeshRenderer"
+            "type": "Mesh Renderer"
         },
         {
             "enabled": true,
-            "offset": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-            },
+            "offset": [
+                0.0,
+                0.0,
+                0.0
+            ],
             "radius": 0.4000000059604645,
-            "type": "SphereCollider"
+            "type": "Sphere Collider"
         },
         {
-            "drag": 5.0,
-            "gravityScale": 1.0,
-            "isKinematic": false,
-            "type": "RigidBody",
-            "useGravity": true,
-            "velocity": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-            }
+            "itemName": "Golden Bar",
+            "type": "Item"
         }
     ],
     "name": "GoldenBar"
