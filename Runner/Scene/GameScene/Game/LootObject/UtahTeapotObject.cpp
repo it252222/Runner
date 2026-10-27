@@ -8,6 +8,12 @@
 
 /**
  * @brief ティーポットオブジェクトを初期化し、SDKMESH形式のモデルを読み込みます。
+ *
+ * @param context ゲームコンテキスト
+ * @param position 配置するワールド座標
+ * @param rotation 初期状態の回転角
+ *
+ * @return なし
  */
 void UtahTeapotObject::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 position,
                                   DirectX::SimpleMath::Vector3 rotation)
@@ -42,12 +48,15 @@ void UtahTeapotObject::Initialize(GameContext& context, DirectX::SimpleMath::Vec
     if (SUCCEEDED(hrVS) && m_model)
     {
         const D3D11_INPUT_ELEMENT_DESC manualLayout[] = {
-            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
+             0},
             {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-            {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
+             0},
             {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0}};
-        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), m_inputLayout.ReleaseAndGetAddressOf());
+        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
+                                  m_inputLayout.ReleaseAndGetAddressOf());
     }
 
     D3D11_BUFFER_DESC desc = {};
@@ -65,10 +74,17 @@ void UtahTeapotObject::Initialize(GameContext& context, DirectX::SimpleMath::Vec
 
 /**
  * @brief ティーポットオブジェクトを3D空間に描画します。
+ *
+ * @param context ゲームコンテキスト
+ * @param cameraPos カメラのワールド座標
+ * @param view ビュー行列
+ * @param proj プロジェクション行列
+ * @param showHitboxes デバッグ用のヒットボックスを表示するかどうかのフラグ
+ *
+ * @return なし
  */
-void UtahTeapotObject::Render(GameContext& context, const DirectX::XMFLOAT3& /*torchPos*/,
-                              const DirectX::XMFLOAT3& /*torchColor*/, float /*torchRange*/, const DirectX::XMFLOAT3& /*cameraPos*/,
-                              DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, bool showHitboxes)
+void UtahTeapotObject::Render(GameContext& context, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
+                              DirectX::CXMMATRIX proj, bool showHitboxes)
 {
     if (m_model)
     {

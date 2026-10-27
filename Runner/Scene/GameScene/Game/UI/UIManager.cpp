@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "UIManager.h"
 #include <WICTextureLoader.h>
+#include <algorithm> // std::min用
 
 using namespace DirectX;
 
@@ -32,6 +33,10 @@ void UIManager::Initialize(GameContext& context, Stage* stage)
 
     m_staminaUI = std::make_unique<StaminaUI>();
     m_staminaUI->Initialize(context.deviceResources.GetD3DDevice(), context.deviceResources.GetD3DDeviceContext());
+
+    // ★ 心電図UIの初期化
+    m_heartbeatUI = std::make_unique<HeartbeatUI>();
+    m_heartbeatUI->Initialize(context.deviceResources.GetD3DDevice());
 
     auto device = context.deviceResources.GetD3DDevice();
     auto context3D = context.deviceResources.GetD3DDeviceContext();
@@ -65,6 +70,22 @@ void UIManager::Update(GameContext& context, const Player* player,
 
         // スタミナバーに反映させるためにプレイヤーの現在スタミナを取得
         m_staminaUI->Update(player->GetStaminaRatio(), player->GetIsExhausted());
+
+        // 最も近い敵との距離を計算して心電図UIを更新する
+        float closestDistance = 1000.0f;
+        DirectX::SimpleMath::Vector3 playerPos = player->GetPosition();
+
+        for (const auto& enemyPos : enemyPositions)
+        {
+            float dist = DirectX::SimpleMath::Vector3::Distance(playerPos, enemyPos);
+            if (dist < closestDistance)
+            {
+                closestDistance = dist;
+            }
+        }
+
+        float dt = static_cast<float>(context.timer.GetElapsedSeconds());
+        m_heartbeatUI->Update(dt, closestDistance);
     }
 }
 
@@ -95,15 +116,24 @@ void UIManager::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::C
         m_minimapUI->Render(context);
     }
 
-    // 加算合成を使用して画面全体に薄く重ねる
+    // SpriteBatchを使った2D UIの描画フェーズ
+    auto outputSize = context.deviceResources.GetOutputSize();
+    float screenWidth = static_cast<float>(outputSize.right - outputSize.left);
+    float screenHeight = static_cast<float>(outputSize.bottom - outputSize.top);
+
+    // 心電図の描画
+    m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, m_states->NonPremultiplied());
+    if (m_heartbeatUI)
+    {
+        m_heartbeatUI->Render(m_spriteBatch.get(), screenWidth, screenHeight);
+    }
+    m_spriteBatch->End();
+
+    // 加算合成を使用して操作UIを画面全体に薄く重ねる
     m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, m_states->Additive());
 
     if (m_operationUITexture)
     {
-        auto outputSize = context.deviceResources.GetOutputSize();
-        float screenWidth = static_cast<float>(outputSize.right - outputSize.left);
-        float screenHeight = static_cast<float>(outputSize.bottom - outputSize.top);
-
         // テクスチャの元のサイズを取得する
         Microsoft::WRL::ComPtr<ID3D11Resource> resource;
         m_operationUITexture->GetResource(resource.GetAddressOf());
@@ -132,8 +162,8 @@ void UIManager::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::C
             RECT destRect;
             destRect.left = 0;
             destRect.top = 0;
-            destRect.right = outputSize.right - outputSize.left;
-            destRect.bottom = outputSize.bottom - outputSize.top;
+            destRect.right = static_cast<LONG>(screenWidth);
+            destRect.bottom = static_cast<LONG>(screenHeight);
             m_spriteBatch->Draw(m_operationUITexture.Get(), destRect, nullptr, DirectX::Colors::White);
         }
     }

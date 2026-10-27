@@ -332,7 +332,7 @@ void Inventory::Draw(GameContext& context)
         float modelY = inspectRect.y + inspectRect.h * INSPECT_MODEL_Y_RATIO;
 
         m_inspectItem->DrawInspect(deviceContext, context.commonStates, view, proj,
-                                   SimpleMath::Vector3(modelX, modelY, 0.0f), m_inspectRotationY);
+                                   SimpleMath::Vector3(modelX, modelY, 0.0f));
     }
 
     // 最前面の描画

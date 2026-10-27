@@ -5,6 +5,7 @@
 #include "InteractUI.h"
 #include "MinimapUI.h"
 #include "StaminaUI.h"
+#include "HeartbeatUI.h"
 #include <memory>
 #include <vector>
 #include <DirectXMath.h>
@@ -28,6 +29,7 @@ private:
     std::unique_ptr<InteractUI> m_interactUI; // 3D空間上のターゲット矢印
     std::unique_ptr<MinimapUI> m_minimapUI;   // 画面右上のレーダー/ミニマップ
     std::unique_ptr<StaminaUI> m_staminaUI;   // 画面左下のスタミナゲージ
+    std::unique_ptr<HeartbeatUI> m_heartbeatUI; // 敵との距離UI
 
     // プレイヤーのインタラクト状態
     bool m_canInteract = false;            // 現在インタラクト可能な対象を見ているか

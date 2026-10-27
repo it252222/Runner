@@ -116,11 +116,11 @@ void Button::RenderText(SpriteBatch* spriteBatch, TextRenderer* textRenderer)
     if (!textRenderer)
         return;
 
-    // 選択状態に応じて文字色を切り替え
     Color textColor = m_isSelected ? SELECTED_TEXT_COLOR : NORMAL_TEXT_COLOR;
 
     RECT textRect = m_rect;
-    textRect.left += TEXT_PADDING_LEFT;
+    // テキストの左余白もスケールに合わせて調整
+    textRect.left += static_cast<int>(TEXT_PADDING_LEFT * m_scale);
 
-    textRenderer->DrawStringInRect(spriteBatch, m_text.c_str(), textRect, textColor, TextAlignment::Left);
+    textRenderer->DrawStringInRect(spriteBatch, m_text.c_str(), textRect, textColor, TextAlignment::Left, m_scale);
 }

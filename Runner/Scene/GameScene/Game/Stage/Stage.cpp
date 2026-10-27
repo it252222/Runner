@@ -584,7 +584,7 @@ void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& torchPo
         if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < OBJ_CULL_Z_OFFSET)
             continue;
 
-        obj->Render(context, torchPos, torchColor, torchRange, cameraPos, view, proj, showHitboxes);
+        obj->Render(context, cameraPos, view, proj, showHitboxes);
     }
 
     if (m_elevator)

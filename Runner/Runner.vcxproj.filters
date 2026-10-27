@@ -134,6 +134,9 @@
     <ClCompile Include="Scene\GameOverScene\GameOverScene.cpp">
       <Filter>Scene\GameOverScene</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\UI\HeartbeatUI.cpp">
+      <Filter>Scene\GamesScene\Game\UI</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="GreedyEscape.h" />
@@ -295,6 +298,9 @@
     </ClInclude>
     <ClInclude Include="Scene\GameOverScene\GameOverScene.h">
       <Filter>Scene\GameOverScene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\UI\HeartbeatUI.h">
+      <Filter>Scene\GamesScene\Game\UI</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

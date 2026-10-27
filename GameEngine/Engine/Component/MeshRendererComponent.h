@@ -20,20 +20,12 @@ public:
     // インスペクタでのUI描画処理
     bool DrawInspector() override;
 
-    // 毎フレーム呼ばれる実際の描画処理
-    void Render(GameContext& /*context*/, const DirectX::XMFLOAT3& /*torchPos*/,
-                const DirectX::XMFLOAT3& /*torchColor*/, float /*torchRange*/, const DirectX::XMFLOAT3& /*cameraPos*/,
-                DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, GameObject* /*owner*/,
-                bool /*showHitboxes*/) override;
+    // 毎フレーム呼ばれる実際の描画処
+    void Render(GameContext& /*context*/, const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX view,
+                DirectX::CXMMATRIX proj, GameObject* /*owner*/, bool /*showHitboxes*/) override;
 
     /*
      * @brief 外部からモデルファイルとテクスチャファイルを指定して読み込む
-     *
-     * @param context ゲームコンテキスト
-     * @param model モデルファイルのパス
-     * @param texture テクスチャファイルのパス
-     *
-     * @return なし
      */
     void LoadModel(GameContext& /*context*/, const std::string& model, const std::string& texture);
 

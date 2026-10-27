@@ -38,20 +38,19 @@ public:
     }
 
     // コンポーネントおよび配下の子オブジェクトの描画処理
-    virtual void Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
-                        float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
+    virtual void Render(GameContext& context, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
                         DirectX::CXMMATRIX proj, bool showHitboxes = false)
     {
         // 自身のコンポーネントを描画
         for (auto& comp : GetAllComponents())
         {
-            comp->Render(context, torchPos, torchColor, torchRange, cameraPos, view, proj, this, showHitboxes);
+            comp->Render(context, cameraPos, view, proj, this, showHitboxes);
         }
 
         // 子オブジェクトの描画を再帰的に伝播
         for (auto& child : m_children)
         {
-            child->Render(context, torchPos, torchColor, torchRange, cameraPos, view, proj, showHitboxes);
+            child->Render(context, cameraPos, view, proj, showHitboxes);
         }
     }
 

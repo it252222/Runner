@@ -26,8 +26,6 @@ void ResulutScene::Update(Imase::ISceneController<SceneId>& sceneController, Gam
         sceneController.RequestSwitch(SceneId::TitleScene);
 	}
 
-	debugRenderer.DrawText({600.0f, 400.0f}, L"Press SPACE to Title");
-
 	m_result.Update(gameContext);
 
     AudioManager::GetInstance().Update();

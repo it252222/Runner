@@ -21,9 +21,8 @@ public:
                     DirectX::SimpleMath::Vector3 rotation = DirectX::SimpleMath::Vector3::Zero);
 
     // オブジェクトの描画
-    void Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
-                float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
-                bool showHitboxes = false);
+    void Render(GameContext& context, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
+                DirectX::CXMMATRIX proj, bool showHitboxes = false);
 
 private:
     // 座標変換行列データ

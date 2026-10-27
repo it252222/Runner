@@ -55,6 +55,19 @@ public:
         return m_text;
     }
 
+    // 文字の大きさを変更するセッターとゲッターマン
+    void SetScale(float scale)
+    {
+        m_scale = scale;
+    }
+    float GetScale() const
+    {
+        return m_scale;
+    }
+
+    // Button.h の private セクションに以下を追加
+    float m_scale = 1.0f; // ボタンの描画スケール
+
 private:
     RECT m_rect;         // ボタン矩形領域
     std::wstring m_text; // ボタン文字列

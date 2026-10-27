@@ -21,9 +21,8 @@ public:
                     DirectX::SimpleMath::Vector3 rotation = DirectX::SimpleMath::Vector3::Zero);
 
     // オブジェクトの描画
-    void Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
-                float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
-                bool showHitboxes = false);
+    void Render(GameContext& context, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
+                DirectX::CXMMATRIX proj, bool showHitboxes = false);
 
 private:
     // 座標変換行列データ
@@ -54,6 +53,6 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_lightBuffer;         // ライティング用定数バッファ
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_materialBuffer;      // マテリアル用定数バッファ
 
-    // デバッグリソース 
+    // デバッグリソース
     std::unique_ptr<DirectX::GeometricPrimitive> m_debugSphere; // ヒットボックス表示用スフィア
 };

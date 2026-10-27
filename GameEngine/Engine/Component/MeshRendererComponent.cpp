@@ -220,10 +220,8 @@ void MeshRendererComponent::LoadModel(GameContext& context, const std::string& m
  *
  * @return なし
  */
-void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3& /*torchPos*/,
-                                   const DirectX::XMFLOAT3& /*torchColor*/, float /*torchRange*/,
-                                   const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
-                                   GameObject* owner, bool /*showHitboxes*/)
+void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX view,
+            DirectX::CXMMATRIX proj, GameObject* owner, bool /*showHitboxes*/)
 {
     // UIからの変更等で再ロードが必要な場合はロード処理を実行
     if (m_needsLoad)
@@ -256,7 +254,6 @@ void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3
     // CMOモデルで、テクスチャが指定されていない場合
     if (isCMO && !hasTexture)
     {
-        // ★テクスチャのない棚やドアなどは、マテリアル色を引き継いだ上で透けを防止して標準機能で描画する！
         m_model->Draw(deviceContext, context.commonStates, world, view, proj, false,
                       [&]()
                       {
@@ -267,8 +264,6 @@ void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3
     // テクスチャがあるモデルの場合（金塊など）
     else
     {
-        // ★テクスチャのあるオブジェクトは、光沢などを計算するカスタムシェーダーで描画する！
-
         // トランスフォーム行列をシェーダー向けに転置してバッファへ更新
         TransformBufferData tb = {};
         tb.world = DirectX::XMMatrixTranspose(world);
@@ -292,7 +287,7 @@ void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3
             deviceContext, context.commonStates, world, view, proj, false,
             [&]()
             {
-                // バックフェイスカリングを行わない（透け防止）
+                // バックフェイスカリングを行わない
                 deviceContext->RSSetState(context.commonStates.CullNone());
 
                 // 使用するテクスチャを決定（未ロードの場合はダミーの真っ白なテクスチャを使用）

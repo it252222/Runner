@@ -17,15 +17,13 @@ public:
     // 値が変更されたら true
     virtual bool DrawInspector() = 0;
 
-// 毎フレームの更新処理
+    // 毎フレームの更新処理
     virtual void Update(float /*dt*/, GameObject* /*owner*/, const ICollisionSource* /*collisionSource*/)
     {
     }
 
     // 描画処理
-    virtual void Render(GameContext& /*context*/, const DirectX::XMFLOAT3& /*torchPos*/,
-                        const DirectX::XMFLOAT3& /*torchColor*/, float /*torchRange*/,
-                        const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX /*view*/,
+    virtual void Render(GameContext& /*context*/, const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX /*view*/,
                         DirectX::CXMMATRIX /*proj*/, GameObject* /*owner*/, bool /*showHitboxes*/ = false)
     {
     }

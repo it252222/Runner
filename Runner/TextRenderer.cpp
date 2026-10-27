@@ -6,13 +6,16 @@
 using namespace DirectX;
 using namespace DirectX::SimpleMath;
 
+// 画面サイズに応じた文字の拡大率（SetScreenSizeが呼ばれるまでは等倍）
+float TextRenderer::s_uiScale = 1.0f;
+
 TextRenderer::TextRenderer()
 {
 }
 
 /**
  * @brief 初期化処理
- * 
+ *
  * @param device Direct3Dデバイス
  * @param fontFilePath フォントファイルパス
  */
@@ -22,14 +25,49 @@ void TextRenderer::Initialize(ID3D11Device* device, const wchar_t* fontFilePath)
 }
 
 /**
+ * @brief 画面サイズに合わせて文字の拡大率を更新する
+ *        基準解像度(REFERENCE_WIDTH x REFERENCE_HEIGHT)のとき 1.0 となり、
+ *        縦横それぞれの比率のうち小さい方を採用する（はみ出し防止）
+ *
+ * @param width 描画解像度の幅
+ * @param height 描画解像度の高さ
+ */
+void TextRenderer::SetScreenSize(float width, float height)
+{
+    // 最小化中などで画面サイズが0になった場合は、直前の拡大率を維持する
+    if (width <= 0.0f || height <= 0.0f)
+        return;
+
+    float scaleX = width / REFERENCE_WIDTH;
+    float scaleY = height / REFERENCE_HEIGHT;
+    float scale = (scaleX < scaleY) ? scaleX : scaleY;
+
+    if (scale < MIN_UI_SCALE)
+        scale = MIN_UI_SCALE;
+
+    s_uiScale = scale;
+}
+
+/**
+ * @brief 現在の文字の拡大率を取得する
+ *
+ * @return 画面サイズに応じた拡大率（基準解像度のとき1.0）
+ */
+float TextRenderer::GetUiScale()
+{
+    return s_uiScale;
+}
+
+/**
  * @brief 画面上の指定座標に文字列を描画する
- * 
+ *        scaleは基準解像度での大きさとして扱い、画面サイズに応じた拡大率を掛けて描画する
+ *
  * @param spriteBatch スプライトバッチ
  * @param text 描画文字列
  * @param position 描画座標
  * @param color 文字色
  * @param alignment 整列方向
- * @param scale スケール
+ * @param scale スケール（基準解像度での大きさ）
  */
 void TextRenderer::DrawString(SpriteBatch* spriteBatch, const wchar_t* text, Vector2 position, Color color,
                               TextAlignment alignment, float scale)
@@ -37,34 +75,41 @@ void TextRenderer::DrawString(SpriteBatch* spriteBatch, const wchar_t* text, Vec
     if (!m_font || !spriteBatch)
         return;
 
+    // 基準解像度での大きさに、画面サイズ連動の拡大率を掛けた実際の描画スケール
+    float finalScale = scale * s_uiScale;
+
     Vector2 origin = Vector2::Zero;
 
-    // 整列方向に応じて描画の原点（Origin）を調整する
+    // 整列方向に応じて描画の原点を調整する
     if (alignment != TextAlignment::Left)
     {
         Vector2 textSize = m_font->MeasureString(text);
         if (alignment == TextAlignment::Center)
         {
-            origin.x = (textSize.x * scale) / 2.0f;
+            origin.x = textSize.x / 2.0f;
         }
         else if (alignment == TextAlignment::Right)
         {
-            origin.x = textSize.x * scale;
+            origin.x = textSize.x;
         }
     }
 
-    m_font->DrawString(spriteBatch, text, position, color, 0.0f, origin, scale);
+    // finalScale は一番最後の引数だけで適用されます
+    m_font->DrawString(spriteBatch, text, position, color, 0.0f, origin, finalScale);
+
+    m_font->DrawString(spriteBatch, text, position, color, 0.0f, origin, finalScale);
 }
 
 /**
  * @brief 矩形領域内に文字列を描画する
- * 
+ *        拡大率は DrawString 側で掛けるため、ここでは基準の scale をそのまま渡す
+ *
  * @param spriteBatch スプライトバッチ
  * @param text 描画文字列
  * @param rect 矩形領域
  * @param color 文字色
  * @param alignment 整列方向
- * @param scale スケール
+ * @param scale スケール（基準解像度での大きさ）
  */
 void TextRenderer::DrawStringInRect(SpriteBatch* spriteBatch, const wchar_t* text, const RECT& rect, Color color,
                                     TextAlignment alignment, float scale)
@@ -92,7 +137,7 @@ void TextRenderer::DrawStringInRect(SpriteBatch* spriteBatch, const wchar_t* tex
 
 /**
  * @brief 書式指定付きで文字列を描画する
- * 
+ *
  * @param spriteBatch スプライトバッチ
  * @param position 描画座標
  * @param color 文字色
@@ -103,10 +148,10 @@ void TextRenderer::DrawStringInRect(SpriteBatch* spriteBatch, const wchar_t* tex
 void TextRenderer::DrawFormatString(SpriteBatch* spriteBatch, Vector2 position, Color color, TextAlignment alignment,
                                     float scale, const wchar_t* format, ...)
 {
-    wchar_t buffer[512];
+    wchar_t buffer[TEXT_BUFFER_SIZE];
     va_list args;
     va_start(args, format);
-    vswprintf_s(buffer, format, args);
+    vswprintf_s(buffer, TEXT_BUFFER_SIZE, format, args);
     va_end(args);
 
     DrawString(spriteBatch, buffer, position, color, alignment, scale);

@@ -9,7 +9,6 @@
 #include <Effects.h>
 #include "../GameEngine/Engine/System/ResourceManager.h"
 
-// ゲーム内アイテムの基本情報、インベントリでの形状、およびアイコン描画機能を持つ基底クラス
 class Item
 {
 public:
@@ -23,7 +22,7 @@ public:
 
     virtual ~Item() = default;
 
-    // --- ゲッター ---
+    // ゲッター
     const std::string& GetName() const
     {
         return m_name;
@@ -67,6 +66,12 @@ public:
 
     /**
      * @brief インベントリのマス目に収まるサイズで3Dアイコンとして描画する
+     *
+     * @param context デバイスコンテキスト
+     * @param states コモンステート
+     * @param view ビュー行列
+     * @param proj 投影行列
+     * @param screenPos 画面上の描画位置
      */
     void DrawIcon(ID3D11DeviceContext* context, DirectX::CommonStates& states, DirectX::SimpleMath::Matrix view,
                   DirectX::SimpleMath::Matrix proj, DirectX::SimpleMath::Vector3 screenPos)
@@ -108,10 +113,17 @@ public:
     }
 
     /**
-     * @brief 詳細画面用に、大きなサイズで3Dモデルを描画します。
+     * @brief 詳細画面やリザルト用に、大きなサイズで3Dモデルを描画する
+     *
+     * @param context デバイスコンテキスト
+     * @param states コモンステート
+     * @param view ビュー行列
+     * @param proj 投影行列
+     * @param screenPos 画面上の描画位置
+     * @param rotationY 追加のY軸回転角度
      */
     void DrawInspect(ID3D11DeviceContext* context, DirectX::CommonStates& states, DirectX::SimpleMath::Matrix view,
-                     DirectX::SimpleMath::Matrix proj, DirectX::SimpleMath::Vector3 screenPos, float rotationY)
+                     DirectX::SimpleMath::Matrix proj, DirectX::SimpleMath::Vector3 screenPos, float rotationY = 0.0f)
     {
         if (m_model)
         {
@@ -140,18 +152,14 @@ protected:
     std::shared_ptr<DirectX::Model> m_model;   // 共有3Dモデルリソース
 };
 
-// --- 各種個別アイテムクラス ---
+// 個別アイテムクラス
 
 // 金塊アイテム
 class GoldenBarItem : public Item
 {
 public:
     GoldenBarItem()
-        : Item("Golden Bar", 
-            {
-                {true, true, true}
-            ,   {true, true, true}
-            }, 5000, L"Resources/Models/GoldenBar.cmo", 40.0f,
+        : Item("Golden Bar", {{true, true, true}, {true, true, true}}, 5000, L"Resources/Models/GoldenBar.cmo", 40.0f,
                DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0),
                L"純金の重厚な延べ棒。\n暗闇の中でも鮮やかに輝いている。\n極めて高価である。")
     {
@@ -163,12 +171,7 @@ class UtahTeapotItem : public Item
 {
 public:
     UtahTeapotItem()
-        : Item("Utah_Teapot", 
-            {
-                {true, true, true},
-                {true, true, true},
-                {true, true, true}
-            }, 4000,
+        : Item("Utah_Teapot", {{true, true, true}, {true, true, true}, {true, true, true}}, 4000,
                L"Resources/Models/Utah_Teapot.sdkmesh", 25.0f, DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0),
                L"何の変哲もない普通のティーポット\nなぜだか親しみのある形をしている")
     {
@@ -180,10 +183,7 @@ class FuseItem : public Item
 {
 public:
     FuseItem()
-        : Item("Fuse", 
-            {
-            {true}
-            }, 500, L"Resources/Models/Fuse.cmo", 350.0f,
+        : Item("Fuse", {{true}}, 500, L"Resources/Models/Fuse.cmo", 350.0f,
                DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0),
                L"電気を通すヒューズ\nこれがあれば扉が開きそうだ")
     {

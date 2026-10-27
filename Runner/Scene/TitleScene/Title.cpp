@@ -156,24 +156,43 @@ void Title::Update(GameContext& context)
     float screenW = static_cast<float>(size.right - size.left);
     float screenH = static_cast<float>(size.bottom - size.top);
 
-    // 全画面表示など解像度の変更に対応するため、毎フレームボタンの配置を再計算する
-    int startY = static_cast<int>(screenH) / 2;
+    // 全体の基準となるUIスケール
+    float uiScale = std::min(screenW / 1280.0f, screenH / 720.0f);
+
+    // 画面の下半分をボタン領域として使う
+    float availableHeight = screenH * 0.45f;
+    int numButtons = static_cast<int>(m_buttons.size());
+
+    // 項目数と画面サイズからボタンの高さを動的に決定
+    float dynamicBtnHeight = availableHeight / (numButtons * 1.3f);
+    float dynamicMargin = dynamicBtnHeight * 0.3f;
+    float dynamicBtnWidth = 300.0f * uiScale; // 幅は画面サイズ比
+
+    // ボタンのテキストスケールを高さから逆算
+    float buttonTextScale = dynamicBtnHeight / 60.0f;
+
+
+    // ボタンの配置開始位置
+    float startY = screenH * 0.5f;
     constexpr float rotRad = XMConvertToRadians(BAND_ANGLE_DEG);
     float tanRot = tan(rotRad);
 
-    for (int i = 0; i < static_cast<int>(m_buttons.size()); ++i)
+    for (int i = 0; i < numButtons; ++i)
     {
-        float btnCenterY = startY + BUTTON_HEIGHT / 2.0f;
+        float btnCenterY = startY + (dynamicBtnHeight * 0.5f);
         float dy = btnCenterY - (screenH * BAND_Y_RATIO);
         float bandX = (screenW * BAND_X_RATIO) - (dy * tanRot);
 
         int rightEdge = static_cast<int>(bandX);
-        int startX = rightEdge - BUTTON_WIDTH;
+        int startX = rightEdge - static_cast<int>(dynamicBtnWidth);
 
-        RECT rect = {startX, startY, rightEdge, startY + BUTTON_HEIGHT};
+        RECT rect = {startX, static_cast<int>(startY), rightEdge, static_cast<int>(startY + dynamicBtnHeight)};
         m_buttons[i].SetRect(rect);
 
-        startY += BUTTON_HEIGHT + BUTTON_MARGIN_Y;
+        // 計算したスケールをボタンにセット
+        m_buttons[i].SetScale(buttonTextScale);
+
+        startY += dynamicBtnHeight + dynamicMargin;
     }
 
     int mouseX = mouse.x;
@@ -280,8 +299,15 @@ void Title::Render(GameContext& context, TextRenderer* textRenderer, TextRendere
     // タイトルロゴの文字列を描画
     if (titleTextRenderer)
     {
-        titleTextRenderer->DrawString(m_spriteBatch.get(), L"GREEDY ESCAPE", Vector2(LOGO_POS_X, LOGO_POS_Y),
-                                      Color(0.80f, 0.0f, 0.0f, 1.0f), TextAlignment::Left, LOGO_SCALE);
+        // 画面サイズからロゴ用の動的スケールを計算
+        float uiScale = std::min(screenW / 1280.0f, screenH / 720.0f);
+        float dynamicLogoScale = LOGO_SCALE * uiScale;
+
+        // X, Y 座標も画面サイズに合わせて動的に配置
+        Vector2 dynamicLogoPos(LOGO_POS_X * uiScale, LOGO_POS_Y * uiScale);
+
+        titleTextRenderer->DrawString(m_spriteBatch.get(), L"GREEDY ESCAPE", dynamicLogoPos,
+                                      Color(0.80f, 0.0f, 0.0f, 1.0f), TextAlignment::Left, dynamicLogoScale);
     }
 
     // 各ボタンのテキストを描画

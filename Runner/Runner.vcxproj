@@ -229,6 +229,7 @@
     <ClInclude Include="Scene\GameScene\Game\System\GameInitializer.h" />
     <ClInclude Include="Scene\GameScene\Game\System\ItemGenerator.h" />
     <ClInclude Include="Scene\GameScene\Game\System\LightManager.h" />
+    <ClInclude Include="Scene\GameScene\Game\UI\HeartbeatUI.h" />
     <ClInclude Include="Scene\GameScene\Game\UI\HudRenderer.h" />
     <ClInclude Include="Scene\GameScene\Game\UI\InteractUI.h" />
     <ClInclude Include="Scene\GameScene\Game\UI\MinimapUI.h" />
@@ -291,6 +292,7 @@
     <ClCompile Include="Scene\GameScene\Game\System\GameInitializer.cpp" />
     <ClCompile Include="Scene\GameScene\Game\System\ItemGenerator.cpp" />
     <ClCompile Include="Scene\GameScene\Game\System\LightManager.cpp" />
+    <ClCompile Include="Scene\GameScene\Game\UI\HeartbeatUI.cpp" />
     <ClCompile Include="Scene\GameScene\Game\UI\InteractUI.cpp" />
     <ClCompile Include="Scene\GameScene\Game\UI\MinimapUI.cpp" />
     <ClCompile Include="Scene\GameScene\Game\UI\StaminaUI.cpp" />
@@ -423,12 +425,12 @@
   <ImportGroup Label="ExtensionTargets">
     <Import Project="..\packages\directxtk_desktop_win10.2026.5.8.1\build\native\directxtk_desktop_win10.targets" Condition="Exists('..\packages\directxtk_desktop_win10.2026.5.8.1\build\native\directxtk_desktop_win10.targets')" />
     <Import Project="..\packages\nlohmann.json.3.12.0\build\native\nlohmann.json.targets" Condition="Exists('..\packages\nlohmann.json.3.12.0\build\native\nlohmann.json.targets')" />
-      </ImportGroup>
+  </ImportGroup>
   <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
     <PropertyGroup>
       <ErrorText>このプロジェクトは、このコンピューター上にない NuGet パッケージを参照しています。それらのパッケージをダウンロードするには、[NuGet パッケージの復元] を使用します。詳細については、http://go.microsoft.com/fwlink/?LinkID=322105 を参照してください。見つからないファイルは {0} です。</ErrorText>
     </PropertyGroup>
     <Error Condition="!Exists('..\packages\directxtk_desktop_win10.2026.5.8.1\build\native\directxtk_desktop_win10.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\directxtk_desktop_win10.2026.5.8.1\build\native\directxtk_desktop_win10.targets'))" />
     <Error Condition="!Exists('..\packages\nlohmann.json.3.12.0\build\native\nlohmann.json.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\nlohmann.json.3.12.0\build\native\nlohmann.json.targets'))" />
-      </Target>
+  </Target>
 </Project>

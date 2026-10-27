@@ -8,6 +8,12 @@
 
 /**
  * @brief ヒューズオブジェクトを初期化し、当たり判定の設定とモデルの読み込みを行う
+ * 
+ * @param context ゲームコンテキスト
+ * @param position 配置するワールド座標
+ * @param rotation 初期状態の回転角（オイラー角）
+ *
+ * @return なし
  */
 void FuseObject::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 position,
                             DirectX::SimpleMath::Vector3 rotation)
@@ -46,12 +52,15 @@ void FuseObject::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 p
     if (SUCCEEDED(hrVS) && m_model)
     {
         const D3D11_INPUT_ELEMENT_DESC manualLayout[] = {
-            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
+             0},
             {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-            {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
+             0},
             {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0}};
-        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), m_inputLayout.ReleaseAndGetAddressOf());
+        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
+                                  m_inputLayout.ReleaseAndGetAddressOf());
     }
 
     // 各種定数バッファを生成
@@ -74,11 +83,17 @@ void FuseObject::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 p
 
 /**
  * @brief ヒューズオブジェクトを3D空間に描画し、必要に応じてヒットボックスを表示する
+ * 
+ * @param context ゲームコンテキスト
+ * @param cameraPos カメラのワールド座標
+ * @param view ビュー行列
+ * @param proj プロジェクション行列
+ * @param showHitboxes デバッグ用のヒットボックスを表示するかどうかのフラグ
+ *
+ * @return なし
  */
-void FuseObject::Render(GameContext& context, const DirectX::XMFLOAT3& /*torchPos*/,
-                        const DirectX::XMFLOAT3& /*torchColor*/, float /*torchRange*/,
-                        const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
-                        bool showHitboxes)
+void FuseObject::Render(GameContext& context, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
+                        DirectX::CXMMATRIX proj, bool showHitboxes)
 {
     if (m_model)
     {

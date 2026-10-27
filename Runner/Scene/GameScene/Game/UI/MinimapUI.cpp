@@ -14,7 +14,7 @@ namespace
     constexpr float WORLD_GRID_SIZE = 4.0f; // ワールド空間での1マスのサイズ
 
     constexpr float BASE_UI_MARGIN_X = 30.0f; // 基準となる画面右端からの余白
-    constexpr float BASE_UI_MARGIN_Y = 30.0f; // 基準となる画面上端からの余白
+    constexpr float BASE_UI_MARGIN_Y = 70.0f; // 基準となる画面上端からの余白
     constexpr float BASE_ICON_SCALE = 8.0f;   // 基準となるアイコンのサイズ
 
     constexpr float REFERENCE_SCREEN_WIDTH = 1920.0f; //論理画面面積
