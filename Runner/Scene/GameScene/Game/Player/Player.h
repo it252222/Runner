@@ -1,15 +1,15 @@
 ﻿#pragma once
+#include <memory>
+#include <DirectXMath.h>
+#include <DirectXCollision.h>
 #include "GameContext.h"
+#include "Camera.h"
+#include "PlayerAnimator.h"
 #include "../Stage/Stage.h"
 #include "../Inventory.h"
 #include "../LootObject/Item.h"
 #include "../Effect/EffectManager.h"
-#include "Camera.h"
-#include "PlayerAnimator.h"
 #include "../GameEngine/Engine/Component/ComponentOwner.h"
-#include <memory>
-#include <DirectXMath.h>
-#include <DirectXCollision.h>
 #include "../GameEngine/Engine/Component/GameObject.h"
 
 class Player : public GameObject

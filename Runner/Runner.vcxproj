@@ -204,6 +204,7 @@
     <ClInclude Include="Scene\GameScene\Game\Component\DoorComponent.h" />
     <ClInclude Include="Scene\GameScene\Game\Component\ItemComponent.h" />
     <ClInclude Include="Scene\GameScene\Game\Component\LightComponent.h" />
+    <ClInclude Include="Scene\GameScene\Game\Component\TutorialTextComponent.h" />
     <ClInclude Include="Scene\GameScene\Game\Effect\EffectManager.h" />
     <ClInclude Include="Scene\GameScene\Game\Enemy\Enemy.h" />
     <ClInclude Include="Scene\GameScene\Game\Enemy\EnemyAnimator.h" />

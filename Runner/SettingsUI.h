@@ -72,19 +72,19 @@ private:
     static constexpr int WHITE_TEXTURE_DIMENSION = 1;               // 白テクスチャ寸法
     static constexpr uint32_t WHITE_TEXTURE_COLOR_VAL = 0xFFFFFFFF; // 白テクスチャ色値
     static constexpr float BACKGROUND_ALPHA = 0.85f;                // 背景アルファ値
+
     static constexpr float TITLE_HEIGHT_OFFSET = 50.0f;             // タイトル高さオフセット
-    static constexpr float TITLE_TEXT_SCALE = 1.2f;                 // タイトル文字スケール
-    static constexpr float LABEL_TEXT_SCALE = 0.6f;                 // ラベル文字スケール
-    static constexpr float BTN_TEXT_SCALE = 0.8f;                   // ボタン文字スケール
+    static constexpr float TITLE_TEXT_SCALE = 2.0f;                 // タイトル文字スケール
+    static constexpr float LABEL_TEXT_SCALE = 1.1f;                 // ラベル文字スケール
+    static constexpr float BTN_TEXT_SCALE = 1.1f;                   // ボタン文字スケール
     static constexpr float CONFIRM_MSG_BOX_HALF_W = 300.0f;         // 確認メッセージボックス半幅
-    static constexpr float CONFIRM_BTN_TEXT_SCALE = 0.7f;           // 確認ボタン文字スケール
+    static constexpr float CONFIRM_BTN_TEXT_SCALE = 1.0f;           // 確認ボタン文字スケール
 
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_whiteTexture; // 白テクスチャ
     std::unique_ptr<DirectX::SpriteBatch> m_spriteBatch;             // スプライトバッチ
 
-    State m_state = State::Main;      // 現在の状態
-    bool m_prevLeftButton = false;    // 前フレーム左ボタン状態
-    bool m_ignoreNextRelease = false; // リリース無視フラグ
+    State m_state = State::Main; // 現在の状態
+    bool m_ignoreNextRelease = false; // 開いた瞬間のリリース無視フラグ
 
     void DrawRect(float x, float y, float w, float h, DirectX::SimpleMath::Color color);
 };

@@ -32,8 +32,8 @@ private:
     // UIのレイアウト設定
     static constexpr float UI_WIDTH = 450.0f;     // UIの横幅
     static constexpr float UI_HEIGHT = 120.0f;    // UIの縦幅
-    static constexpr float UI_MARGIN_X = 30.0f;   // 画面右端からのマージン
-    static constexpr float UI_MARGIN_Y = 30.0f;   // 画面下端からのマージン
+    static constexpr float UI_MARGIN_X = 50.0f;   // 画面右端からのマージン
+    static constexpr float UI_MARGIN_Y = 50.0f;   // 画面下端からのマージン
     static constexpr float LINE_THICKNESS = 3.0f; // 波形線の太さ
 
     // 内部タイマーと状態

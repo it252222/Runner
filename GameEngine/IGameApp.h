@@ -48,10 +48,10 @@ public:
     virtual void CreateEmptyObject() {}
 
     // エディタでPrefabを生成するための要求
-    virtual void SpawnPrefabInScene(const std::string& prefabName) {}
+    virtual void SpawnPrefabInScene(const std::string& /*prefabName*/) {}
 
     // エディターカメラ用の関数
-    virtual void SetOverrideCamera(DirectX::XMMATRIX view, DirectX::XMMATRIX projection) {};
+    virtual void SetOverrideCamera(DirectX::XMMATRIX /*view*/, DirectX::XMMATRIX /*projection*/) {};
     virtual void ClearOverrideCamera() {};
 
     // Hierarchyのシーンオブジェクト表示用

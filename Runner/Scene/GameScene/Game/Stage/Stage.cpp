@@ -566,8 +566,8 @@ void Stage::RenderCeilings(Floor* ceiling, GameContext& gameContext, const Direc
 /**
  * @brief ステージ上のオブジェクトを描画する
  */
-void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
-                          float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
+void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& /*torchPos*/, const DirectX::XMFLOAT3& /*torchColor*/,
+                          float /*torchRange*/, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
                           DirectX::CXMMATRIX proj, bool showHitboxes)
 {
     int playerFloor = GetFloorIndex(cameraPos.y);

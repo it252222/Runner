@@ -6,6 +6,7 @@
 #include "MinimapUI.h"
 #include "StaminaUI.h"
 #include "HeartbeatUI.h"
+#include "TextRenderer.h"
 #include <memory>
 #include <vector>
 #include <DirectXMath.h>
@@ -23,6 +24,7 @@ public:
     void Update(GameContext& context, const Player* player,
                 const std::vector<DirectX::SimpleMath::Vector3>& enemyPositions);
     void Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj);
+    void RenderTutorialTexts(GameContext& context, TextRenderer* textRenderer, const std::vector<class TutorialTextComponent*>& activeTexts);
 
 private:
     // UIモジュールのインスタンス

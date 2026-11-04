@@ -67,6 +67,6 @@ private:
     static constexpr float SCORE_BOTTOM_OFFSET = 100.0f;        // 画面下部からスコア表示までのオフセット
     static constexpr float SCORE_LABEL_OFFSET_Y = 30.0f;        // スコアラベルのY方向オフセット
     static constexpr float RIGHT_MARGIN = 50.0f;                // 画面右端からのマージン
-    static constexpr int WHITE_TEXTURE_DIM = 1;                 // 白テクスチャの解像度
-    static constexpr uint32_t WHITE_TEXTURE_COLOR = 0xFFFFFFFF; // 白テクスチャの色データ
+    static constexpr int WHITE_TEXTURE_DIM = 1;                 // テクスチャの解像度
+    static constexpr uint32_t WHITE_TEXTURE_COLOR = 0xFFFFFFFF; // テクスチャの色データ
 };

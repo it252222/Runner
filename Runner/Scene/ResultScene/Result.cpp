@@ -13,7 +13,7 @@ using namespace DirectX::SimpleMath;
  * 
  * @return カンマ区切りが適用されたワイド文字列
  */
-std::wstring FormatWithCommas(int value)
+static std::wstring FormatWithCommas(int value)
 {
     // 整数を文字列に変換
     std::wstring s = std::to_wstring(value);

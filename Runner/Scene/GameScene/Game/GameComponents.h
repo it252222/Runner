@@ -10,3 +10,4 @@
 #include "Component/DoorComponent.h"                                // ドアコンポーネント
 #include "Component/LightComponent.h"                               // ライトコンポーネント
 #include "Component/ItemComponent.h"								// アイテムコンポーネント
+#include "Component/TutorialTextComponent.h"                        // テキストコンポーネント"

@@ -1,7 +1,8 @@
 ﻿#include "pch.h"
 #include "UIManager.h"
+#include "../Component/TutorialTextComponent.h"
+#include <algorithm> 
 #include <WICTextureLoader.h>
-#include <algorithm> // std::min用
 
 using namespace DirectX;
 
@@ -166,6 +167,52 @@ void UIManager::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::C
             destRect.bottom = static_cast<LONG>(screenHeight);
             m_spriteBatch->Draw(m_operationUITexture.Get(), destRect, nullptr, DirectX::Colors::White);
         }
+    }
+
+    m_spriteBatch->End();
+}
+
+/**
+ * @brief プレイヤーの近くにあるチュートリアルテキストを画面に描画する
+ */
+void UIManager::RenderTutorialTexts(GameContext& context, TextRenderer* textRenderer,
+                                    const std::vector<TutorialTextComponent*>& activeTexts)
+{
+    if (activeTexts.empty() || !textRenderer)
+        return;
+
+    auto outputSize = context.deviceResources.GetOutputSize();
+    float screenW = static_cast<float>(outputSize.right - outputSize.left);
+    float screenH = static_cast<float>(outputSize.bottom - outputSize.top);
+    float centerX = screenW / 2.0f;
+    float centerY = screenH / 2.0f;
+
+    // テキストスケールのUIスケーリング計算
+    float uiScale = std::min(screenW / 1280.0f, screenH / 720.0f);
+
+    m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, m_states->NonPremultiplied());
+
+    for (const auto* tutorialComp : activeTexts)
+    {
+        // wchar_t への変換
+        std::wstring wText(tutorialComp->GetText().begin(), tutorialComp->GetText().end());
+
+        // オフセット位置の計算
+        DirectX::SimpleMath::Vector2 pos;
+        pos.x = centerX + (tutorialComp->GetScreenOffset().x * uiScale);
+        pos.y = centerY + (tutorialComp->GetScreenOffset().y * uiScale);
+
+        // 文字の黒い縁取りを描画
+        SimpleMath::Color shadowColor(0.0f, 0.0f, 0.0f, 1.0f);
+        SimpleMath::Vector2 shadowOffsets[] = {{-2, -2}, {2, -2}, {-2, 2}, {2, 2}};
+        for (int i = 0; i < 4; ++i)
+        {
+            textRenderer->DrawString(m_spriteBatch.get(), wText.c_str(), pos + shadowOffsets[i], shadowColor,
+                                     TextAlignment::Center, tutorialComp->GetTextScale());
+        }
+
+        // メインのテキストを描画
+        textRenderer->DrawString(m_spriteBatch.get(), wText.c_str(), pos, DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f), TextAlignment::Center, tutorialComp->GetTextScale());
     }
 
     m_spriteBatch->End();

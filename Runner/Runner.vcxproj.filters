@@ -302,6 +302,9 @@
     <ClInclude Include="Scene\GameScene\Game\UI\HeartbeatUI.h">
       <Filter>Scene\GamesScene\Game\UI</Filter>
     </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\Component\TutorialTextComponent.h">
+      <Filter>Scene\GamesScene\Game\Component</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="resource.rc" />

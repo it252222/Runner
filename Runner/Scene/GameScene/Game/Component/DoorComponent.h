@@ -185,8 +185,8 @@ public:
         }
     }
 
-void Render(GameContext& context, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
-                DirectX::CXMMATRIX proj, GameObject* owner, bool showHitboxes) override
+void Render(GameContext& context, const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX view,
+                DirectX::CXMMATRIX proj, GameObject* owner, bool /*showHitboxes*/) override
     {
         if (!m_isLoaded)
             LoadModels(context);

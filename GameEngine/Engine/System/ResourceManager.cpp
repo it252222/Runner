@@ -44,7 +44,7 @@ public:
      * @return 生成されたエフェクトの共有ポインタ
      */
     std::shared_ptr<DirectX::IEffect> CreateEffect(const DirectX::IEffectFactory::EffectInfo& info,
-                                                   ID3D11DeviceContext* deviceContext) override
+                                                   ID3D11DeviceContext* /*deviceContext*/) override
     {
         // デバイスを使ってBasicEffectのインスタンスを生成する
         auto effect = std::make_shared<DirectX::BasicEffect>(m_device);
@@ -79,7 +79,7 @@ public:
      *
      * @return なし
      */
-    void CreateTexture(const wchar_t* name, ID3D11DeviceContext* deviceContext,
+    void CreateTexture(const wchar_t* /*name*/, ID3D11DeviceContext* /*deviceContext*/,
                        ID3D11ShaderResourceView** textureView) override
     {
         if (textureView)
@@ -228,7 +228,7 @@ Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ResourceManager::GetTexture(ID3
  * @return モデルの共有ポインタ。ロード失敗時はnullptr。
  */
 std::shared_ptr<DirectX::Model> ResourceManager::GetModelCMO(ID3D11Device* device, const std::wstring& filePath,
-                                                             DirectX::IEffectFactory& fxFactory)
+                                                             DirectX::IEffectFactory& /*fxFactory*/)
 {
     // すでに読み込み済みのモデルがないかキャッシュを検索する
     auto it = m_models.find(filePath);
