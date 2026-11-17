@@ -59,15 +59,14 @@ float TextRenderer::GetUiScale()
 }
 
 /**
- * @brief 画面上の指定座標に文字列を描画する
- *        scaleは基準解像度での大きさとして扱い、画面サイズに応じた拡大率を掛けて描画する
+ * @brief 画面上の指定座標に文字列を描画するscaleは基準解像度での大きさとして扱い、画面サイズに応じた拡大率を掛けて描画する
  *
  * @param spriteBatch スプライトバッチ
  * @param text 描画文字列
  * @param position 描画座標
  * @param color 文字色
  * @param alignment 整列方向
- * @param scale スケール（基準解像度での大きさ）
+ * @param scale スケール
  */
 void TextRenderer::DrawString(SpriteBatch* spriteBatch, const wchar_t* text, Vector2 position, Color color,
                               TextAlignment alignment, float scale)
@@ -98,6 +97,36 @@ void TextRenderer::DrawString(SpriteBatch* spriteBatch, const wchar_t* text, Vec
     m_font->DrawString(spriteBatch, text, position, color, 0.0f, origin, finalScale);
 
     m_font->DrawString(spriteBatch, text, position, color, 0.0f, origin, finalScale);
+}
+
+/**
+ * @brief UTF-8の文字列(std::string)を受け取り、UTF-16に変換して描画する
+ * 
+ * @param spriteBatch スプライトバッチ
+ * @param utf8Text string描画文字列
+ * @param position 描画座標
+ * @param color 文字色
+ * @param alignment 整列方向
+ * @param scale スケール
+ */
+void TextRenderer::DrawString(DirectX::SpriteBatch* spriteBatch, const std::string& utf8Text,
+                              DirectX::SimpleMath::Vector2 position, DirectX::SimpleMath::Color color,
+                              TextAlignment alignment, float scale)
+{
+    if (utf8Text.empty())
+        return;
+
+    // UTF-8からUTF-16への変換に必要なバッファサイズを計算
+    int size_needed = MultiByteToWideChar(CP_UTF8, 0, &utf8Text[0], (int)utf8Text.size(), NULL, 0);
+    if (size_needed <= 0)
+        return;
+
+    // UTF-16に変換
+    std::wstring utf16Text(size_needed, 0);
+    MultiByteToWideChar(CP_UTF8, 0, &utf8Text[0], (int)utf8Text.size(), &utf16Text[0], size_needed);
+
+    // 既存の wchar_t 版 DrawString を呼び出して実際の描画を行う
+    DrawString(spriteBatch, utf16Text.c_str(), position, color, alignment, scale);
 }
 
 /**

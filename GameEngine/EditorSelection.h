@@ -4,7 +4,7 @@
 #include <optional>
 #include <functional>
 
-class ComponentOwner; // 前方宣言
+class ComponentOwner;
 
 // Rayの構造体
 struct PickingRay

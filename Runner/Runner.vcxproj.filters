@@ -137,6 +137,9 @@
     <ClCompile Include="Scene\GameScene\Game\UI\HeartbeatUI.cpp">
       <Filter>Scene\GamesScene\Game\UI</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\TutorialScene\TutorialScene.cpp">
+      <Filter>Scene\TutorialScene</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="GreedyEscape.h" />
@@ -305,6 +308,9 @@
     <ClInclude Include="Scene\GameScene\Game\Component\TutorialTextComponent.h">
       <Filter>Scene\GamesScene\Game\Component</Filter>
     </ClInclude>
+    <ClInclude Include="Scene\TutorialScene\TutorialScene.h">
+      <Filter>Scene\TutorialScene</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="resource.rc" />
@@ -384,6 +390,9 @@
     </Filter>
     <Filter Include="Scene\GameOverScene">
       <UniqueIdentifier>{a45abf55-e6ed-436f-bf7b-ff758509ee71}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\TutorialScene">
+      <UniqueIdentifier>{4d36c559-5749-49a0-8365-bf4178c1f7b6}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

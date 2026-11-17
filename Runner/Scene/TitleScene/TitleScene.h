@@ -1,12 +1,4 @@
-﻿//--------------------------------------------------------------------------------------
-// File: TitleScene.h
-//
-// 新規シーン作成時の元にするファイル
-//
-// Date: 2026.4.13
-// Author: Hideyasu Imase
-//--------------------------------------------------------------------------------------
-#pragma once
+﻿#pragma once
 
 #include "../../ImaseLib/SceneManager.h"
 #include "GameContext.h"
@@ -33,7 +25,7 @@ public:
     void OnEnter(GameContext& gameContext) override;
 
 private:
-    // --- パラメーター定数 ---
+    // パラメーター定数
     static constexpr float BGM_VOLUME = 0.3f;
     static constexpr float CLEAR_COLOR_R = 0.02f;
     static constexpr float CLEAR_COLOR_G = 0.02f;

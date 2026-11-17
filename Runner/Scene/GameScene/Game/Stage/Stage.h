@@ -17,7 +17,7 @@ enum class SpawnItemType
 {
     GoldenBar,  // 金塊
     UtahTeapot, // ティーポット
-    Fuse        // ヒューズ（ドア解錠用）
+    Fuse        // ヒューズ
 };
 
 // 迷路ステージ全体の構造（壁、床、アイテム、ギミックなど）を管理・描画するクラス
@@ -30,10 +30,10 @@ private:
     static constexpr float CEILING_HEIGHT = 2.0f; // 1階の天井の基準Y座標
     static constexpr float FLOOR_SPACING = 4.0f;  // 階層間の高さの差
 
-    static constexpr float SHELF_OFFSET = 1.5f;   // 棚を壁際に寄せるためのオフセット
+    static constexpr float SHELF_OFFSET = 1.5f;  // 棚を壁際に寄せるためのオフセット
     static constexpr float ITEM_Y_OFFSET = 1.2f; // 棚の上にアイテムを乗せるための高さオフセット
-    static constexpr int MAX_SHELVES = 10;        // 1階層あたりに配置される棚の最大数
-    static constexpr int ITEM_SPAWN_CHANCE = 60;  // 配置された棚の上にアイテムが生成される確率
+    static constexpr int MAX_SHELVES = 10;       // 1階層あたりに配置される棚の最大数
+    static constexpr int ITEM_SPAWN_CHANCE = 60; // 配置された棚の上にアイテムが生成される確率
 
     static constexpr int MAX_DOORS_PER_FLOOR = 4; // 1階層あたりに配置されるドアの最大数
 
@@ -52,7 +52,7 @@ public:
 
     Stage();
 
-    void Initialize(GameContext& context, const std::vector<std::string>& csvPaths);
+    void Initialize(GameContext& context, const std::vector<std::string>& csvPaths, bool enableProcedural = true);
 
     void RenderWalls(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
                      float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,

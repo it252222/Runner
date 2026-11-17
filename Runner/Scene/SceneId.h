@@ -13,7 +13,8 @@
 enum class SceneId : uint8_t
 {
     BaseScene, 
-	TitleScene, 
+	TitleScene,
+    TutorialScene,
 	GamesScene, 
 	ResultScene,
 	GameOverScene,

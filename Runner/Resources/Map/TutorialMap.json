@@ -1,0 +1,1166 @@
+{
+    "maps": [
+        {
+            "csvPaths": [
+                "Resources/Map/TutorialFloor.csv"
+            ],
+            "enemies": [
+                {
+                    "checkpoints": [],
+                    "start": {
+                        "x": 12.0,
+                        "y": -2.0,
+                        "z": -20.0
+                    }
+                }
+            ],
+            "name": "Tutorial Stage",
+            "playerStart": {
+                "x": 12.0,
+                "y": 0.0,
+                "z": -4.0
+            },
+            "playerStartYaw": 180,
+            "prefabs": [
+                {
+                    "componentOverrides": [
+                        {
+                            "modelPath": "Resources/Models/DoorOut.cmo",
+                            "scale": [
+                                1.9500000476837158,
+                                1.9500000476837158,
+                                1.0
+                            ],
+                            "texturePath": "",
+                            "type": "Mesh Renderer"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.8999999761581421,
+                                1.5499999523162842,
+                                0.20999999344348907
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                1.649999976158142,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "doorOpenOffset": [
+                                -1.5,
+                                0.0,
+                                0.0
+                            ],
+                            "doorPrefab": "Door",
+                            "fuseOffset": [
+                                1.0,
+                                0.5,
+                                0.0
+                            ],
+                            "fusePrefab": "",
+                            "scale": [
+                                2.0,
+                                2.0,
+                                2.0
+                            ],
+                            "type": "Door"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.6000000238418579,
+                                1.5,
+                                0.3499999940395355
+                            ],
+                            "moveWithDoor": false,
+                            "offset": [
+                                -1.399999976158142,
+                                1.649999976158142,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.8999999761581421,
+                                1.5499999523162842,
+                                0.20999999344348907
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                1.649999976158142,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        }
+                    ],
+                    "name": "DoorOut",
+                    "pos": {
+                        "x": 12.0,
+                        "y": -2.0,
+                        "z": -16.0
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "modelPath": "Resources/Models/DoorOut.cmo",
+                            "scale": [
+                                1.9500000476837158,
+                                1.9500000476837158,
+                                1.0
+                            ],
+                            "texturePath": "",
+                            "type": "Mesh Renderer"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.8999999761581421,
+                                1.5499999523162842,
+                                0.20999999344348907
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                1.649999976158142,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "doorOpenOffset": [
+                                -1.5,
+                                0.0,
+                                0.0
+                            ],
+                            "doorPrefab": "Door",
+                            "fuseOffset": [
+                                1.0,
+                                0.5,
+                                0.0
+                            ],
+                            "fusePrefab": "",
+                            "scale": [
+                                2.0,
+                                2.0,
+                                2.0
+                            ],
+                            "type": "Door"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.6000000238418579,
+                                1.5,
+                                0.3499999940395355
+                            ],
+                            "moveWithDoor": false,
+                            "offset": [
+                                -1.399999976158142,
+                                1.649999976158142,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.8999999761581421,
+                                1.5499999523162842,
+                                0.20999999344348907
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                1.649999976158142,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        }
+                    ],
+                    "name": "DoorOut",
+                    "pos": {
+                        "x": 7.800000190734863,
+                        "y": -2.0,
+                        "z": -20.0
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 1.5707963705062866,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "modelPath": "Resources/Models/DoorOut.cmo",
+                            "scale": [
+                                1.9500000476837158,
+                                1.9500000476837158,
+                                1.0
+                            ],
+                            "texturePath": "",
+                            "type": "Mesh Renderer"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.8999999761581421,
+                                1.5499999523162842,
+                                0.20999999344348907
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                1.649999976158142,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "doorOpenOffset": [
+                                -1.5,
+                                0.0,
+                                0.0
+                            ],
+                            "doorPrefab": "Door",
+                            "fuseOffset": [
+                                1.0,
+                                0.5,
+                                0.0
+                            ],
+                            "fusePrefab": "",
+                            "scale": [
+                                2.0,
+                                2.0,
+                                2.0
+                            ],
+                            "type": "Door"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.6000000238418579,
+                                1.5,
+                                0.3499999940395355
+                            ],
+                            "moveWithDoor": false,
+                            "offset": [
+                                -1.399999976158142,
+                                1.649999976158142,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.8999999761581421,
+                                1.5499999523162842,
+                                0.20999999344348907
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                1.649999976158142,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        }
+                    ],
+                    "name": "DoorOut",
+                    "pos": {
+                        "x": 15.949999809265137,
+                        "y": -2.0,
+                        "z": -20.0
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 1.5707963705062866,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "enabled": true,
+                            "extents": [
+                                1.0,
+                                0.05999999865889549,
+                                0.5
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                3.0,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                1.0,
+                                0.05999999865889549,
+                                0.5
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                2.0,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.05999999865889549,
+                                1.4500000476837158,
+                                0.5
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                -0.949999988079071,
+                                1.5,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.05999999865889549,
+                                1.4500000476837158,
+                                0.5
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.949999988079071,
+                                1.5,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                1.0,
+                                0.05999999865889549,
+                                0.5
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                0.0,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                1.0,
+                                0.05999999865889549,
+                                0.5
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                3.0,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "modelPath": "Resources/Models/shelf.cmo",
+                            "scale": [
+                                1.0,
+                                1.0,
+                                1.0
+                            ],
+                            "texturePath": "Resources/Models/mokume__natural01.dds",
+                            "type": "Mesh Renderer"
+                        }
+                    ],
+                    "name": "Shelf",
+                    "pos": {
+                        "x": 8.100000381469727,
+                        "y": -2.0,
+                        "z": -33.5
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "enabled": true,
+                            "extents": [
+                                1.0,
+                                0.05999999865889549,
+                                0.5
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                3.0,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                1.0,
+                                0.05999999865889549,
+                                0.5
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                2.0,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.05999999865889549,
+                                1.4500000476837158,
+                                0.5
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                -0.949999988079071,
+                                1.5,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.05999999865889549,
+                                1.4500000476837158,
+                                0.5
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.949999988079071,
+                                1.5,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                1.0,
+                                0.05999999865889549,
+                                0.5
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                0.0,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                1.0,
+                                0.05999999865889549,
+                                0.5
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                3.0,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "modelPath": "Resources/Models/shelf.cmo",
+                            "scale": [
+                                1.0,
+                                1.0,
+                                1.0
+                            ],
+                            "texturePath": "Resources/Models/mokume__natural01.dds",
+                            "type": "Mesh Renderer"
+                        }
+                    ],
+                    "name": "Shelf",
+                    "pos": {
+                        "x": 15.949999809265137,
+                        "y": -2.0,
+                        "z": -33.5
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "modelPath": "Resources/Models/Fuse.cmo ",
+                            "scale": [
+                                2.0,
+                                2.0,
+                                2.0
+                            ],
+                            "texturePath": "",
+                            "type": "Mesh Renderer"
+                        },
+                        {
+                            "type": "RigidBody"
+                        },
+                        {
+                            "enabled": true,
+                            "offset": [
+                                0.0,
+                                0.03999999910593033,
+                                0.0
+                            ],
+                            "radius": 0.5199999809265137,
+                            "type": "Sphere Collider"
+                        },
+                        {
+                            "itemName": "Fuse",
+                            "type": "Item"
+                        }
+                    ],
+                    "name": "Fuse",
+                    "pos": {
+                        "x": 7.949999809265137,
+                        "y": -0.38999998569488525,
+                        "z": -33.5
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 1.5707963705062866,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "modelPath": "Resources/Models/Fuse.cmo ",
+                            "scale": [
+                                2.0,
+                                2.0,
+                                2.0
+                            ],
+                            "texturePath": "",
+                            "type": "Mesh Renderer"
+                        },
+                        {
+                            "type": "RigidBody"
+                        },
+                        {
+                            "enabled": true,
+                            "offset": [
+                                0.0,
+                                0.03999999910593033,
+                                0.0
+                            ],
+                            "radius": 0.5199999809265137,
+                            "type": "Sphere Collider"
+                        },
+                        {
+                            "itemName": "Fuse",
+                            "type": "Item"
+                        }
+                    ],
+                    "name": "Fuse",
+                    "pos": {
+                        "x": 15.899999618530273,
+                        "y": -0.4399999976158142,
+                        "z": -33.29999923706055
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 1.5707963705062866,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "ambientIntensity": 0.0,
+                            "color": [
+                                0.0,
+                                0.0,
+                                0.0
+                            ],
+                            "direction": [
+                                0.0,
+                                -1.0,
+                                0.0
+                            ],
+                            "enabled": true,
+                            "globalColor": [
+                                0.800000011920929,
+                                0.7098039388656616,
+                                0.0
+                            ],
+                            "globalDir": [
+                                1.0,
+                                -1.0,
+                                0.5
+                            ],
+                            "globalIntensity": 0.4000000059604645,
+                            "innerAngle": 0.8460000157356262,
+                            "intensity": 0.0,
+                            "lightType": 1,
+                            "offset": [
+                                0.0,
+                                0.0,
+                                0.0
+                            ],
+                            "outerAngle": 0.800000011920929,
+                            "overrideGlobalLight": true,
+                            "range": 5.5,
+                            "type": "Light"
+                        }
+                    ],
+                    "name": "GlobalLight",
+                    "pos": {
+                        "x": 12.0,
+                        "y": 1.0,
+                        "z": -0.25
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "ambientIntensity": 0.20000000298023224,
+                            "color": [
+                                0.0,
+                                0.9490196108818054,
+                                0.0
+                            ],
+                            "direction": [
+                                0.0,
+                                -1.0,
+                                0.0
+                            ],
+                            "enabled": true,
+                            "globalColor": [
+                                0.800000011920929,
+                                0.8999999761581421,
+                                1.0
+                            ],
+                            "globalDir": [
+                                0.5,
+                                -1.0,
+                                0.5
+                            ],
+                            "globalIntensity": 0.5,
+                            "innerAngle": 0.41999998688697815,
+                            "intensity": 4.5,
+                            "lightType": 0,
+                            "offset": [
+                                0.0,
+                                0.0,
+                                0.0
+                            ],
+                            "outerAngle": 0.800000011920929,
+                            "overrideGlobalLight": false,
+                            "range": 13.5,
+                            "type": "Light"
+                        }
+                    ],
+                    "name": "ExitLight",
+                    "pos": {
+                        "x": 12.0,
+                        "y": 1.0,
+                        "z": -49.349998474121094
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "modelPath": "Resources/Models/DoorOut.cmo",
+                            "scale": [
+                                1.9500000476837158,
+                                1.9500000476837158,
+                                1.0
+                            ],
+                            "texturePath": "",
+                            "type": "Mesh Renderer"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.8999999761581421,
+                                1.5499999523162842,
+                                0.20999999344348907
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                1.649999976158142,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "doorOpenOffset": [
+                                -1.5,
+                                0.0,
+                                0.0
+                            ],
+                            "doorPrefab": "Door",
+                            "fuseOffset": [
+                                1.0,
+                                0.5,
+                                0.0
+                            ],
+                            "fusePrefab": "",
+                            "scale": [
+                                2.0,
+                                2.0,
+                                2.0
+                            ],
+                            "type": "Door"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.6000000238418579,
+                                1.5,
+                                0.3499999940395355
+                            ],
+                            "moveWithDoor": false,
+                            "offset": [
+                                -1.399999976158142,
+                                1.649999976158142,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.8999999761581421,
+                                1.5499999523162842,
+                                0.20999999344348907
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                1.649999976158142,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        }
+                    ],
+                    "name": "DoorOut",
+                    "pos": {
+                        "x": 12.050000190734863,
+                        "y": -2.0,
+                        "z": -24.149999618530273
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "modelPath": "Resources/Models/DoorOut.cmo",
+                            "scale": [
+                                1.9500000476837158,
+                                1.9500000476837158,
+                                1.0
+                            ],
+                            "texturePath": "",
+                            "type": "Mesh Renderer"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.8999999761581421,
+                                1.5499999523162842,
+                                0.20999999344348907
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                1.649999976158142,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "doorOpenOffset": [
+                                -1.5,
+                                0.0,
+                                0.0
+                            ],
+                            "doorPrefab": "Door",
+                            "fuseOffset": [
+                                1.0,
+                                0.5,
+                                0.0
+                            ],
+                            "fusePrefab": "",
+                            "scale": [
+                                2.0,
+                                2.0,
+                                2.0
+                            ],
+                            "type": "Door"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.6000000238418579,
+                                1.5,
+                                0.3499999940395355
+                            ],
+                            "moveWithDoor": false,
+                            "offset": [
+                                -1.399999976158142,
+                                1.649999976158142,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        },
+                        {
+                            "enabled": true,
+                            "extents": [
+                                0.8999999761581421,
+                                1.5499999523162842,
+                                0.20999999344348907
+                            ],
+                            "moveWithDoor": true,
+                            "offset": [
+                                0.0,
+                                1.649999976158142,
+                                0.0
+                            ],
+                            "type": "Box Collider"
+                        }
+                    ],
+                    "name": "DoorOut",
+                    "pos": {
+                        "x": 11.949999809265137,
+                        "y": -2.0,
+                        "z": -36.099998474121094
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "extents": [
+                                2.5,
+                                2.5,
+                                2.5
+                            ],
+                            "offsetX": 0.0,
+                            "offsetY": -200.0,
+                            "scale": 3.799999952316284,
+                            "text": "WASDで移動",
+                            "type": "TutorialText"
+                        }
+                    ],
+                    "name": "TextObejct",
+                    "pos": {
+                        "x": 12.0,
+                        "y": 0.4000000059604645,
+                        "z": -2.0
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "extents": [
+                                9.399999618530273,
+                                2.5,
+                                1.5
+                            ],
+                            "offsetX": 0.0,
+                            "offsetY": -200.0,
+                            "scale": 3.799999952316284,
+                            "text": "マウスで視点操作",
+                            "type": "TutorialText"
+                        }
+                    ],
+                    "name": "TextObejct",
+                    "pos": {
+                        "x": 12.0,
+                        "y": 0.30000001192092896,
+                        "z": -6.0
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "extents": [
+                                10.100000381469727,
+                                2.5,
+                                8.199999809265137
+                            ],
+                            "offsetX": 0.0,
+                            "offsetY": -200.0,
+                            "scale": 3.799999952316284,
+                            "text": "化け物がいる、見つかったらやばそうだ",
+                            "type": "TutorialText"
+                        }
+                    ],
+                    "name": "TextObejct",
+                    "pos": {
+                        "x": 12.0,
+                        "y": 0.30000001192092896,
+                        "z": -17.350000381469727
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "extents": [
+                                12.0,
+                                2.5,
+                                2.5
+                            ],
+                            "offsetX": 0.0,
+                            "offsetY": -200.0,
+                            "scale": 3.799999952316284,
+                            "text": "ドアを開けるにはヒューズを使う必要がありそうだ",
+                            "type": "TutorialText"
+                        }
+                    ],
+                    "name": "TextObejct",
+                    "pos": {
+                        "x": 12.0,
+                        "y": 0.4000000059604645,
+                        "z": -28.799999237060547
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "extents": [
+                                2.5,
+                                2.5,
+                                1.2999999523162842
+                            ],
+                            "offsetX": 0.0,
+                            "offsetY": -200.0,
+                            "scale": 3.799999952316284,
+                            "text": "Fキーで開ける(フューズが必要)",
+                            "type": "TutorialText"
+                        }
+                    ],
+                    "name": "TextObejct",
+                    "pos": {
+                        "x": 12.0,
+                        "y": -0.15000000596046448,
+                        "z": -35.29999923706055
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "extents": [
+                                1.2000000476837158,
+                                2.5,
+                                1.0
+                            ],
+                            "offsetX": 0.0,
+                            "offsetY": -200.0,
+                            "scale": 3.799999952316284,
+                            "text": "Fキーで拾う",
+                            "type": "TutorialText"
+                        }
+                    ],
+                    "name": "TextObejct",
+                    "pos": {
+                        "x": 8.100000381469727,
+                        "y": 0.4000000059604645,
+                        "z": -32.900001525878906
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "extents": [
+                                0.8999999761581421,
+                                2.5999999046325684,
+                                1.0
+                            ],
+                            "offsetX": 0.0,
+                            "offsetY": -200.0,
+                            "scale": 3.799999952316284,
+                            "text": "Fキーで拾う",
+                            "type": "TutorialText"
+                        }
+                    ],
+                    "name": "TextObejct",
+                    "pos": {
+                        "x": 15.75,
+                        "y": 0.5,
+                        "z": -32.900001525878906
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "extents": [
+                                10.199999809265137,
+                                2.5,
+                                3.9000000953674316
+                            ],
+                            "offsetX": 0.0,
+                            "offsetY": -200.0,
+                            "scale": 3.799999952316284,
+                            "text": "出口だ!乗り込んでボタンを押そう!!",
+                            "type": "TutorialText"
+                        }
+                    ],
+                    "name": "TextObejct",
+                    "pos": {
+                        "x": 12.0,
+                        "y": -0.550000011920929,
+                        "z": -42.25
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "extents": [
+                                0.5,
+                                2.5,
+                                0.800000011920929
+                            ],
+                            "offsetX": 0.0,
+                            "offsetY": -200.0,
+                            "scale": 3.799999952316284,
+                            "text": "Fキーでインタラクト",
+                            "type": "TutorialText"
+                        }
+                    ],
+                    "name": "TextObejct",
+                    "pos": {
+                        "x": 10.199999809265137,
+                        "y": -0.30000001192092896,
+                        "z": -47.54999923706055
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                {
+                    "componentOverrides": [
+                        {
+                            "extents": [
+                                2.5,
+                                2.5,
+                                2.5
+                            ],
+                            "offsetX": 363.0,
+                            "offsetY": 181.0,
+                            "scale": 2.4000000953674316,
+                            "text": "ヒューズは回収すれば繰り返し使えるぞ",
+                            "type": "TutorialText"
+                        }
+                    ],
+                    "name": "TextObejct",
+                    "pos": {
+                        "x": 12.0,
+                        "y": -0.05000000074505806,
+                        "z": -38.04999923706055
+                    },
+                    "rot": {
+                        "x": 0.0,
+                        "y": 3.1415927410125732,
+                        "z": 0.0
+                    }
+                }
+            ]
+        }
+    ]
+}

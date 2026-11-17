@@ -61,6 +61,22 @@ void MapManager::LoadMapConfig(const std::string& jsonPath)
                 MapData::PrefabSpawnInfo pData;
                 pData.name = pObj.value("name", "");
                 pData.position = {pObj["pos"]["x"], pObj["pos"]["y"], pObj["pos"]["z"]};
+
+                if (pObj.contains("rot"))
+                {
+                    pData.rotation = {pObj["rot"]["x"], pObj["rot"]["y"], pObj["rot"]["z"]};
+                }
+                else
+                {
+                    pData.rotation = {0.0f, 0.0f, 0.0f}; // 古いセーブデータ用
+                }
+
+                // コンポーネントのプロパティ上書き情報が存在する場合は取得
+                if (pObj.contains("componentOverrides"))
+                {
+                    pData.componentOverrides = pObj["componentOverrides"];
+                }
+
                 data.prefabs.push_back(pData);
             }
         }
@@ -119,6 +135,13 @@ void MapManager::SaveMapConfig(const std::string& jsonPath)
         nlohmann::json pObj;
         pObj["name"] = pInfo.name;
         pObj["pos"] = {{"x", pInfo.position.x}, {"y", pInfo.position.y}, {"z", pInfo.position.z}};
+        pObj["rot"] = {{"x", pInfo.rotation.x}, {"y", pInfo.rotation.y}, {"z", pInfo.rotation.z}};
+
+        if (!pInfo.componentOverrides.empty())
+        {
+            pObj["componentOverrides"] = pInfo.componentOverrides;
+        }
+
         prefabsJson.push_back(pObj);
     }
     mapObj["prefabs"] = prefabsJson;

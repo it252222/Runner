@@ -242,12 +242,11 @@ void EditorUIManager::Update(Game* game)
     ImGui::Separator();
 
     // 現在選択されているオブジェクトの名前を取得
-    std::string currentSelectedName = "";
+    const void* currentSelectedOwner = nullptr;
     // 選択されているオブジェクトがある場合
     if (EditorSelection::GetInstance().GetSelectedObject().has_value())
     {
-        // 名前を取得する
-        currentSelectedName = EditorSelection::GetInstance().GetSelectedObject()->name;
+        currentSelectedOwner = EditorSelection::GetInstance().GetSelectedObject()->componentOwner;
     }
 
     // 選択が有効かどうかを示すフラグ
@@ -284,7 +283,7 @@ void EditorUIManager::Update(Game* game)
                 // 各ノードを一意に識別するためのIDをPush
                 ImGui::PushID(obj);
 
-                bool isSelected = (currentSelectedName == objInfo.name);
+                bool isSelected = (currentSelectedOwner == objInfo.componentOwner);
 
                 // 子要素の有無を確認
                 const auto& children = obj->GetChildren();
@@ -410,14 +409,15 @@ void EditorUIManager::Update(Game* game)
     }
     ImGui::End();
 
-    // インスペクタの作成
+// インスペクタの作成
     ImGui::Begin("Inspector", nullptr, panelFlags);
 
     // 選択されているオブジェクトの名前と状態、位置、向きを保持する変数
     static std::string s_lastSelectedName;
+    static const void* s_lastSelectedOwner = nullptr;
     static bool s_lastIsPlaying = false;
     static float s_editPos[3] = {0.0f, 0.0f, 0.0f};
-    static float s_editRot[3] = {0.0f, 0.0f, 0.0f}; // ★ 向き（回転角：オイラー角）を保持する変数
+    static float s_editRot[3] = {0.0f, 0.0f, 0.0f};
 
     // 選択されているオブジェクトの情報を取得
     const auto& selectedObj = EditorSelection::GetInstance().GetSelectedObject();
@@ -426,8 +426,8 @@ void EditorUIManager::Update(Game* game)
     // 選択されているオブジェクトが存在し、選択が有効な場合の処理
     if (selectedObj.has_value() && isSelectionValid)
     {
-        // 選択が変わったか、再生中から停止中に変わったかを判定
-        bool selectionChanged = (selectedObj->name != s_lastSelectedName);
+        // 実体ポインタで選択変更を判定する
+        bool selectionChanged = (selectedObj->componentOwner != s_lastSelectedOwner);
         bool justStopped = (s_lastIsPlaying && !isPlaying);
 
         // 選択が変わった場合か再生中から停止中に変わった場合
@@ -435,9 +435,19 @@ void EditorUIManager::Update(Game* game)
         {
             // 選択されたオブジェクトの名前と位置、向きを保持する
             s_lastSelectedName = selectedObj->name;
+            s_lastSelectedOwner = selectedObj->componentOwner;
             s_editPos[0] = selectedObj->position.x;
             s_editPos[1] = selectedObj->position.y;
             s_editPos[2] = selectedObj->position.z;
+
+            // オブジェクトが持っている現在の向きをバーの初期値として取得する
+            if (GameObject* go = dynamic_cast<GameObject*>(selectedObj->componentOwner))
+            {
+                auto rot = go->GetRotation();
+                s_editRot[0] = DirectX::XMConvertToDegrees(rot.x);
+                s_editRot[1] = DirectX::XMConvertToDegrees(rot.y);
+                s_editRot[2] = DirectX::XMConvertToDegrees(rot.z);
+            }
         }
 
         // 選択オブジェクトが変わった時だけバッファに名前をコピーするための静的変数
@@ -479,7 +489,11 @@ void EditorUIManager::Update(Game* game)
         // 向きが変更され、再生中でなく、編集可能な場合、setRotationを呼び出す
         if (rotChanged && !isPlaying && canEditRot)
         {
-            selectedObj->setRotation(DirectX::XMFLOAT3(s_editRot[0], s_editRot[1], s_editRot[2]));
+            DirectX::XMFLOAT3 radRot;
+            radRot.x = DirectX::XMConvertToRadians(s_editRot[0]);
+            radRot.y = DirectX::XMConvertToRadians(s_editRot[1]);
+            radRot.z = DirectX::XMConvertToRadians(s_editRot[2]);
+            selectedObj->setRotation(radRot);
         }
 
         // 再生中の場合、編集や保存ができないことを表示

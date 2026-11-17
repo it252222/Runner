@@ -40,15 +40,16 @@ void Title::Initialize(GameContext& context, TextRenderer* textRenderer)
 
     // タイトル画面に表示するメニューボタンの名称リストを構築
     std::vector<std::wstring> btnNames;
-    btnNames.push_back(L"START");
-    btnNames.push_back(L"SETTINGS");
+    btnNames.push_back(L"チュートリアル");
+    btnNames.push_back(L"スタート");
+    btnNames.push_back(L"設定");
 
 #ifdef _DEBUG
     // デバッグビルド時のみステージエディタへのボタンを追加
-    btnNames.push_back(L"EDITOR");
+    btnNames.push_back(L"エディタ");
 #endif
 
-    btnNames.push_back(L"EXIT");
+    btnNames.push_back(L"終了");
 
     // リスト内の各ボタンに対して位置・サイズを計算してボタンインスタンスを生成
     for (int i = 0; i < btnNames.size(); ++i)
@@ -107,14 +108,26 @@ void Title::Update(GameContext& context)
                 // フェードアウト完了時に、どのボタンが押されたかに応じて対応するフラグを立てる
                 std::wstring clickedText = m_buttons[m_clickedIndex].GetText();
 
-                if (clickedText == L"START")
+                if (clickedText == L"チュートリアル")
+                {
+                    m_tutorialClicked = true;
+                }
+                if (clickedText == L"スタート")
+                {
                     m_startClicked = true;
-                if (clickedText == L"SETTINGS")
+                }
+                if (clickedText == L"設定")
+                {
                     m_settingsClicked = true;
-                if (clickedText == L"EDITOR")
+                }
+                if (clickedText == L"エディタ")
+                {
                     m_editClicked = true;
-                if (clickedText == L"EXIT")
+                }
+                if (clickedText == L"終了")
+                {
                     m_exitClicked = true;
+                }
             }
         }
         return;
@@ -126,10 +139,8 @@ void Title::Update(GameContext& context)
 
     // 上方向、下方向、決定キーの押下判定
     bool upPressed = (kb.IsKeyPressed(DirectX::Keyboard::Up) || kb.IsKeyPressed(DirectX::Keyboard::W));
-    bool downPressed =
-        (kb.IsKeyPressed(DirectX::Keyboard::Down) || kb.IsKeyPressed(DirectX::Keyboard::S));
-    bool enterPressed =
-        (kb.IsKeyPressed(DirectX::Keyboard::Enter) || kb.IsKeyPressed(DirectX::Keyboard::Space));
+    bool downPressed = (kb.IsKeyPressed(DirectX::Keyboard::Down) || kb.IsKeyPressed(DirectX::Keyboard::S));
+    bool enterPressed = (kb.IsKeyPressed(DirectX::Keyboard::Enter) || kb.IsKeyPressed(DirectX::Keyboard::Space));
 
     // 上キーが押されたとき、選択インデックスを上に移動
     if (upPressed && !m_prevUp)
@@ -235,7 +246,7 @@ void Title::Update(GameContext& context)
         if (isClickValid)
         {
             // 設定ボタンの場合は直接設定画面UIを開くフラグを立てる
-            if (m_buttons[m_selectedIndex].GetText() == L"SETTINGS")
+            if (m_buttons[m_selectedIndex].GetText() == L"設定")
             {
                 m_settingsClicked = true;
             }

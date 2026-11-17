@@ -4,12 +4,14 @@
 #include "Scene/GameScene/Game/GameManager.h"
 #include "Scene/BaseScene/BaseScene.h"
 #include "Scene/TitleScene/TitleScene.h"
+#include "Scene/TutorialScene/TutorialScene.h"
 #include "Scene/GameScene/GameScene.h"
 #include "Scene/ResultScene/ResulutScene.h"
 #include "Scene/GameOverScene/GameOverScene.h"
 #include "Scene/StageEditor/StageEditorScene.h"
 #include "InputManager.h"
 #include "Scene/GameScene/Game/Component/ItemComponent.h"
+#include "Scene/GameScene/Game/Component/TutorialTextComponent.h"
 
 using namespace DirectX;
 using Microsoft::WRL::ComPtr;
@@ -36,6 +38,7 @@ void GreedyEscape::Initialize(DX::DeviceResources* deviceResources, DX::StepTime
     // シーンの登録
     m_sceneManager.RegisterScene<BaseScene>(SceneId::BaseScene);
     m_sceneManager.RegisterScene<TitleScene>(SceneId::TitleScene);
+    m_sceneManager.RegisterScene<TutorialScene>(SceneId::TutorialScene);
     m_sceneManager.RegisterScene<GamesScene>(SceneId::GamesScene);
     m_sceneManager.RegisterScene<ResulutScene>(SceneId::ResultScene);
     m_sceneManager.RegisterScene<GameOverScene>(SceneId::GameOverScene);
@@ -48,6 +51,7 @@ void GreedyEscape::Initialize(DX::DeviceResources* deviceResources, DX::StepTime
     m_sceneManager.SetFirstScene(SceneId::TitleScene, *m_gameContext);
 
     PrefabManager::GetInstance().RegisterComponent("Item", []() { return std::make_unique<ItemComponent>(); });
+    PrefabManager::GetInstance().RegisterComponent("TutorialText",[]() { return std::make_unique<TutorialTextComponent>(); });
 }
 
 /**

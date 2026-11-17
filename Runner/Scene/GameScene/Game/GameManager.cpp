@@ -19,8 +19,8 @@ using namespace DirectX;
 namespace
 {
     // アイテムドロップ位置のランダム化
-    constexpr int DROP_RANDOM_RESOLUTION = 100; // 乱数の分解能（0〜この値-1を0.0〜1.0へ正規化する）
-    constexpr float DROP_RANDOM_CENTER = 0.5f;  // 0.0〜1.0 を -0.5〜+0.5 へ中心化するための値
+    constexpr int DROP_RANDOM_RESOLUTION = 100; // 乱数の分解能
+    constexpr float DROP_RANDOM_CENTER = 0.5f;  // 中心化するための値
 
     // テキスト色
     const DirectX::SimpleMath::Color POPUP_TEXT_COLOR(1.f, 1.f, 1.f, 1.f);
@@ -52,11 +52,16 @@ GameManager::~GameManager()
 
 /**
  * @brief ゲームマネージャーの初期化処理
- * 
+ *
  * @param gameContext ゲーム全体の共有データを保持するゲームコンテキスト
+ * @param mapConfigPath 読み込むマップ設定ファイルのパス
+ * @param isTutorial チュートリアルモードかどうか
  */
-void GameManager::Initialize(GameContext& gameContext)
+void GameManager::Initialize(GameContext& gameContext, const std::string& mapConfigPath, bool isTutorial)
 {
+    m_currentMapPath = mapConfigPath;
+    m_isTutorialMode = isTutorial;
+
     // 必要なコンポーネントのシステムへの登録と、プレハブの読み込みを行う
     GameInitializer::RegisterComponentsAndLoadPrefabs();
 
@@ -64,7 +69,7 @@ void GameManager::Initialize(GameContext& gameContext)
     s_carriedItems.clear();
 
     // マップ設定をJSONからロード
-    MapManager::GetInstance().LoadMapConfig(MAP_CONFIG_PATH);
+    MapManager::GetInstance().LoadMapConfig(m_currentMapPath);
 
     if (!MapManager::GetInstance().HasMapData())
         return; // マップデータが存在しない場合は初期化を中断
@@ -74,7 +79,7 @@ void GameManager::Initialize(GameContext& gameContext)
     // ステージ環境の構築
     // CSVから壁などの情報を読み込み、ステージモデルを初期化
     m_stage = std::make_unique<Stage>();
-    m_stage->Initialize(gameContext, currentMap.csvPaths);
+    m_stage->Initialize(gameContext, currentMap.csvPaths, !m_isTutorialMode);
 
     // 床の初期化
     m_floor = std::make_unique<Floor>();
@@ -115,6 +120,26 @@ void GameManager::Initialize(GameContext& gameContext)
     {
         if (auto prefab = PrefabManager::GetInstance().Instantiate(gameContext, pInfo.name, pInfo.position))
         {
+            prefab->SetRotation(DirectX::SimpleMath::Vector3(pInfo.rotation.x, pInfo.rotation.y, pInfo.rotation.z));
+
+            // コンポーネントのデータがあれば適用する
+            if (!pInfo.componentOverrides.empty() && pInfo.componentOverrides.is_array())
+            {
+                for (const auto& compData : pInfo.componentOverrides)
+                {
+                    std::string typeName = compData.value("type", "");
+                    // 対象のコンポーネントを探して、LoadFromJson を呼び出す
+                    for (auto& comp : prefab->GetAllComponents())
+                    {
+                        if (comp->GetTypeName() == typeName)
+                        {
+                            comp->LoadFromJson(compData);
+                            break;
+                        }
+                    }
+                }
+            }
+
             m_stage->m_dynamicObjects.push_back(std::move(prefab));
         }
     }
@@ -127,7 +152,7 @@ void GameManager::Initialize(GameContext& gameContext)
     m_textRenderer = std::make_unique<TextRenderer>();
     m_textRenderer->Initialize(gameContext.deviceResources.GetD3DDevice(), FONT_PATH);
 
-    // フェード効果などの単色描画に使用する1x1ピクセルの白色テクスチャを生成
+    // フェード効果などの単色描画に使用するテクスチャを生成
     D3D11_TEXTURE2D_DESC desc = {};
     desc.Width = 1;
     desc.Height = 1;
@@ -157,13 +182,19 @@ void GameManager::Initialize(GameContext& gameContext)
 
 /**
  * @brief 毎フレームの更新処理
- * 
+ *
  * @param gameContext ゲームコンテキスト
  */
 void GameManager::Update(GameContext& gameContext)
 {
     m_currentGameContext = &gameContext;
     float dt = static_cast<float>(gameContext.timer.GetElapsedSeconds());
+
+    // エディタやポーズ中なら、キャラクター類などのメインゲームロジックは更新しない
+    if (!EngineRenderState::GetInstance().IsPlaying() || m_isPaused)
+    {
+        return;
+    }
 
     // 動的オブジェクトのロジックを更新
     if (m_stage)
@@ -172,12 +203,6 @@ void GameManager::Update(GameContext& gameContext)
         {
             obj->Update(dt, m_stage.get());
         }
-    }
-
-    // エディタやポーズ中なら、キャラクター類などのメインゲームロジックは更新しない
-    if (!EngineRenderState::GetInstance().IsPlaying() || m_isPaused)
-    {
-        return;
     }
 
     auto state = DirectX::Keyboard::Get().GetState();
@@ -312,7 +337,7 @@ void GameManager::Update(GameContext& gameContext)
 
 /**
  * @brief 毎フレームの描画処理
- * 
+ *
  * @param gameContext ゲームコンテキスト
  */
 void GameManager::Render(GameContext& gameContext)
@@ -475,6 +500,31 @@ void GameManager::Render(GameContext& gameContext)
                                          TextAlignment::Center, POPUP_TEXT_SCALE);
     }
 
+    // チュートリアルテキストの収集と描画
+    if (m_stage && m_player && !m_isSettingsOpen)
+    {
+        std::vector<TutorialTextComponent*> activeTutorialTexts;
+        DirectX::SimpleMath::Vector3 playerPos = m_player->GetPosition();
+
+        for (const auto& obj : m_stage->m_dynamicObjects)
+        {
+            if (auto* textComp = obj->GetComponent<TutorialTextComponent>())
+            {
+                float dx = std::abs(obj->GetPosition().x - playerPos.x);
+                float dy = std::abs(obj->GetPosition().y - playerPos.y);
+                float dz = std::abs(obj->GetPosition().z - playerPos.z);
+
+                DirectX::SimpleMath::Vector3 extents = textComp->GetTriggerExtents();
+                if (dx <= extents.x && dy <= extents.y && dz <= extents.z)
+                {
+                    activeTutorialTexts.push_back(textComp);
+                }
+            }
+        }
+
+        m_uiManager->RenderTutorialTexts(gameContext, m_textRenderer.get(), activeTutorialTexts);
+    }
+
     // 画面フェード処理
     float fadeAlpha = m_stage->GetElevator() ? m_stage->GetElevator()->GetFadeAlpha() : 0.0f;
     if (fadeAlpha > 0.0f)
@@ -489,13 +539,13 @@ void GameManager::Render(GameContext& gameContext)
 
 /**
  * @brief レイキャストによるオブジェクト検出処理
- * 
+ *
  * @param origin レイの始点
  * @param dir レイの方向
  * @param outDist 最も近いヒット地点までの距離
  * @param outName ヒットしたオブジェクトの名前
  * @param outPos ヒットしたオブジェクトの位置
- * 
+ *
  * @return 何かにヒットした場合は true
  */
 bool GameManager::Raycast(const DirectX::XMFLOAT3& origin, const DirectX::XMFLOAT3& dir, float& outDist,
@@ -589,7 +639,7 @@ void GameManager::SpawnPrefabInScene(const std::string& prefabName)
     DirectX::XMFLOAT3 spawnPos = {0.0f, 0.0f, 0.0f};
     float playerYaw = 0.0f;
 
-    // プレイヤーの視線を基準に、目の前にスポーン位置を計算
+    // プレイヤーの視線を基準に、目の上にスポーン位置を計算
     if (m_player)
     {
         spawnPos = m_player->GetPosition();
@@ -715,7 +765,7 @@ void GameManager::SaveCurrentPlayerStart()
 
 /**
  * @brief 指定した敵の現在位置を開始位置として保存
- * 
+ *
  * @param index 敵のインデックス
  */
 void GameManager::SaveEnemyStart(size_t index)
@@ -741,8 +791,28 @@ void GameManager::SaveMapConfig()
             MapData::PrefabSpawnInfo prefabInfo;
             // プレハブ名が空ならオブジェクト名を代用する
             prefabInfo.name = obj->GetPrefabName().empty() ? obj->GetName() : obj->GetPrefabName();
+
+            // オブジェクトの位置情報を保存
             auto pos = obj->GetPosition();
             prefabInfo.position = {pos.x, pos.y, pos.z};
+
+            // オブジェクトの回転情報も保存
+            auto rot = obj->GetRotation();
+            prefabInfo.rotation = {rot.x, rot.y, rot.z};
+
+            // オブジェクトが持つコンポーネントの設定をシリアライズして保存する
+            nlohmann::json comps = nlohmann::json::array();
+            for (const auto& comp : obj->GetAllComponents())
+            {
+                nlohmann::json cJson = comp->SaveToJson();
+                if (!cJson.empty())
+                {
+                    comps.push_back(cJson);
+                }
+            }
+            prefabInfo.componentOverrides = comps;
+
+            // すべての情報を詰めてからリストに追加
             prefabs.push_back(prefabInfo);
         }
         MapManager::GetInstance().UpdatePrefabs(prefabs);
@@ -754,5 +824,5 @@ void GameManager::SaveMapConfig()
         MapManager::GetInstance().UpdateEnemyStart(i, m_enemies[i]->GetPosition());
 
     // JSONへ実データを書き出す
-    MapManager::GetInstance().SaveMapConfig(MAP_CONFIG_PATH);
+    MapManager::GetInstance().SaveMapConfig(m_currentMapPath);
 }

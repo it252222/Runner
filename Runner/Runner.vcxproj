@@ -245,6 +245,7 @@
     <ClInclude Include="Scene\TitleScene\Button.h" />
     <ClInclude Include="Scene\TitleScene\Title.h" />
     <ClInclude Include="Scene\TitleScene\TitleScene.h" />
+    <ClInclude Include="Scene\TutorialScene\TutorialScene.h" />
     <ClInclude Include="SettingsUI.h" />
     <ClInclude Include="TextRenderer.h" />
     <ClInclude Include="GameSettings.h" />
@@ -305,6 +306,7 @@
     <ClCompile Include="Scene\TitleScene\Button.cpp" />
     <ClCompile Include="Scene\TitleScene\Title.cpp" />
     <ClCompile Include="Scene\TitleScene\TitleScene.cpp" />
+    <ClCompile Include="Scene\TutorialScene\TutorialScene.cpp" />
     <ClCompile Include="SettingsUI.cpp" />
     <ClCompile Include="TextRenderer.cpp" />
   </ItemGroup>

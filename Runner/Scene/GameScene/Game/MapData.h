@@ -2,6 +2,7 @@
 #include <string>
 #include <vector>
 #include <DirectXMath.h>
+#include <nlohmann/json.hpp>
 
 /**
  * @brief 敵の初期配置および巡回情報を保持する構造体
@@ -28,6 +29,8 @@ struct MapData
     {
         std::string name = "";                           // プレハブ名称
         DirectX::XMFLOAT3 position = {0.0f, 0.0f, 0.0f}; // 配置座標
+        DirectX::XMFLOAT3 rotation = {0.0f, 0.0f, 0.0f}; // 配置回転
+        nlohmann::json componentOverrides;               // コンポーネントのプロパティ上書き情報
     };
     std::vector<PrefabSpawnInfo> prefabs; // プレハブ配置リスト
 };

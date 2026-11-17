@@ -3,6 +3,7 @@
 #include <vector>
 #include <string>
 #include <DirectXMath.h>
+#include <SpriteBatch.h>
 #include "GameContext.h"
 #include "Stage/Stage.h"
 #include "Stage/Floor.h"
@@ -13,7 +14,6 @@
 #include "Stage/ReflectionMap.h"
 #include "../GameEngine/Engine/System/PrefabManager.h"
 #include "TextRenderer.h"
-#include <SpriteBatch.h>
 #include "../../../SettingsUI.h"
 #include "../GameEngine/EditorSelection.h"
 
@@ -38,7 +38,7 @@ private:
     static constexpr const wchar_t* FONT_PATH = L"Resources/font/Lubrifont_18.spritefont"; // UI用フォント
 
     // カメラ
-    static constexpr float CAMERA_FOV_DEGREES = 45.0f; // 通常カメラの視野角（度）
+    static constexpr float CAMERA_FOV_DEGREES = 70.0f; // 通常カメラの視野角
     static constexpr float CAMERA_NEAR_Z = 0.1f;       // 通常カメラのニアクリップ
     static constexpr float CAMERA_FAR_Z = 100.0f;      // 通常カメラのファークリップ
 
@@ -47,14 +47,14 @@ private:
     static constexpr float EDITOR_LIGHT_RANGE = 1000.0f;      // エディタカメラ使用時のライト範囲
     static constexpr float ENEMY_LIGHT_HEIGHT_OFFSET = 1.2f;  // 敵のライトを置く高さ（足元から）
     static constexpr float TORCH_LIGHT_INTENSITY = 1.0f;      // プレイヤーの懐中電灯の強さ
-    static constexpr int DRIP_MAP_SLOT = 4;                   // 壁シェーダーの水滴マスク用テクスチャスロット(t4)
+    static constexpr int DRIP_MAP_SLOT = 4;                   // 壁シェーダーの水滴マスク用テクスチャスロット
 
     // 敵との判定・描画範囲
     static constexpr float ENEMY_CATCH_DISTANCE = 2.0f;   // 敵がプレイヤーを捕まえる距離
     static constexpr float ENEMY_PICK_RADIUS = 1.0f;      // 敵をレイキャストで選択する際の球の半径
     static constexpr int ACTIVE_FLOOR_RANGE = 1;          // 更新・描画対象とする階層差の上限
     static constexpr float ENEMY_RENDER_DISTANCE = 40.0f; // 敵を描画する最大距離
-    static constexpr float BEHIND_CAMERA_CULL_Z = -2.0f;  // ビュー空間Zがこの値未満（カメラの後方）なら描画しない
+    static constexpr float BEHIND_CAMERA_CULL_Z = -2.0f;  // ビュー空間Zがこの値未満なら描画しない
 
     // エレベーター
     static constexpr float ESCAPE_FADE_THRESHOLD = 1.0f; // フェードがこの値以上になったら脱出成功とする
@@ -75,9 +75,12 @@ public:
     GameManager();
     ~GameManager();
 
-    void Initialize(GameContext& gameContext); // ステージ・プレイヤー・UI等の初期化
-    void Update(GameContext& gameContext);     // 毎フレームの更新
-    void Render(GameContext& gameContext);     // 毎フレームの描画
+    // ステージ・プレイヤー・UI等の初期化
+    void Initialize(GameContext& gameContext, const std::string& mapConfigPath = MAP_CONFIG_PATH,
+                    bool isTutorial = false);
+
+    void Update(GameContext& gameContext); // 毎フレームの更新
+    void Render(GameContext& gameContext); // 毎フレームの描画
 
     // ポーズ状態の設定
     inline void SetPaused(bool paused)
@@ -121,6 +124,12 @@ public:
     static std::vector<std::shared_ptr<Item>> s_carriedItems; // 持ち帰りアイテムリスト
     void PrepareResultData();                                 // リザルト画面へ渡すデータを準備
 
+    // プレイヤーへのアクセサ（チュートリアル等で使用）
+    Player* GetPlayer() const
+    {
+        return m_player.get();
+    }
+
 private:
     std::unique_ptr<Stage> m_stage;                 // ステージ管理
     std::unique_ptr<Floor> m_floor;                 // 床管理
@@ -155,6 +164,10 @@ private:
     DirectX::XMFLOAT3 m_overridePos = {0, 0, 0};                    // オーバーライドカメラ位置
 
     GameContext* m_currentGameContext = nullptr; // 現在のゲームコンテキスト
+
+    // 現在読み込んでいるマップ設定のパスとチュートリアルモード判定
+    std::string m_currentMapPath = MAP_CONFIG_PATH;
+    bool m_isTutorialMode = false;
 
     void SaveCurrentPlayerStart();     // プレイヤーの開始位置を保存
     void SaveEnemyStart(size_t index); // 敵の開始位置を保存

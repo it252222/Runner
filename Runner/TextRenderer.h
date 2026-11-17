@@ -36,6 +36,11 @@ public:
                     DirectX::SimpleMath::Color color = DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f),
                     TextAlignment alignment = TextAlignment::Left, float scale = 1.0f);
 
+    // 座標指定での描画(std::string)
+    void DrawString(DirectX::SpriteBatch* spriteBatch, const std::string& utf8Text, DirectX::SimpleMath::Vector2 position,
+                    DirectX::SimpleMath::Color color = DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f),
+                    TextAlignment alignment = TextAlignment::Left, float scale = 1.0f);
+
     // フォーマット指定子を利用した描画
     void DrawFormatString(DirectX::SpriteBatch* spriteBatch, DirectX::SimpleMath::Vector2 position,
                           DirectX::SimpleMath::Color color, TextAlignment alignment, float scale, const wchar_t* format, ...);

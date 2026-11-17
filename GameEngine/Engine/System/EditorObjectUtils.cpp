@@ -48,6 +48,11 @@ namespace EditorObjectUtils
             {
                 objPtr->SetPosition(DirectX::SimpleMath::Vector3(pos.x, pos.y, pos.z));
             };
+            // UIのインスペクタから回転が変更されたときのコールバック
+            info.setRotation = [objPtr](const DirectX::XMFLOAT3& rot)
+            { 
+                    objPtr->SetRotation(DirectX::SimpleMath::Vector3(rot.x, rot.y, rot.z));
+            };
 
             // コンポーネントを所有するオブジェクトのポインタを保持
             info.componentOwner = objPtr;
@@ -191,6 +196,10 @@ namespace EditorObjectUtils
         // 位置変更時のコールバック
         info.setPosition = [objPtr](const DirectX::XMFLOAT3& pos)
         { objPtr->SetPosition(DirectX::SimpleMath::Vector3(pos.x, pos.y, pos.z)); };
+
+        // 回転変更時のコールバック
+        info.setRotation = [objPtr](const DirectX::XMFLOAT3& rot)
+        { objPtr->SetRotation(DirectX::SimpleMath::Vector3(rot.x, rot.y, rot.z)); };
 
         info.componentOwner = objPtr;
 

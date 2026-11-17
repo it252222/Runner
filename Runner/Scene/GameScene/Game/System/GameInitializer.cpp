@@ -2,8 +2,6 @@
 #include "GameInitializer.h"
 #include <filesystem>
 #include "../GameEngine/Engine/System/PrefabManager.h"
-#include "../GameEngine/Engine/Component/SphereColliderComponent.h"
-#include "../GameEngine/Engine/Component/BoxColliderComponent.h"
 #include "../GameComponents.h"
 
 /**
@@ -22,6 +20,8 @@ void GameInitializer::RegisterComponentsAndLoadPrefabs()
                                                    []() { return std::make_unique<MeshRendererComponent>(); });
     PrefabManager::GetInstance().RegisterComponent("Door", []() { return std::make_unique<DoorComponent>(); });
     PrefabManager::GetInstance().RegisterComponent("Light", []() { return std::make_unique<LightComponent>(); });
+    PrefabManager::GetInstance().RegisterComponent("Item", []() { return std::make_unique<ItemComponent>(); });
+    PrefabManager::GetInstance().RegisterComponent("Area Text", []() { return std::make_unique<TutorialTextComponent>(); });
 
     // Prefab用JSONデータの読み込み
     namespace fs = std::filesystem;

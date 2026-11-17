@@ -195,7 +195,14 @@ void UIManager::RenderTutorialTexts(GameContext& context, TextRenderer* textRend
     for (const auto* tutorialComp : activeTexts)
     {
         // wchar_t への変換
-        std::wstring wText(tutorialComp->GetText().begin(), tutorialComp->GetText().end());
+        std::string utf8_str = tutorialComp->GetText();
+        std::wstring wText;
+        if (!utf8_str.empty())
+        {
+            int size_needed = MultiByteToWideChar(CP_UTF8, 0, &utf8_str[0], (int)utf8_str.size(), NULL, 0);
+            wText.resize(size_needed);
+            MultiByteToWideChar(CP_UTF8, 0, &utf8_str[0], (int)utf8_str.size(), &wText[0], size_needed);
+        }
 
         // オフセット位置の計算
         DirectX::SimpleMath::Vector2 pos;

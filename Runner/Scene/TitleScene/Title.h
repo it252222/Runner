@@ -10,7 +10,7 @@
 class Title
 {
 private:
-    // --- UIレイアウト・アニメーション定数 ---
+    // UIレイアウト・アニメーション定数
     static constexpr int BUTTON_WIDTH = 300;   // ボタン幅
     static constexpr int BUTTON_HEIGHT = 60;   // ボタン高さ
     static constexpr int BUTTON_MARGIN_Y = 20; // ボタン縦マージン
@@ -66,6 +66,10 @@ public:
     void Update(GameContext& context);
     void Render(GameContext& context, TextRenderer* textRenderer, TextRenderer* titleTextRenderer);
 
+    bool IsTutorialClicked() const
+    {
+        return m_tutorialClicked;
+    }
     bool IsStartClicked() const
     {
         return m_startClicked;
@@ -94,6 +98,7 @@ private:
     std::vector<Button> m_buttons; // ボタンリスト
     int m_selectedIndex = 0;       // 選択中インデックス
 
+    bool m_tutorialClicked = false; // チュートリアルクリックフラグ
     bool m_startClicked = false;    // スタートクリックフラグ
     bool m_settingsClicked = false; // 設定クリックフラグ
     bool m_editClicked = false;     // エディタクリックフラグ

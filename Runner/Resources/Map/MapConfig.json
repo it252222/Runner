@@ -1,4 +1,4 @@
-{
+﻿{
     "maps": [
         {
             "csvPaths": [
@@ -39,7 +39,7 @@
                 "y": 0.0,
                 "z": -4.0
             },
-            "playerStartYaw": 0.0,
+            "playerStartYaw": 180,
             "prefabs": [
                 {
                     "name": "GlobalLight",

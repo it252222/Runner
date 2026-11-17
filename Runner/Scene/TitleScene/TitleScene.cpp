@@ -1,12 +1,4 @@
-﻿//--------------------------------------------------------------------------------------
-// File: TitleScene.cpp
-//
-// 新規シーン作成時の元にするファイル
-//
-// Date: 2026.4.13
-// Author: Hideyasu Imase
-//--------------------------------------------------------------------------------------
-#include "pch.h"
+﻿#include "pch.h"
 #include "TitleScene.h"
 #include "TextRenderer.h"
 #include "../GameEngine/Engine/System/ResourceManager.h"
@@ -16,7 +8,8 @@
 using namespace DirectX;
 
 /**
- * @brief シーンの更新処理を行います。
+ * @brief シーンの更新処理を行う
+ * 
  * @param sceneController シーン切り替え用コントローラー
  * @param gameContext ゲーム全体の共有データ
  */
@@ -53,7 +46,11 @@ void TitleScene::Update(Imase::ISceneController<SceneId>& sceneController, GameC
 
     if (!m_isLoading)
     {
-        if (m_title.IsStartClicked())
+        if (m_title.IsTutorialClicked())
+        {
+            sceneController.RequestSwitch(SceneId::TutorialScene);
+        }
+        else if (m_title.IsStartClicked())
         {
             sceneController.RequestSwitch(SceneId::GamesScene);
         }
@@ -79,7 +76,8 @@ void TitleScene::Update(Imase::ISceneController<SceneId>& sceneController, GameC
 }
 
 /**
- * @brief シーンの描画処理を行います。
+ * @brief シーンの描画処理を行う
+ * 
  * @param gameContext ゲーム全体の共有データ
  */
 void TitleScene::Render(GameContext& gameContext)
@@ -101,7 +99,8 @@ void TitleScene::Render(GameContext& gameContext)
 }
 
 /**
- * @brief シーン切り替え時（開始時）に呼び出される初期化関数です。
+ * @brief シーン切り替え時に呼び出される初期化関数
+ * 
  * @param gameContext ゲーム全体の共有データ
  */
 void TitleScene::OnEnter(GameContext& gameContext)
@@ -110,8 +109,7 @@ void TitleScene::OnEnter(GameContext& gameContext)
     m_titleTextRenderer = std::make_unique<TextRenderer>();
 
     m_textRenderer->Initialize(gameContext.deviceResources.GetD3DDevice(), L"Resources/font/Lubrifont_18.spritefont");
-    m_titleTextRenderer->Initialize(gameContext.deviceResources.GetD3DDevice(),
-                                    L"Resources/font/Lubrifont_54.spritefont");
+    m_titleTextRenderer->Initialize(gameContext.deviceResources.GetD3DDevice(), L"Resources/font/Lubrifont_54.spritefont");
 
     m_title.Initialize(gameContext, m_textRenderer.get());
 

@@ -41,8 +41,10 @@ public:
     std::vector<EditorSceneInfo> GetEditorScenes() const override
     {
         return {{"Title", static_cast<int>(SceneId::TitleScene)},
+                {"Tutorial", static_cast<int>(SceneId::TutorialScene)},
                 {"Game", static_cast<int>(SceneId::GamesScene)},
-                {"Result", static_cast<int>(SceneId::ResultScene)}};
+                {"Result", static_cast<int>(SceneId::ResultScene)}, 
+        };
     }
 
     void ChangeScene(int sceneId) override

@@ -19,8 +19,8 @@ namespace
 {
     // 描画カリング用の定数
     constexpr float CULL_DISTANCE_SQ = 40.0f * 40.0f; // カメラからの直線距離の二乗によるカリング閾値
-    constexpr float CULL_Z_OFFSET = -4.0f;            // カメラ背面判定用のZ座標閾値（壁や床用）
-    constexpr float OBJ_CULL_Z_OFFSET = -2.0f;        // カメラ背面判定用のZ座標閾値（オブジェクト用）
+    constexpr float CULL_Z_OFFSET = -4.0f;            // カメラ背面判定用のZ座標閾値
+    constexpr float OBJ_CULL_Z_OFFSET = -2.0f;        // カメラ背面判定用のZ座標閾値
     constexpr int ACTIVE_FLOOR_RANGE = 2;             // プレイヤーの現在階層から描画する階層の範囲
 
     // 衝突判定用の定数
@@ -41,11 +41,12 @@ Stage::Stage()
 
 /**
  * @brief CSVファイルからマップデータを読み込み、ステージの3Dグリッドとコライダーを構築し、アイテムを配置する
- * 
+ *
  * @param context ゲーム全体の共有データ
  * @param csvPaths 読み込むマップデータのCSVファイルパスのリスト
+ * @param enableProcedural 自動生成を行うかどうか
  */
-void Stage::Initialize(GameContext& context, const std::vector<std::string>& csvPaths)
+void Stage::Initialize(GameContext& context, const std::vector<std::string>& csvPaths, bool enableProcedural)
 {
     auto device = context.deviceResources.GetD3DDevice();
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
@@ -259,12 +260,16 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
 
     m_dynamicObjects.clear();
 
-    std::set<std::tuple<int, int, int>> occupiedCells;
+    // 自動生成が有効な場合のみ、扉や棚・アイテムを自動生成する
+    if (enableProcedural)
+    {
+        std::set<std::tuple<int, int, int>> occupiedCells;
 
-    // 先に扉を生成し、位置を占有登録する
-    GenerateDoors(context, occupiedCells);
-    // その後、扉と被らないように棚とアイテムを生成する
-    GenerateShelvesAndItems(context, occupiedCells);
+        // 先に扉を生成し、位置を占有登録する
+        GenerateDoors(context, occupiedCells);
+        // その後、扉と被らないように棚とアイテムを生成する
+        GenerateShelvesAndItems(context, occupiedCells);
+    }
 }
 
 /**
