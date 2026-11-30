@@ -14,7 +14,7 @@ InputManager::InputManager()
 
     // デフォルトのアクション設定
     BindAction("Jump", Keyboard::Space, GamepadButton::A);
-    BindAction("Interact", Keyboard::F, GamepadButton::X);
+    BindAction("Interact", Keyboard::F, GamepadButton::X, 0);
     BindAction("Dash", Keyboard::LeftShift, GamepadButton::LeftShoulder);
     BindAction("Inventory", Keyboard::Tab, GamepadButton::Y);
     BindAction("CameraToggle", Keyboard::F5, GamepadButton::RightStick);
@@ -32,6 +32,7 @@ InputManager::InputManager()
  */
 void InputManager::Initialize(HWND window)
 {
+    // マウスのウィンドウ関連付け
     if (m_mouse)
     {
         m_mouse->SetWindow(window);
@@ -101,6 +102,7 @@ DirectX::Mouse::State InputManager::GetMouseState() const
  */
 bool InputManager::IsMouseButtonDown(MouseButton button) const
 {
+    // マウスボタンの状態をトラッカーで判定
     switch (button)
     {
         case MouseButton::Left:
@@ -126,6 +128,7 @@ bool InputManager::IsMouseButtonDown(MouseButton button) const
  */
 bool InputManager::IsMouseButtonUp(MouseButton button) const
 {
+    // マウスボタンの状態をトラッカーで判定
     switch (button)
     {
         case MouseButton::Left:
@@ -151,6 +154,7 @@ bool InputManager::IsMouseButtonUp(MouseButton button) const
  */
 bool InputManager::IsMouseButtonHeld(MouseButton button) const
 {
+    // マウスボタンの状態を現在の状態で判定
     switch (button)
     {
         case MouseButton::Left:
@@ -176,9 +180,11 @@ bool InputManager::IsMouseButtonHeld(MouseButton button) const
  */
 bool InputManager::IsGamePadButtonHeld(GamepadButton button) const
 {
+    // ゲームパッドが接続されていない場合はfalseを返す
     if (!m_gamePadState.IsConnected())
         return false;
 
+    // ゲームパッドボタンの状態を現在の状態で判定
     switch (button)
     {
         case GamepadButton::A:
@@ -223,10 +229,12 @@ bool InputManager::IsGamePadButtonHeld(GamepadButton button) const
  */
 bool InputManager::IsGamePadButtonDown(GamepadButton button) const
 {
+    // ゲームパッドが接続されていない場合はfalseを返す
     if (!m_gamePadState.IsConnected())
         return false;
     auto targetState = GamePad::ButtonStateTracker::PRESSED;
 
+    // ゲームパッドボタンの状態をトラッカーで判定
     switch (button)
     {
         case GamepadButton::A:
@@ -270,10 +278,12 @@ bool InputManager::IsGamePadButtonDown(GamepadButton button) const
  */
 bool InputManager::IsGamePadButtonUp(GamepadButton button) const
 {
+    // ゲームパッドが接続されていない場合はfalseを返す
     if (!m_gamePadState.IsConnected())
         return false;
     auto targetState = GamePad::ButtonStateTracker::RELEASED;
 
+    // ゲームパッドボタンの状態をトラッカーで判定
     switch (button)
     {
         case GamepadButton::A:
@@ -319,6 +329,7 @@ bool InputManager::IsGamePadButtonUp(GamepadButton button) const
  */
 void InputManager::BindAction(const std::string& actionName, Keyboard::Keys key, GamepadButton padBtn, int mouseBtn)
 {
+    // アクションバインディングを作成してマップに追加
     ActionBinding binding;
     binding.key = key;
     binding.padButton = padBtn;
@@ -337,6 +348,7 @@ void InputManager::BindAction(const std::string& actionName, Keyboard::Keys key,
 void InputManager::BindAxis(const std::string& axisName, Keyboard::Keys posKey, Keyboard::Keys negKey,
                             GamepadAxis padAxis)
 {
+    // 軸バインディングを作成してマップに追加
     AxisBinding binding;
     binding.positiveKey = posKey;
     binding.negativeKey = negKey;
@@ -353,18 +365,26 @@ void InputManager::BindAxis(const std::string& axisName, Keyboard::Keys posKey, 
  */
 bool InputManager::GetAction(const std::string& actionName) const
 {
+    // アクションが存在するかを確認
     auto it = m_actions.find(actionName);
     if (it == m_actions.end())
         return false;
 
+    // アクションにバインドされたキー、マウスボタン、ゲームパッドボタンの状態を確認
     const auto& b = it->second;
     bool isPressed = false;
     if (b.key != Keyboard::None)
+    {
         isPressed |= m_keyboardState.IsKeyDown(b.key);
+    }
     if (b.mouseButton != -1)
+    {
         isPressed |= IsMouseButtonHeld(static_cast<MouseButton>(b.mouseButton));
+    }
     if (b.padButton != GamepadButton::None)
+    {
         isPressed |= IsGamePadButtonHeld(b.padButton);
+    }
 
     return isPressed;
 }
@@ -378,18 +398,26 @@ bool InputManager::GetAction(const std::string& actionName) const
  */
 bool InputManager::GetActionDown(const std::string& actionName) const
 {
+    // アクションが存在するかを確認
     auto it = m_actions.find(actionName);
     if (it == m_actions.end())
         return false;
 
+    // アクションにバインドされたキー、マウスボタン、ゲームパッドボタンの状態を確認
     const auto& b = it->second;
     bool isDown = false;
     if (b.key != Keyboard::None)
+    {
         isDown |= m_keyboardTracker.IsKeyPressed(b.key);
+    }
     if (b.mouseButton != -1)
+    {
         isDown |= IsMouseButtonDown(static_cast<MouseButton>(b.mouseButton));
+    }
     if (b.padButton != GamepadButton::None)
+    {
         isDown |= IsGamePadButtonDown(b.padButton);
+    }
 
     return isDown;
 }
@@ -403,18 +431,26 @@ bool InputManager::GetActionDown(const std::string& actionName) const
  */
 bool InputManager::GetActionUp(const std::string& actionName) const
 {
+    // アクションが存在するかを確認
     auto it = m_actions.find(actionName);
     if (it == m_actions.end())
         return false;
 
+    // アクションにバインドされたキー、マウスボタン、ゲームパッドボタンの状態を確認
     const auto& b = it->second;
     bool isUp = false;
     if (b.key != Keyboard::None)
+    {
         isUp |= m_keyboardTracker.IsKeyReleased(b.key);
+    }
     if (b.mouseButton != -1)
+    {
         isUp |= IsMouseButtonUp(static_cast<MouseButton>(b.mouseButton));
+    }
     if (b.padButton != GamepadButton::None)
+    {
         isUp |= IsGamePadButtonUp(b.padButton);
+    }
 
     return isUp;
 }
@@ -428,22 +464,29 @@ bool InputManager::GetActionUp(const std::string& actionName) const
  */
 float InputManager::GetAxis(const std::string& axisName) const
 {
+    // 軸が存在するかを確認
     auto it = m_axes.find(axisName);
     if (it == m_axes.end())
         return 0.0f;
 
+    // バインディングを取得
     const auto& b = it->second;
     float value = 0.0f;
 
     // キーボード入力
     if (b.positiveKey != Keyboard::None && m_keyboardState.IsKeyDown(b.positiveKey))
+    {
         value += 1.0f;
+    }
     if (b.negativeKey != Keyboard::None && m_keyboardState.IsKeyDown(b.negativeKey))
+    {
         value -= 1.0f;
+    }
 
     // ゲームパッド入力
     if (m_gamePadState.IsConnected())
     {
+        // ゲームパッドの軸値を取得
         float padValue = 0.0f;
         switch (b.padAxis)
         {
@@ -468,7 +511,7 @@ float InputManager::GetAxis(const std::string& axisName) const
             default:
                 break;
         }
-
+        // ゲームパッドの軸値がキーボード入力よりも大きい場合はゲームパッドの値を優先
         if (std::abs(padValue) > std::abs(value))
         {
             value = padValue;

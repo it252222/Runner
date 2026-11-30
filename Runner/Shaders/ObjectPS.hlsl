@@ -67,5 +67,14 @@ float4 PS(VS_OUTPUT input) : SV_TARGET
     }
     
     float3 finalColor = ambient + globalLight + specularLight_global + totalDiffuseLocal + totalSpecularLocal;
+
+    // フォグの適用
+    if (g_FogEnabled != 0)
+    {
+        float camDist = length(g_CameraPos - input.wPos);
+        float fogFactor = saturate((camDist - g_FogStart) / max(0.0001f, g_FogEnd - g_FogStart));
+        finalColor = lerp(saturate(finalColor), g_FogColor, fogFactor);
+    }
+
     return float4(saturate(finalColor), color.a);
 }

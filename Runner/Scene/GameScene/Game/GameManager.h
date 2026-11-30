@@ -143,8 +143,6 @@ private:
     bool m_isPlayerEscaped; // プレイヤー脱出フラグ
 
     bool m_showHitboxes = false; // ヒットボックス表示フラグ
-    bool m_prevF3 = false;       // 前フレームF3キー状態
-    bool m_prevF = false;        // 前フレームFキー状態
 
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_whiteTexture; // 白テクスチャ
     std::unique_ptr<DirectX::SpriteBatch> m_spriteBatch;             // スプライトバッチ

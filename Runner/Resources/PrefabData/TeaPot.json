@@ -1,0 +1,43 @@
+{
+    "children": [],
+    "components": [
+        {
+            "modelPath": "Resources/Models/Utah_Teapot.sdkmesh",
+            "scale": [
+                0.15000000596046448,
+                -0.15000000596046448,
+                0.15000000596046448
+            ],
+            "texturePath": "",
+            "type": "Mesh Renderer"
+        },
+        {
+            "itemName": "Utah Teapot",
+            "type": "Item"
+        },
+        {
+            "type": "RigidBody"
+        },
+        {
+            "enabled": true,
+            "offset": [
+                0.0,
+                0.2199999988079071,
+                0.0
+            ],
+            "radius": 0.5799999833106995,
+            "type": "Sphere Collider"
+        }
+    ],
+    "name": "TeaPot",
+    "position": [
+        3.999999761581421,
+        1.0,
+        -6.0
+    ],
+    "rotation": [
+        3.1415927410125732,
+        3.1415927410125732,
+        0.0
+    ]
+}

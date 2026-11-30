@@ -36,6 +36,7 @@ float4 PS(VS_OUTPUT input) : SV_TARGET
     float diffuse_global = max(dot(N, L_global), 0.0f);
     float3 globalLight = baseColor.rgb * g_GlobalLightColor * diffuse_global * g_GlobalLightIntensity;
     
+    // グローバルライトのスペキュラー計算
     float3 H_global = normalize(L_global + V);
     float specIntensity_global = pow(max(dot(N, H_global), 0.0f), SPECULAR_POWER);
     float3 specular_global = g_GlobalLightColor * specIntensity_global * SPECULAR_STRENGTH * specMask * g_GlobalLightIntensity;
@@ -44,8 +45,10 @@ float4 PS(VS_OUTPUT input) : SV_TARGET
     float3 totalLocalLight = float3(0.0f, 0.0f, 0.0f);
     float3 totalSpecularLocal = float3(0.0f, 0.0f, 0.0f);
 
+    // ローカルライトのループ
     for (int i = 0; i < g_LightCount; ++i)
     {
+        // ローカルライトの方向と距離の計算
         float3 L_local = normalize(g_LocalLights[i].Pos - input.wPos);
         float dist = length(g_LocalLights[i].Pos - input.wPos);
         float attenuation = smoothstep(g_LocalLights[i].Range, 0.0f, dist);
@@ -67,6 +70,7 @@ float4 PS(VS_OUTPUT input) : SV_TARGET
         float specIntensity_local = pow(max(dot(N, H_local), 0.0f), SPECULAR_POWER);
         float3 specular_local = g_LocalLights[i].Color * specIntensity_local * attenuation * SPECULAR_STRENGTH * specMask * g_LocalLights[i].Intensity;
 
+        // 合計に加算
         totalLocalLight += localLight;
         totalSpecularLocal += specular_local;
     }
@@ -74,5 +78,14 @@ float4 PS(VS_OUTPUT input) : SV_TARGET
     // 全ての光を合算
     float3 finalFloorColor = ambient + globalLight + specular_global + totalLocalLight + totalSpecularLocal;
 
+    // フォグの適用
+    if (g_FogEnabled != 0)
+    {
+        float camDist = length(g_CameraPos - input.wPos);
+        float fogFactor = saturate((camDist - g_FogStart) / max(0.0001f, g_FogEnd - g_FogStart));
+        finalFloorColor = lerp(saturate(finalFloorColor), g_FogColor, fogFactor);
+    }
+
+    // 色を返す
     return float4(saturate(finalFloorColor), 1.0f);
 }

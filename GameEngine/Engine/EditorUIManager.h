@@ -12,7 +12,7 @@ class Game;
 class GameObject;
 
 // エディタ上のUIを統合的に管理・描画するクラス
- 
+
 class EditorUIManager
 {
 public:

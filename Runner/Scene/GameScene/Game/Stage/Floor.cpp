@@ -186,6 +186,11 @@ void Floor::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, 
             cb->localLights[i] = gameContext.currentLightData.localLights[i];
         }
 
+        cb->fogColor = gameContext.currentLightData.fogColor;
+        cb->fogStart = gameContext.currentLightData.fogStart;
+        cb->fogEnd = gameContext.currentLightData.fogEnd;
+        cb->fogEnabled = gameContext.currentLightData.fogEnabled;
+
         context->Unmap(m_lightCB.Get(), 0);
     }
 

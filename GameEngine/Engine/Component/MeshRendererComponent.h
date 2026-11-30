@@ -24,13 +24,12 @@ public:
     void Render(GameContext& /*context*/, const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX view,
                 DirectX::CXMMATRIX proj, GameObject* /*owner*/, bool /*showHitboxes*/) override;
 
-    /*
-     * @brief 外部からモデルファイルとテクスチャファイルを指定して読み込む
-     */
+    // モデルとテクスチャ、シェーダーなどのリソースをメモリにロードする
     void LoadModel(GameContext& /*context*/, const std::string& model, const std::string& texture);
 
     // JSONから設定をデシリアライズする
     void LoadFromJson(const nlohmann::json& /*j*/) override;
+
     // 現在の設定をJSONにシリアライズする
     nlohmann::json SaveToJson() const override;
 
@@ -72,7 +71,7 @@ private:
     };
 
     // リソースのロードが必要かどうかを示すフラグ
-    bool m_needsLoad = true;
+    bool m_needsLoad = false;
     // リソースのロードが完了しているかを示すフラグ
     bool m_isLoaded = false;
 };

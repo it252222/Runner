@@ -29,9 +29,11 @@ GreedyEscape::GreedyEscape() noexcept(false)
  */
 void GreedyEscape::Initialize(DX::DeviceResources* deviceResources, DX::StepTimer* timer)
 {
+    // デバイスリソースとステップタイマーを保存
     m_deviceResources = deviceResources;
     m_timer = timer;
 
+    // デバイス依存リソースとウィンドウサイズ依存リソースを作成
     CreateDeviceDependentResources();
     CreateWindowSizeDependentResources();
 
@@ -80,29 +82,24 @@ void GreedyEscape::Update()
 #pragma region Frame Render
 void GreedyEscape::Render()
 {
+    // フレームカウントが0の場合は描画をスキップ
     if (m_timer->GetFrameCount() == 0)
     {
         return;
     }
 
+    // PIXイベントの開始
     m_deviceResources->PIXBeginEvent(L"Render");
     auto context = m_deviceResources->GetD3DDeviceContext();
-
     context;
-
-    if (m_useOverrideCamera)
-    {
-    }
-    else
-    {
-    }
 
     // シーンマネージャーの描画
     m_sceneManager.Render(*m_gameContext);
 
     // デバッグレンダラーの描画
     m_debugRenderer->Render(context, m_states.get());
-
+    
+    // PIXイベントの終了
     m_deviceResources->PIXEndEvent();
 }
 #pragma endregion
@@ -113,9 +110,11 @@ void GreedyEscape::Render()
 #pragma region Direct3D Resources
 void GreedyEscape::CreateDeviceDependentResources()
 {
+    // デバイスが存在しない場合は処理を中断
     auto device = m_deviceResources->GetD3DDevice();
     auto context = m_deviceResources->GetD3DDeviceContext();
 
+    // デバッグレンダラーと共通ステートの作成
     m_debugRenderer = std::make_unique<Imase::DebugRenderer>(device, context, L"Resources/Font/SegoeUI_18.spritefont");
     m_states = std::make_unique<CommonStates>(device);
 }
@@ -125,10 +124,12 @@ void GreedyEscape::CreateDeviceDependentResources()
  */
 void GreedyEscape::CreateWindowSizeDependentResources()
 {
+    // ゲームコンテキストが存在しない場合は処理を中断
     if (!m_gameContext)
     {
         return;
     }
+    // ウィンドウサイズ変更をシーンマネージャーに通知
     m_sceneManager.OnWindowSizeChanged(*m_gameContext);
 }
 
@@ -137,11 +138,13 @@ void GreedyEscape::CreateWindowSizeDependentResources()
  */
 void GreedyEscape::OnDeviceLost()
 {
+    // デバッグレンダラーと共通ステートを解放
     if (m_gameContext)
     {
         m_sceneManager.OnDeviceLost(*m_gameContext);
     }
 
+    // デバッグレンダラーと共通ステートを解放
     m_debugRenderer.reset();
     m_states.reset();
 }
@@ -151,9 +154,11 @@ void GreedyEscape::OnDeviceLost()
  */
 void GreedyEscape::OnDeviceRestored()
 {
+    // デバイス依存リソースとウィンドウサイズ依存リソースを再作成
     CreateDeviceDependentResources();
     CreateWindowSizeDependentResources();
 
+    // デバイス復元をシーンマネージャーに通知
     if (m_gameContext)
     {
         m_sceneManager.OnDeviceRestored(*m_gameContext);
@@ -168,6 +173,7 @@ void GreedyEscape::OnDeviceRestored()
  */
 void GreedyEscape::OnWindowSizeChanged(int width, int height)
 {
+    // ウィンドウサイズ変更をシーンマネージャーに通知
     width;
     height;
     CreateWindowSizeDependentResources();
@@ -178,6 +184,7 @@ void GreedyEscape::OnWindowSizeChanged(int width, int height)
  */
 void GreedyEscape::CreateEmptyObject()
 {
+    // ゲームマネージャーが存在する場合は空のオブジェクトを生成する
     if (GameManager::GetInstance())
     {
         GameManager::GetInstance()->CreateEmptyObject();
@@ -190,6 +197,7 @@ void GreedyEscape::CreateEmptyObject()
  */
 void GreedyEscape::SpawnPrefabInScene(const std::string& prefabName)
 {
+    // ゲームマネージャーが存在する場合はプレハブをシーンにスポーンする
     GameManager::GetInstance()->SpawnPrefabInScene(prefabName);
 }
 
@@ -200,6 +208,7 @@ void GreedyEscape::SpawnPrefabInScene(const std::string& prefabName)
  */
 void GreedyEscape::ChangeScene(SceneId id)
 {
+    // シーンマネージャーにシーン切り替えをリクエストする
     m_sceneManager.RequestSwitch(id);
 }
 
@@ -210,6 +219,7 @@ void GreedyEscape::ChangeScene(SceneId id)
  */
 std::vector<SelectedObjectInfo> GreedyEscape::GetHierarchyObjects() const
 {
+    // ゲームマネージャーが存在する場合はヒエラルキーオブジェクトを取得する
     if (auto* gm = GameManager::GetInstance())
     {
         return gm->GetHierarchyObjects();
@@ -223,8 +233,11 @@ std::vector<SelectedObjectInfo> GreedyEscape::GetHierarchyObjects() const
  */
 std::vector<SelectedObjectInfo> GreedyEscape::GetHierarchyObjects()
 {
+    // ゲームマネージャーが存在する場合はヒエラルキーオブジェクトを取得する
     if (auto* gm = GameManager::GetInstance())
+    {
         return gm->GetHierarchyObjects();
+    }
     return {};
 }
 #pragma endregion
@@ -237,16 +250,20 @@ std::vector<SelectedObjectInfo> GreedyEscape::GetHierarchyObjects()
  */
 void GreedyEscape::SetOverrideCamera(DirectX::XMMATRIX view, DirectX::XMMATRIX projection)
 {
+    // 上書きカメラを有効化し、ビュー行列とプロジェクション行列を設定
     m_useOverrideCamera = true;
     m_overrideView = view;
     m_overrideProjection = projection;
 
+    // ゲームコンテキストが存在する場合は上書きカメラ情報を設定
     if (m_gameContext)
     {
+        // 上書きカメラを有効化し、ビュー行列とプロジェクション行列を設定
         m_gameContext->hasOverrideCamera = true;
         m_gameContext->overrideView = view;
         m_gameContext->overrideProj = projection;
 
+        // ビュー行列の逆行列を計算してカメラ位置を取得
         DirectX::XMVECTOR det;
         DirectX::XMMATRIX invView = DirectX::XMMatrixInverse(&det, view);
         DirectX::XMStoreFloat3(&m_gameContext->overridePos, invView.r[3]);
@@ -258,8 +275,10 @@ void GreedyEscape::SetOverrideCamera(DirectX::XMMATRIX view, DirectX::XMMATRIX p
  */
 void GreedyEscape::ClearOverrideCamera()
 {
+    // 上書きカメラを無効化
     m_useOverrideCamera = false;
 
+    // ゲームコンテキストが存在する場合は上書きカメラ情報をクリア
     if (m_gameContext)
     {
         m_gameContext->hasOverrideCamera = false;
@@ -268,5 +287,6 @@ void GreedyEscape::ClearOverrideCamera()
 
 std::unique_ptr<IGameApp> CreateGameApp()
 {
+    // GreedyEscapeのインスタンスを生成して返す
     return std::make_unique<GreedyEscape>();
 }

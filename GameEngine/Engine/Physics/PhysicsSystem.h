@@ -4,7 +4,6 @@
 #include "../Component/RigidBodyComponent.h"
 #include <DirectXMath.h>
 
-// 物理挙動と当たり判定を計算・適用する静的システムクラス
 class PhysicsSystem
 {
 public:
@@ -36,7 +35,7 @@ public:
         // 重力を速度に積分し、現在の速度を更新する
         rigidBody->Integrate(dt);
 
-        // まず現在のX速度に基づいてX座標を移動させる
+        // 現在のX速度に基づいてX座標を移動させる
         position.x += rigidBody->velocity.x * dt;
         if (hasCollider)
         {

@@ -1036,7 +1036,7 @@
                             "offsetX": 0.0,
                             "offsetY": -200.0,
                             "scale": 3.799999952316284,
-                            "text": "Fキーで拾う",
+                            "text": "Fキーか左クリックで拾う",
                             "type": "TutorialText"
                         }
                     ],
@@ -1063,7 +1063,7 @@
                             "offsetX": 0.0,
                             "offsetY": -200.0,
                             "scale": 3.799999952316284,
-                            "text": "Fキーで拾う",
+                            "text": "Fキーか左クリックで拾う",
                             "type": "TutorialText"
                         }
                     ],

@@ -8,6 +8,7 @@
 #include <GeometricPrimitive.h>
 #include <wrl/client.h>
 #include "Animation.h"
+#include "GameContext.h"
 
 // エネミーのスキルタルアニメーションと視界コーンの描画を管理するクラス
 class EnemyAnimator
@@ -20,9 +21,8 @@ public:
 
     void Initialize(ID3D11Device* device, ID3D11DeviceContext* context, float sightRange, float sightAngle);
     void Update(float dt, bool forceTPose = false);
-    void Render(ID3D11DeviceContext* context, DirectX::CommonStates& states, DirectX::CXMMATRIX view,
-                DirectX::CXMMATRIX proj, DirectX::XMFLOAT3 position, float yaw, DirectX::XMFLOAT3 torchPos,
-                DirectX::XMFLOAT3 torchColor, float torchRange);
+    void Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, DirectX::XMFLOAT3 position,
+                float yaw, DirectX::XMFLOAT3 torchPos, DirectX::XMFLOAT3 torchColor, float torchRange);
 
 private:
     // 3Dモデルとアニメーションリソース

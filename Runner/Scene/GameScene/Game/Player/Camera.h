@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include "GameContext.h"
 #include <DirectXMath.h>
+#include <SimpleMath.h>
 #include <cmath>
 
 // プレイヤーの視点を制御するクラス
@@ -44,7 +45,7 @@ public:
         return m_pitch;
     }
 
-    // 視点の切り替え（1人称 ⇔ 3人称）
+    // 視点の切り替え
     void ToggleThirdPerson()
     {
         m_isThirdPerson = !m_isThirdPerson;
@@ -52,6 +53,39 @@ public:
     bool GetIsThirdPerson() const
     {
         return m_isThirdPerson;
+    }
+
+    // Fogの設定
+    void SetFogEnabled(bool enabled)
+    {
+        m_fogEnabled = enabled;
+    }
+    bool IsFogEnabled() const
+    {
+        return m_fogEnabled;
+    }
+
+    void SetFogColor(const DirectX::SimpleMath::Color& color)
+    {
+        m_fogColor = color;
+    }
+    DirectX::SimpleMath::Color GetFogColor() const
+    {
+        return m_fogColor;
+    }
+
+    void SetFogRange(float start, float end)
+    {
+        m_fogStart = start;
+        m_fogEnd = end;
+    }
+    float GetFogStart() const
+    {
+        return m_fogStart;
+    }
+    float GetFogEnd() const
+    {
+        return m_fogEnd;
     }
 
 private:
@@ -65,4 +99,9 @@ private:
     float m_headBobTimer;   // 揺れアニメーション用タイマー
     float m_headBobOffsetY; // 揺れによって発生するY軸方向のオフセット値
     bool m_isThirdPerson;   // 3人称視点モードが有効かどうかを示すフラグ
+
+    bool m_fogEnabled;                     // Fogの有効/無効
+    DirectX::SimpleMath::Color m_fogColor; // Fogの色
+    float m_fogStart;                      // Fogが始まる距離
+    float m_fogEnd;                        // Fogが最大濃度になる距離
 };

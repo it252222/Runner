@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-// ゲーム全体で共有する設定データを保持するシングルトンクラス
+// シングルトンクラス
 class GameSettings
 {
 public:

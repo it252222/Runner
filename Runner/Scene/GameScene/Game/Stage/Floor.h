@@ -41,6 +41,12 @@ private:
         DirectX::XMFLOAT3 padding; // 16バイトアライメント用のパディング
 
         LocalLightData localLights[MAX_LIGHTS]; // 動的ライト情報の配列
+
+        DirectX::XMFLOAT3 fogColor;   // 霧の色
+        float fogStart;               // 霧の開始距離
+        float fogEnd;                 // 霧の終了距離
+        int fogEnabled;               // 霧の有効フラグ
+        DirectX::XMFLOAT2 fogPadding; // パディング
     };
 
 public:

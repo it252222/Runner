@@ -2,6 +2,7 @@
 #include "Elevator.h"
 #include "../GameEngine/Engine/System/ResourceManager.h"
 #include "../../../../AudioManager.h"
+#include <Effects.h>
 
 using namespace DirectX;
 using namespace DirectX::SimpleMath;
@@ -131,6 +132,19 @@ void Elevator::Render(GameContext& context, CXMMATRIX view, CXMMATRIX proj)
     {
         if (model)
         {
+            // Fog設定をモデルのエフェクトへ反映
+            model->UpdateEffects(
+                [&](DirectX::IEffect* effect)
+                {
+                    if (auto* fogEffect = dynamic_cast<DirectX::IEffectFog*>(effect))
+                    {
+                        fogEffect->SetFogEnabled(context.fogEnabled);
+                        fogEffect->SetFogColor(context.fogColor);
+                        fogEffect->SetFogStart(context.fogStart);
+                        fogEffect->SetFogEnd(context.fogEnd);
+                    }
+                });
+
             model->Draw(deviceContext, context.commonStates, world, view, proj, false,
                         [&]() { deviceContext->RSSetState(context.commonStates.CullNone()); });
         }
@@ -192,10 +206,10 @@ bool Elevator::IsLookingAtButton(const Vector3& cameraPos, const Vector3& camera
 
 /**
  * @brief エレベーターのボタンにインタラクトする
- * 
+ *
  * @param cameraPos カメラのワールド座標
  * @param cameraForward カメラの前方ベクトル
- * 
+ *
  * @return 操作に成功した場合は true
  */
 bool Elevator::TryInteract(const Vector3& cameraPos, const Vector3& cameraForward)

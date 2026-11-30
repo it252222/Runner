@@ -341,7 +341,7 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
                 }
                 stage->WorldToGrid(player->GetPosition(), newGoalX, newGoalY);
 
-                // 経路再計算の頻度を 1.2秒 に制限し、A*の重い演算によるカクつきを防止
+                // 経路再計算の頻度を制限し、A*の演算によるカクつきを防止
                 if (m_currentPath.empty() ||
                     (m_repathTimer <= 0.0f && (currentGoalX != newGoalX || currentGoalY != newGoalY)))
                 {
@@ -430,8 +430,6 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
  */
 void Enemy::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, bool showHitboxes)
 {
-    auto deviceContext = context.deviceResources.GetD3DDeviceContext();
-
     DirectX::XMFLOAT3 lightPos = m_torchPos;
     DirectX::XMFLOAT3 lightColor = m_torchColor;
     float lightRange = m_torchRange;
@@ -448,8 +446,7 @@ void Enemy::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMA
     }
 
     // スキンドメッシュと視界コーンの描画を実行
-    m_animator.Render(deviceContext, context.commonStates, view, proj, m_position, m_yaw, lightPos, lightColor,
-                      lightRange);
+    m_animator.Render(context, view, proj, m_position, m_yaw, lightPos, lightColor, lightRange);
 
     // デバッグ用の当たり判定描画が有効な場合のみ描画
     if (showHitboxes && m_debugSphere)

@@ -19,26 +19,8 @@ public:
     // 毎フレームの更新処理
     void Update(float /*dt*/, GameObject* /*owner*/, const ICollisionSource* /*collisionSource*/) override;
 
-    /*
-     * @brief 経過時間に基づいて重力などの加速度を速度に加算する
-     *
-     * @param dt デルタタイム
-     *
-     * @return なし
-     */
-    void Integrate(float dt)
-    {
-        // キネマティックの場合は何もしない
-        if (isKinematic)
-            return;
-
-        // 重力が有効な場合、Y軸下方向へ重力加速度を加算する
-        if (useGravity)
-        {
-            // 重力定数にスケールと経過時間を掛けて速度を落とす
-            velocity.y -= 15.0f * gravityScale * dt;
-        }
-    }
+    // 物理演算の積分処理を行う
+    void Integrate(float dt);
 
     // 重力の影響を受けるかどうかのフラグ
     bool useGravity = true;
@@ -52,6 +34,6 @@ public:
     // 影響を受ける重力の強さの倍率
     float gravityScale = 1.0f;
 
-    // 空気抵抗（移動に対する減衰係数）
+    // 空気抵抗
     float drag = 5.0f;
 };

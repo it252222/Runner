@@ -3,7 +3,6 @@
 #include <DirectXMath.h>
 #include "StepTimer.h"
 
-// エディタ専用の自由に動かせるカメラ
 class EditorCamera
 {
 public:
@@ -27,7 +26,6 @@ private:
     float m_yaw;   // 左右の回転
     float m_pitch; // 上下の回転
 
-    // カメラのステータス
-    float m_moveSpeed = 10.0f;
-    float m_rotationSpeed = 0.005f;
+    float m_moveSpeed = 10.0f; // カメラの移動速度
+    float m_rotationSpeed = 0.005f; // カメラの回転速度
 };

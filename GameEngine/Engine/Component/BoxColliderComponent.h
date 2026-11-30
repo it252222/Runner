@@ -17,8 +17,8 @@ public:
     // 当たり判定が有効かどうか
     bool enabled = true;
 
-    // ドアなどのアニメーションに合わせて移動させるかどうかの特別なフラグ
-    bool moveWithDoor = true;
+    // ドアなどのアニメーションに合わせて移動させるかどうかのフラグ
+    bool moveWithDoor = false;
 
     // オブジェクトの基準座標からのローカルオフセット
     DirectX::XMFLOAT3 offset = {0.0f, 0.0f, 0.0f};
@@ -58,14 +58,14 @@ public:
     {
         DirectX::BoundingOrientedBox obb;
 
-        // オブジェクトのオイラー角からクォータニオンを生成する
+        // オイラーからクォータニオンを生成する
         DirectX::XMVECTOR quat = DirectX::XMQuaternionRotationRollPitchYaw(ownerRot.x, ownerRot.y, ownerRot.z);
         // OBBの向きとしてクォータニオンを保存
         DirectX::XMStoreFloat4(&obb.Orientation, quat);
 
         // ローカルオフセットをXMVECTORにロード
         DirectX::XMVECTOR localOffset = DirectX::XMLoadFloat3(&offset);
-        // オフセットベクトルを、オブジェクトの回転に合わせて回転させる
+        // ベクトルを、オブジェクトの回転に合わせて回転させる
         DirectX::XMVECTOR rotOffset = DirectX::XMVector3Rotate(localOffset, quat);
         // オブジェクトのワールド座標に、回転後のオフセットを足して中心座標を求める
         DirectX::XMVECTOR worldCenter = DirectX::XMVectorAdd(DirectX::XMLoadFloat3(&ownerPos), rotOffset);

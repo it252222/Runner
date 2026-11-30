@@ -20,6 +20,7 @@ namespace
     const wchar_t* TEX_DRIP = L"Resources/Textures/drip_mask.dds";
 }
 
+
 Wall::Wall() : m_parallaxScale(DEFAULT_PARALLAX)
 {
 }
@@ -154,6 +155,13 @@ void Wall::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, c
         {
             cb->localLights[i] = gameContext.currentLightData.localLights[i];
         }
+
+        // fogのデータ
+        cb->fogColor = gameContext.currentLightData.fogColor;
+        cb->fogStart = gameContext.currentLightData.fogStart;
+        cb->fogEnd = gameContext.currentLightData.fogEnd;
+        cb->fogEnabled = gameContext.currentLightData.fogEnabled;
+
         context->Unmap(m_lightCB.Get(), 0);
     }
 

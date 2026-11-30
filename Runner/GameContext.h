@@ -9,8 +9,9 @@
 #include <Keyboard.h>
 #include <Mouse.h>
 #include <CommonStates.h>
+#include <SimpleMath.h>
 
-#define MAX_LIGHTS 8
+static constexpr int MAX_LIGHTS = 8;
 
 // 1つのローカルライトのデータ
 struct LocalLightData
@@ -41,6 +42,12 @@ struct LightBufferData
     DirectX::XMFLOAT3 padding; // パディング
 
     LocalLightData localLights[MAX_LIGHTS]; // ローカルライト配列
+
+    DirectX::XMFLOAT3 fogColor;   // 霧の色
+    float fogStart;               // 霧の開始距離
+    float fogEnd;                 // 霧の終了距離
+    int fogEnabled;               // 霧の有効フラグ
+    DirectX::XMFLOAT2 fogPadding; // パディング
 };
 
 // 各シーンの共通リソース
@@ -57,4 +64,10 @@ struct GameContext
     DirectX::XMMATRIX overrideView = DirectX::XMMatrixIdentity(); // 上書きビュー行列
     DirectX::XMMATRIX overrideProj = DirectX::XMMatrixIdentity(); // 上書きプロジェクション行列
     DirectX::XMFLOAT3 overridePos = {0, 0, 0};                    // 上書きカメラ位置
+
+    // Fog設定
+    bool fogEnabled = true;
+    DirectX::SimpleMath::Color fogColor = DirectX::SimpleMath::Color(0.0f, 0.0f, 0.0f, 1.0f);
+    float fogStart = 0.0f;
+    float fogEnd = 32.0f;
 };

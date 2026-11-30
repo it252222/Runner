@@ -1,7 +1,7 @@
 ﻿#pragma once
 
-#include "../../ImaseLib/SceneManager.h"
 #include "GameContext.h"
+#include "../../ImaseLib/SceneManager.h"
 #include "../SceneId.h"
 #include "../GameScene/Game/GameManager.h"
 #include <memory>

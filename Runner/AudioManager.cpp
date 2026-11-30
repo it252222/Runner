@@ -8,11 +8,10 @@ AudioManager::AudioManager() : m_isInitialized(false)
 {
 }
 
-/**
- * @brief デストラクタ
- */
+
 AudioManager::~AudioManager()
 {
+    // オーディオエンジンが存在する場合はサスペンドして解放する
     if (m_audioEngine)
         m_audioEngine->Suspend();
 }
@@ -26,7 +25,7 @@ void AudioManager::Initialize()
 #ifdef _DEBUG
     eflags |= AudioEngine_Debug;
 #endif
-
+    // オーディオエンジンを初期化
     m_audioEngine = std::make_unique<AudioEngine>(eflags);
     m_isInitialized = true;
 }
@@ -36,12 +35,16 @@ void AudioManager::Initialize()
  */
 void AudioManager::Update()
 {
+    // オーディオエンジンが初期化されていない場合は何もしない
     if (m_audioEngine)
     {
+        // オーディオエンジンの更新を行い、エラーが発生した場合はログに出力する
         if (!m_audioEngine->Update())
         {
+            // エラーが発生した場合リセットを試みる
             if (m_audioEngine->IsCriticalError())
             {
+                m_audioEngine.reset();
             }
         }
     }
@@ -52,6 +55,7 @@ void AudioManager::Update()
  */
 void AudioManager::Suspend()
 {
+    // オーディオエンジンが初期化されていない場合は何もしない
     if (m_audioEngine)
         m_audioEngine->Suspend();
 }
@@ -61,20 +65,23 @@ void AudioManager::Suspend()
  */
 void AudioManager::Resume()
 {
+    // オーディオエンジンが初期化されていない場合は何もしない
     if (m_audioEngine)
         m_audioEngine->Resume();
 }
 
 /**
- * @brief BGMをループ再生します
+ * @brief BGMをループ再生する
  * @param filePath 音声ファイルのパス
  * @param volume ベースとなる音量
  */
 void AudioManager::PlayBGM(const std::wstring& filePath, float volume)
 {
+    // オーディオエンジンが初期化されていない場合は何もしない
     if (!m_audioEngine)
         return;
 
+    // すでに同じBGMが再生中であれば、音量を更新するだけで終了
     if (m_currentBGMPath == filePath && m_bgmInstance && m_bgmInstance->GetState() == SoundState::PLAYING)
     {
         m_currentBgmBaseVolume = volume;
@@ -82,13 +89,17 @@ void AudioManager::PlayBGM(const std::wstring& filePath, float volume)
         return;
     }
 
+    // すでにBGMが再生中であれば停止する
     StopBGM();
 
+    // 新しいBGMをロードして再生する
     try
     {
+        // 既存のBGMインスタンスを解放
         m_currentBGM = std::make_shared<SoundEffect>(m_audioEngine.get(), filePath.c_str());
         m_bgmInstance = m_currentBGM->CreateInstance();
 
+        // BGMインスタンスが作成できた場合のみ再生
         if (m_bgmInstance)
         {
             m_currentBgmBaseVolume = volume;
@@ -97,6 +108,7 @@ void AudioManager::PlayBGM(const std::wstring& filePath, float volume)
             m_currentBGMPath = filePath;
         }
     }
+    // 例外が発生した場合は何もしない
     catch (...)
     {
     }
@@ -107,11 +119,13 @@ void AudioManager::PlayBGM(const std::wstring& filePath, float volume)
  */
 void AudioManager::StopBGM()
 {
+    // BGMインスタンスが存在する場合は停止して解放
     if (m_bgmInstance)
     {
         m_bgmInstance->Stop();
         m_bgmInstance.reset();
     }
+    // BGMのリソースを解放
     m_currentBGM.reset();
     m_currentBGMPath = L"";
 }
@@ -124,18 +138,23 @@ void AudioManager::StopBGM()
  */
 void AudioManager::PlaySE(const std::wstring& filePath, float volume)
 {
+    // オーディオエンジンが初期化されていない場合は何もしない
     if (!m_audioEngine)
         return;
 
+    // すでに同じSEが再生中であれば、音量を更新するだけで終了
     try
     {
+        // SEがまだロードされていない場合はロードする
         if (m_soundEffects.find(filePath) == m_soundEffects.end())
         {
             m_soundEffects[filePath] = std::make_shared<DirectX::SoundEffect>(m_audioEngine.get(), filePath.c_str());
         }
 
+        // すでに同じSEが再生中であれば停止する
         StopSE(filePath);
 
+        // 新しいSEインスタンスを作成して再生する
         auto instance = m_soundEffects[filePath]->CreateInstance();
         if (instance)
         {
@@ -156,9 +175,11 @@ void AudioManager::PlaySE(const std::wstring& filePath, float volume)
  */
 void AudioManager::StopSE(const std::wstring& filePath)
 {
+    // 指定されたSEが再生中であれば停止して解放
     auto it = m_seInstances.find(filePath);
     if (it != m_seInstances.end())
     {
+        // 再生中のSEインスタンスを停止
         if (it->second)
             it->second->Stop();
         m_seInstances.erase(it);
@@ -170,6 +191,7 @@ void AudioManager::StopSE(const std::wstring& filePath)
  */
 void AudioManager::ApplyMasterVolume()
 {
+    // BGMが再生中であれば、マスター音量を反映
     if (m_bgmInstance)
     {
         m_bgmInstance->SetVolume(m_currentBgmBaseVolume * GameSettings::GetInstance().masterVolume);

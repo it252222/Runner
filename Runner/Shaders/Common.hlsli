@@ -20,7 +20,7 @@ struct LocalLight
     float3 Color; // ライトの色
     float Intensity; // 光の強度
     float3 Dir; // スポットライトの照射方向
-    int Type; // ライトの種類（0: ポイント, 1: スポット）
+    int Type; // ライトの種類
     float SpotInnerAngle; // スポットライトの内側コーン角
     float SpotOuterAngle; // スポットライトの外側コーン角度
     float2 Padding; // 16バイトアライメント調整用パディング
@@ -43,6 +43,12 @@ cbuffer LightBuffer : register(b1)
     float3 g_Padding; // パディング
     
     LocalLight g_LocalLights[MAX_LIGHTS]; // ローカルライトの配列
+    
+    float3 g_FogColor;
+    float g_FogStart;
+    float g_FogEnd;
+    int g_FogEnabled;
+    float2 g_FogPadding;
 };
 
 // 頂点シェーダーへの入力構造体

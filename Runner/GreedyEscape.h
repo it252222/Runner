@@ -24,20 +24,25 @@ public:
     GreedyEscape() noexcept(false);
     virtual ~GreedyEscape() = default;
 
+    // IGameAppの初期化処理
     void Initialize(DX::DeviceResources* deviceResources, DX::StepTimer* timer) override;
     void Update() override;
     void Render() override;
 
+    // デバイスの状態変化に応じた処理
     void OnDeviceLost() override;
     void OnDeviceRestored() override;
     void OnWindowSizeChanged(int width, int height) override;
 
+    // IGameAppのエディタ機能
     void CreateEmptyObject() override;
     void SpawnPrefabInScene(const std::string& prefabName) override;
 
+    // IGameAppのカメラ上書き機能
     void SetOverrideCamera(DirectX::XMMATRIX view, DirectX::XMMATRIX projection) override;
     void ClearOverrideCamera() override;
 
+    // IGameAppのシーン管理機能
     std::vector<EditorSceneInfo> GetEditorScenes() const override
     {
         return {{"Title", static_cast<int>(SceneId::TitleScene)},
@@ -47,6 +52,7 @@ public:
         };
     }
 
+    // IGameAppのシーン切り替え機能
     void ChangeScene(int sceneId) override
     {
         SceneId id = static_cast<SceneId>(sceneId);
@@ -54,16 +60,19 @@ public:
         this->ChangeScene(id);
     }
 
+    // IGameAppのシーンリロード機能
     void ReloadCurrentScene() override
     {
         this->ChangeScene(m_currentSceneId);
     }
 
+    // IGameAppのヒエラルキー情報取得機能
     void ChangeScene(SceneId id);
     std::vector<SelectedObjectInfo> GetHierarchyObjects() const;
     std::vector<SelectedObjectInfo> GetHierarchyObjects() override;
 
 private:
+    // デバイス依存リソースとウィンドウサイズ依存リソースの作成
     void CreateDeviceDependentResources();
     void CreateWindowSizeDependentResources();
 

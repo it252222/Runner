@@ -6,9 +6,7 @@
 
 using namespace DirectX;
 
-EnemyAnimator::EnemyAnimator() 
-    : m_sightRange(7.0f)
-    , m_sightAngle(90.0f)
+EnemyAnimator::EnemyAnimator() : m_sightRange(7.0f), m_sightAngle(90.0f)
 {
 }
 
@@ -70,7 +68,6 @@ void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
     // m_sightRange の代わりに補正した高さを渡す
     m_cone = GeometricPrimitive::CreateCone(context, diameter, correctedHeight, 32);
 
-
     m_coneEffect = std::make_unique<BasicEffect>(device);
     m_coneEffect->SetLightingEnabled(false);
     m_coneEffect->SetDiffuseColor(XMVectorSet(1.0f, 0.0f, 0.0f, 1.0f)); // 半透明の赤色
@@ -104,11 +101,14 @@ void EnemyAnimator::Update(float dt, bool forceTPose)
 /**
  * @brief 敵のスキンドメッシュモデルと、視界を表す赤いコーンを描画します。
  */
-void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, CXMMATRIX view, CXMMATRIX proj,
-                           XMFLOAT3 position, float yaw, XMFLOAT3 torchPos, XMFLOAT3 torchColor, float torchRange)
+void EnemyAnimator::Render(GameContext& gameContext, CXMMATRIX view, CXMMATRIX proj, XMFLOAT3 position, float yaw,
+                           XMFLOAT3 torchPos, XMFLOAT3 torchColor, float torchRange)
 {
     if (!m_model)
         return;
+
+    auto context = gameContext.deviceResources.GetD3DDeviceContext();
+    auto& states = gameContext.commonStates;
 
     // ワールド変換行列の構築
     XMMATRIX world = XMMatrixScaling(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE) * XMMatrixRotationY(yaw + XM_PI) *
@@ -136,6 +136,14 @@ void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, C
     {
         for (const auto& part : mesh->meshParts)
         {
+            if (auto* fog = dynamic_cast<IEffectFog*>(part->effect.get()))
+            {
+                fog->SetFogEnabled(gameContext.fogEnabled);
+                fog->SetFogColor(gameContext.fogColor);
+                fog->SetFogStart(gameContext.fogStart);
+                fog->SetFogEnd(gameContext.fogEnd);
+            }
+
             auto skinned = dynamic_cast<SkinnedEffect*>(part->effect.get());
             if (skinned)
             {
@@ -171,6 +179,10 @@ void EnemyAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, C
     {
         m_coneEffect->SetView(view);
         m_coneEffect->SetProjection(proj);
+        m_coneEffect->SetFogEnabled(gameContext.fogEnabled);
+        m_coneEffect->SetFogColor(gameContext.fogColor);
+        m_coneEffect->SetFogStart(gameContext.fogStart);
+        m_coneEffect->SetFogEnd(gameContext.fogEnd);
 
         float halfAngle = XMConvertToRadians(m_sightAngle * 0.5f);
         float correctedHeight = m_sightRange * cosf(halfAngle);

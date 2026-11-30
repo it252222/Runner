@@ -4,8 +4,6 @@
 #include "ImGui/backends/imgui_impl_win32.h"
 #include "ImGui/backends/imgui_impl_dx11.h"
 #include "InputManager.h"
-
-// エンジン側のカメラ状態管理とエディタカメラ
 #include "EngineRenderState.h"
 #include "Engine/EditorCamera.h"
 
@@ -23,13 +21,25 @@ Game::Game() noexcept(false)
     m_deviceResources->RegisterDeviceNotify(this);
 }
 
-/*
- * @brief デストラクタ
- */
 Game::~Game()
 {
-    // ゲーム本体の終了処理
+    // 依存関係の大きい順に明示的に解放・リセットする
+    m_editorUIManager.reset();
+    m_editorCamera.reset();
     m_gameApp.reset();
+
+    // D3Dリソースの明示的な解放
+    m_gameRenderTarget.Reset();
+    m_gameRTV.Reset();
+    m_gameSRV.Reset();
+    m_gameDepthStencil.Reset();
+    m_gameDSV.Reset();
+
+    m_sceneRenderTarget.Reset();
+    m_sceneRTV.Reset();
+    m_sceneSRV.Reset();
+    m_sceneDepthStencil.Reset();
+    m_sceneDSV.Reset();
 
     // ImGuiの解放処理
     if (ImGui::GetCurrentContext())
@@ -52,11 +62,14 @@ Game::~Game()
  */
 void Game::Initialize(HWND window, int width, int height, std::unique_ptr<IGameApp> gameApp)
 {
+    // ウィンドウとサイズをデバイスリソースに設定
     m_deviceResources->SetWindow(window, width, height);
 
+    // デバイスリソースの作成
     m_deviceResources->CreateDeviceResources();
     CreateDeviceDependentResources();
 
+    // ウィンドウサイズ依存のリソースを作成
     m_deviceResources->CreateWindowSizeDependentResources();
     CreateWindowSizeDependentResources();
 
@@ -66,7 +79,6 @@ void Game::Initialize(HWND window, int width, int height, std::unique_ptr<IGameA
     ImGuiIO& io = ImGui::GetIO(); (void)io;
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     ImGui::StyleColorsDark();
-
     ImGui_ImplWin32_Init(window);
     ImGui_ImplDX11_Init(m_deviceResources->GetD3DDevice(), m_deviceResources->GetD3DDeviceContext());
 
@@ -84,7 +96,7 @@ void Game::Initialize(HWND window, int width, int height, std::unique_ptr<IGameA
     m_editorUIManager = std::make_unique<EditorUIManager>();
     m_editorUIManager->Initialize();
 
-    // ★追加: UIマネージャーのイベントを確実に初期化時に繋ぐ
+    // UIマネージャーのイベントを初期化時に繋ぐ
     m_editorUIManager->OnStopPressed = [this]()
         {
             if (m_gameApp) m_gameApp->ReloadCurrentScene();
@@ -100,7 +112,7 @@ void Game::Initialize(HWND window, int width, int height, std::unique_ptr<IGameA
             if (m_gameApp) m_gameApp->CreateEmptyObject();
         };
 
-    // ★修正: プレハブがドロップされたときの処理（名前を OnPrefabDroppedRequested に統一）
+    // プレハブがドロップされたときの処理
     m_editorUIManager->OnPrefabDroppedRequested = [this](const std::string& prefabName)
         {
             if (m_gameApp) m_gameApp->SpawnPrefabInScene(prefabName);
@@ -196,7 +208,7 @@ void Game::Update(DX::StepTimer const& timer)
  */
 void Game::Render()
 {
-    // Don't try to render anything before the first Update.
+    // 最初のUpdateが行われるまでは、何もレンダリングしない
     if (m_timer.GetFrameCount() == 0)
     {
         return;
@@ -218,6 +230,7 @@ void Game::Render()
     context->ClearDepthStencilView(m_sceneDSV.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
     context->RSSetViewports(1, &vp);
 
+    // エディタカメラのビュー行列とプロジェクション行列を取得
     if (m_gameApp && m_editorCamera)
     {
         float aspectRatio = static_cast<float>(m_gameScreenWidth) / static_cast<float>(m_gameScreenHeight);
@@ -237,6 +250,7 @@ void Game::Render()
     context->ClearDepthStencilView(m_gameDSV.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
     context->RSSetViewports(1, &vp);
 
+    // ゲーム本体の描画処理
     if (m_gameApp)
     {
         m_gameApp->ClearOverrideCamera();
@@ -253,10 +267,10 @@ void Game::Render()
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 #else
     // Releaseモードの描画
-    // 仮想レンダーターゲットではなく、ウィンドウのバックバッファに直接描画する
     auto renderTarget = m_deviceResources->GetRenderTargetView();
     auto depthStencil = m_deviceResources->GetDepthStencilView();
 
+    // 描画先を設定
     context->OMSetRenderTargets(1, &renderTarget, depthStencil);
     context->ClearRenderTargetView(renderTarget, DirectX::Colors::Black);
     context->ClearDepthStencilView(depthStencil, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
@@ -265,6 +279,7 @@ void Game::Render()
     const auto screenViewport = m_deviceResources->GetScreenViewport();
     context->RSSetViewports(1, &screenViewport);
 
+    // ゲーム本体の描画処理
     if (m_gameApp)
     {
         m_gameApp->ClearOverrideCamera();
@@ -285,19 +300,24 @@ void Game::Render()
  */
 void Game::Clear()
 {
+    // 描画先を設定
     m_deviceResources->PIXBeginEvent(L"Clear");
 
+    // デバイスコンテキストとレンダーターゲット、深度ステンシルビューを取得
     auto context = m_deviceResources->GetD3DDeviceContext();
     auto renderTarget = m_deviceResources->GetRenderTargetView();
     auto depthStencil = m_deviceResources->GetDepthStencilView();
 
+    // 描画先をクリア
     context->ClearRenderTargetView(renderTarget, Colors::Black);
     context->ClearDepthStencilView(depthStencil, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
     context->OMSetRenderTargets(1, &renderTarget, depthStencil);
 
+    // ビューポートを設定
     const auto viewport = m_deviceResources->GetScreenViewport();
     context->RSSetViewports(1, &viewport);
 
+    // ImGuiの描画を行う
     m_deviceResources->PIXEndEvent();
 }
 #pragma endregion
@@ -426,9 +446,11 @@ void Game::CreateGameScreenResources(int width, int height)
     rtDesc.Usage = D3D11_USAGE_DEFAULT; // 使用方法
     rtDesc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;   // バインドフラグ
 
-    device->CreateTexture2D(&rtDesc, nullptr, m_gameRenderTarget.GetAddressOf());   // 描画先のテクスチャの作成
-    device->CreateRenderTargetView(m_gameRenderTarget.Get(), nullptr, m_gameRTV.GetAddressOf());    // 描画先のビューの作成
-    device->CreateShaderResourceView(m_gameRenderTarget.Get(), nullptr, m_gameSRV.GetAddressOf());  // シェーダーリソースビューの作成
+    device->CreateTexture2D(&rtDesc, nullptr, m_gameRenderTarget.ReleaseAndGetAddressOf()); // 描画先のテクスチャの作成
+    device->CreateRenderTargetView(m_gameRenderTarget.Get(), nullptr,
+                                   m_gameRTV.ReleaseAndGetAddressOf()); // 描画先のビューの作成
+    device->CreateShaderResourceView(m_gameRenderTarget.Get(), nullptr,
+                                     m_gameSRV.ReleaseAndGetAddressOf()); // シェーダーリソースビューの作成
 
     // 深度バッファの作成
     D3D11_TEXTURE2D_DESC dsDesc = {};
@@ -441,8 +463,8 @@ void Game::CreateGameScreenResources(int width, int height)
     dsDesc.Usage = D3D11_USAGE_DEFAULT; // 使用方法
     dsDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;   // バインドフラグ
 
-    device->CreateTexture2D(&dsDesc, nullptr, m_gameDepthStencil.GetAddressOf());   // 深度バッファの作成
-    device->CreateDepthStencilView(m_gameDepthStencil.Get(), nullptr, m_gameDSV.GetAddressOf()); // 深度ビューの作成
+    device->CreateTexture2D(&dsDesc, nullptr, m_gameDepthStencil.ReleaseAndGetAddressOf());      // 深度バッファの作成
+    device->CreateDepthStencilView(m_gameDepthStencil.Get(), nullptr, m_gameDSV.ReleaseAndGetAddressOf()); // 深度ビューの作成
 
     // Scene View用のテクスチャと深度バッファも同じサイズで作成する
     device->CreateTexture2D(&rtDesc, nullptr, m_sceneRenderTarget.ReleaseAndGetAddressOf());

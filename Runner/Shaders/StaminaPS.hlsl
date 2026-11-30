@@ -16,11 +16,11 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD0) : SV_TARGET
     float isInsideBar = step(tex.x, ratio);
 
     // 枯渇状態のときの赤色、通常時の緑色を lerp で選択
-    float4 normalColor = float4(0.2f, 0.8f, 0.2f, 0.9f); // 緑色（通常時）
-    float4 exhaustedColor = float4(0.8f, 0.2f, 0.2f, 0.9f); // 赤色（ペナルティ中）
+    float4 normalColor = float4(0.2f, 0.8f, 0.2f, 0.9f); // 緑色
+    float4 exhaustedColor = float4(0.8f, 0.2f, 0.2f, 0.9f); // 赤色
     float4 barColor = lerp(normalColor, exhaustedColor, float(isExhausted));
 
-    // スタミナ消費部分の色：半透明の暗いグレー
+    // スタミナ消費部分の色
     float4 emptyColor = float4(0.2f, 0.2f, 0.2f, 0.5f);
 
     // ゲージ内なら barColor、ゲージ外なら emptyColor を選択

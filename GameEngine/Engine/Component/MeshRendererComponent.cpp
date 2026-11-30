@@ -3,6 +3,7 @@
 #include "GameObject.h"
 #include "ImGui/imgui.h"
 #include <d3dcompiler.h>
+#include <Effects.h>
 #pragma comment(lib, "d3dcompiler.lib")
 
 #include <windows.h>
@@ -30,11 +31,11 @@ namespace
 }
 
 /*
- * @brief UTF-8のstd::stringをWindows用のワイド文字列（std::wstring）に変換するヘルパー関数
+ * @brief stringをwstringに変換するヘルパー関数
  *
- * @param str 変換元のUTF-8文字列
+ * @param str 変換元のstring
  *
- * @return 変換後のワイド文字列
+ * @return 変換後のwstring
  */
 static inline std::wstring ToWString(const std::string& str)
 {
@@ -53,7 +54,7 @@ static inline std::wstring ToWString(const std::string& str)
 }
 
 /*
- * @brief インスペクタ（UI）にメッシュレンダラーの設定を描画する
+ * @brief インスペクタにメッシュレンダラーの設定を描画する
  *
  * @return パラメータが変更された場合はtrue
  */
@@ -108,21 +109,28 @@ void MeshRendererComponent::LoadModel(GameContext& context, const std::string& m
     texturePath = texture;
     m_isLoaded = false;
 
-    // Direct3Dデバイスを取得
+    // パスが空の場合はロードを行わず、フラグだけをリセットして終了
+    if (modelPath.empty())
+    {
+        m_needsLoad = false;
+        return;
+    }
+
+    // デバイスを取得
     auto device = context.deviceResources.GetD3DDevice();
 
-    // DirectXTKのエフェクトファクトリを作成し、テクスチャ検索ディレクトリを設定
+    // エフェクトファクトリを作成し、テクスチャ検索ディレクトリを設定
     DirectX::EffectFactory fx(device);
     fx.SetDirectory(MODEL_DIRECTORY);
 
-    // パス文字列をワイド文字列に変換（Windows API向け）
+    // パス文字列をwstringに変換
     std::wstring wModelPath = ToWString(modelPath);
     std::wstring wTexPath = ToWString(texturePath);
 
     // リソースマネージャーのシングルトンを取得
     auto& rm = ResourceManager::GetInstance();
 
-    // 拡張子からCMOファイルかどうかを判定
+    // 拡張子がCMOファイルかどうかを判定
     bool isCMO = (modelPath.find(".cmo") != std::string::npos);
     if (isCMO)
     {
@@ -131,7 +139,7 @@ void MeshRendererComponent::LoadModel(GameContext& context, const std::string& m
     }
     else
     {
-        // SDKMESHなどの一般的なモデルを取得
+        // 一般的なモデルを取得
         m_model = rm.GetModel(device, wModelPath.c_str(), fx);
     }
 
@@ -140,17 +148,21 @@ void MeshRendererComponent::LoadModel(GameContext& context, const std::string& m
     // テクスチャパスが指定されている場合
     if (!texturePath.empty())
     {
-        // DDSテクスチャかどうかを判定して読み込み先を分ける
+        // DDSかどうかを判定して読み込み先を分ける
         if (texturePath.find(".dds") != std::string::npos)
+        {
             m_texture = rm.GetTextureDDS(device, wTexPath.c_str());
+        }
         else
+        {
             m_texture = rm.GetTexture(device, wTexPath.c_str());
+        }
     }
 
     // カスタムシェーダーの読み込み用オブジェクト
     Microsoft::WRL::ComPtr<ID3DBlob> vsBlob, psBlob;
 
-    // 頂点シェーダー（VS）の読み込みと作成
+    // 頂点シェーダーの読み込みと作成
     HRESULT hrVS = D3DReadFileToBlob(VS_SHADER_PATH, vsBlob.GetAddressOf());
     if (SUCCEEDED(hrVS))
     {
@@ -158,7 +170,7 @@ void MeshRendererComponent::LoadModel(GameContext& context, const std::string& m
                                    m_vertexShader.ReleaseAndGetAddressOf());
     }
 
-    // ピクセルシェーダー（PS）の読み込みと作成
+    // ピクセルシェーダーの読み込みと作成
     HRESULT hrPS = D3DReadFileToBlob(PS_SHADER_PATH, psBlob.GetAddressOf());
     if (SUCCEEDED(hrPS))
     {
@@ -220,8 +232,9 @@ void MeshRendererComponent::LoadModel(GameContext& context, const std::string& m
  *
  * @return なし
  */
-void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX view,
-            DirectX::CXMMATRIX proj, GameObject* owner, bool /*showHitboxes*/)
+void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3& /*cameraPos*/,
+                                   DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, GameObject* owner,
+                                   bool /*showHitboxes*/)
 {
     // UIからの変更等で再ロードが必要な場合はロード処理を実行
     if (m_needsLoad)
@@ -254,14 +267,27 @@ void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3
     // CMOモデルで、テクスチャが指定されていない場合
     if (isCMO && !hasTexture)
     {
+        // Fog設定をモデルのエフェクトへ反映
+        m_model->UpdateEffects(
+            [&](DirectX::IEffect* effect)
+            {
+                if (auto* fogEffect = dynamic_cast<DirectX::IEffectFog*>(effect))
+                {
+                    fogEffect->SetFogEnabled(context.fogEnabled);
+                    fogEffect->SetFogColor(context.fogColor);
+                    fogEffect->SetFogStart(context.fogStart);
+                    fogEffect->SetFogEnd(context.fogEnd);
+                }
+            });
+
         m_model->Draw(deviceContext, context.commonStates, world, view, proj, false,
                       [&]()
                       {
-                          // バックフェイスカリングを行わない
+                          // カリングを行わない
                           deviceContext->RSSetState(context.commonStates.CullNone());
                       });
     }
-    // テクスチャがあるモデルの場合（金塊など）
+    // テクスチャがあるモデルの場合
     else
     {
         // トランスフォーム行列をシェーダー向けに転置してバッファへ更新
@@ -290,7 +316,7 @@ void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3
                 // バックフェイスカリングを行わない
                 deviceContext->RSSetState(context.commonStates.CullNone());
 
-                // 使用するテクスチャを決定（未ロードの場合はダミーの真っ白なテクスチャを使用）
+                // 使用するテクスチャを決定
                 auto& rm = ResourceManager::GetInstance();
                 ID3D11ShaderResourceView* texToUse =
                     m_texture ? m_texture.Get() : rm.GetWhiteTexture(context.deviceResources.GetD3DDevice()).Get();
@@ -298,15 +324,19 @@ void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3
                 // ピクセルシェーダーにテクスチャをセット
                 deviceContext->PSSetShaderResources(0, 1, &texToUse);
 
-                // テクスチャサンプラーをリニア（滑らかな補間）に設定
+                // テクスチャサンプラーをリニアに設定
                 auto sampler = context.commonStates.LinearWrap();
                 deviceContext->PSSetSamplers(0, 1, &sampler);
 
                 // カスタムの頂点・ピクセルシェーダーを適用
                 if (m_vertexShader)
+                {
                     deviceContext->VSSetShader(m_vertexShader.Get(), nullptr, 0);
+                }
                 if (m_pixelShader)
+                {
                     deviceContext->PSSetShader(m_pixelShader.Get(), nullptr, 0);
+                }
 
                 // 頂点の入力レイアウトを適用
                 if (m_inputLayout)
@@ -349,7 +379,7 @@ nlohmann::json MeshRendererComponent::SaveToJson() const
  */
 void MeshRendererComponent::LoadFromJson(const nlohmann::json& j)
 {
-    // パス文字列を復元（存在しない場合は空文字）
+    // パス文字列を復元
     modelPath = j.value("modelPath", "");
     texturePath = j.value("texturePath", "");
 

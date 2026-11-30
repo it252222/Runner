@@ -11,6 +11,7 @@ public:
     // インスタンスの取得
     static AudioManager& GetInstance()
     {
+        // シングルトンのインスタンスを返す
         static AudioManager instance;
         if (!instance.m_isInitialized)
         {
@@ -19,21 +20,28 @@ public:
         return instance;
     }
 
+    // 毎フレームの更新処理
     void Update();
+
+    // サスペンドと再開の処理
     void Suspend();
     void Resume();
 
+    // BGMの再生と停止
     void PlayBGM(const std::wstring& filePath, float volume = 0.5f);
     void StopBGM();
 
+    // 効果音の再生と停止
     void PlaySE(const std::wstring& filePath, float volume = 1.0f);
     void StopSE(const std::wstring& filePath);
+
+    // マスターボリュームの設定
     void ApplyMasterVolume();
 
 private:
     AudioManager();
     ~AudioManager();
-    AudioManager(const AudioManager&) = delete;
+    AudioManager(const AudioManager&) = delete;           
     AudioManager& operator=(const AudioManager&) = delete;
 
     void Initialize();

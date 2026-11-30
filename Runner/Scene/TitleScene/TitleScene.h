@@ -32,14 +32,17 @@ private:
     static constexpr float CLEAR_COLOR_B = 0.02f;
     static constexpr float LOADING_TEXT_OFFSET_Y = 30.0f;
 
+    // タイトル画面の描画とシーン遷移を管理するクラス
     Title m_title;
     std::unique_ptr<DirectX::SpriteBatch> m_spriteBatch;
     std::unique_ptr<TextRenderer> m_textRenderer;
     std::unique_ptr<TextRenderer> m_titleTextRenderer;
 
+    // 非同期でのリソース読み込みタスク
     std::future<void> m_loadTask;
     bool m_isLoading = false;
 
+    // 設定UIの管理
     std::unique_ptr<SettingsUI> m_settingsUI;
     bool m_isSettingsOpen = false;
 };

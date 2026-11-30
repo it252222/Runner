@@ -13,6 +13,7 @@
 #include "System/CollisionRenderer.h"
 
 #include "GameComponents.h"
+#include "InputManager.h"
 
 using namespace DirectX;
 
@@ -91,7 +92,7 @@ void GameManager::Initialize(GameContext& gameContext, const std::string& mapCon
     m_ceiling->Initialize(gameContext.deviceResources.GetD3DDevice(), gameContext.deviceResources.GetD3DDeviceContext(),
                           true);
 
-    // 水たまりなどの床反射を描画するための反射マップを準備
+    // 水たまりなどの床反射を描画するための反射マップの準備
     m_reflectionMap = std::make_unique<ReflectionMap>();
     m_reflectionMap->Initialize(gameContext.deviceResources.GetD3DDevice(),
                                 gameContext.deviceResources.GetOutputSize().right,
@@ -177,7 +178,6 @@ void GameManager::Initialize(GameContext& gameContext, const std::string& mapCon
     m_prevEsc = false;
     m_returnToTitle = false;
     m_isPlayerEscaped = false;
-    m_prevF = false;
 }
 
 /**
@@ -187,6 +187,8 @@ void GameManager::Initialize(GameContext& gameContext, const std::string& mapCon
  */
 void GameManager::Update(GameContext& gameContext)
 {
+    auto& input = InputManager::GetInstance();
+
     m_currentGameContext = &gameContext;
     float dt = static_cast<float>(gameContext.timer.GetElapsedSeconds());
 
@@ -233,9 +235,10 @@ void GameManager::Update(GameContext& gameContext)
     }
 
     // ヒットボックス表示切替
-    if (state.F3 && !m_prevF3)
+    if (input.IsKeyDown(Keyboard::F3))
+    {
         m_showHitboxes = !m_showHitboxes;
-    m_prevF3 = state.F3;
+    }
 
     // プレイヤーの更新
     m_player->Update(gameContext, m_stage.get());
@@ -320,7 +323,7 @@ void GameManager::Update(GameContext& gameContext)
         m_canInteractElevator = m_stage->GetElevator()->IsLookingAtButton(cameraPos, camForward);
 
         // ボタンを見ている状態でFキーが押されたら脱出シーケンスをトリガー
-        if (state.F && !m_prevF && m_canInteractElevator)
+        if (input.GetAction("Interact"))
         {
             m_stage->GetElevator()->TryInteract(cameraPos, camForward);
         }
@@ -331,8 +334,6 @@ void GameManager::Update(GameContext& gameContext)
             m_isPlayerEscaped = true;
         }
     }
-
-    m_prevF = state.F;
 }
 
 /**
@@ -362,6 +363,9 @@ void GameManager::Render(GameContext& gameContext)
         lightPos = m_overridePos;
         lightColor = DirectX::XMFLOAT3(1.0f, 1.0f, 1.0f);
         lightRange = EDITOR_LIGHT_RANGE;
+
+        // エディタカメラ時は視認性を確保するためFogを無効化
+        gameContext.fogEnabled = false;
     }
     else
     {
@@ -374,10 +378,26 @@ void GameManager::Render(GameContext& gameContext)
             XMMatrixPerspectiveFovLH(XMConvertToRadians(CAMERA_FOV_DEGREES), aspectRatio, CAMERA_NEAR_Z, CAMERA_FAR_Z);
         mainView = m_player->GetCamera()->GetViewMatrix();
         cameraPos = m_player->GetCamera()->GetPosition();
+
+        // プレイヤーカメラのFog設定をGameContextへ反映
+        if (auto* cam = m_player->GetCamera())
+        {
+            gameContext.fogEnabled = cam->IsFogEnabled();
+            gameContext.fogColor = cam->GetFogColor();
+            gameContext.fogStart = cam->GetFogStart();
+            gameContext.fogEnd = cam->GetFogEnd();
+        }
     }
 
     // フレームごとにライトデータをリセット
     LightManager::ResetLightData(gameContext, cameraPos);
+
+    // Fog設定をライト定数バッファデータへ反映
+    gameContext.currentLightData.fogColor =
+    DirectX::XMFLOAT3(gameContext.fogColor.x, gameContext.fogColor.y, gameContext.fogColor.z);
+    gameContext.currentLightData.fogStart = gameContext.fogStart;
+    gameContext.currentLightData.fogEnd = gameContext.fogEnd;
+    gameContext.currentLightData.fogEnabled = gameContext.fogEnabled ? 1 : 0;
 
     // マップ上に配置されている動的オブジェクトのライトを収集
     if (m_stage)

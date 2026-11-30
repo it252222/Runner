@@ -3,14 +3,13 @@
 #include <vector>
 #include <memory>
 
-// コンポーネントを保持・管理できるオブジェクトの基底クラス
 class ComponentOwner
 {
 public:
     ComponentOwner() = default;
     virtual ~ComponentOwner() = default;
 
-    // コンポーネントの所有権が曖昧になるため、コピーは禁止する
+    // 所有権が曖昧になるため、コピーは禁止する
     ComponentOwner(const ComponentOwner&) = delete;
     ComponentOwner& operator=(const ComponentOwner&) = delete;
 
@@ -43,7 +42,7 @@ public:
      *
      * @tparam T 取得したいコンポーネントの型
      *
-     * @return 見つかったコンポーネントのポインタ。見つからなければnullptr。
+     * @return 見つかったコンポーネントのポインタ
      */
     template <typename T> T* GetComponent() const
     {

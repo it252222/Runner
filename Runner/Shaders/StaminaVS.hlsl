@@ -14,8 +14,11 @@ struct VSOutput
 // パススルー頂点シェーダー
 VSOutput main(VSInput input)
 {
+    // 画面上の位置を計算
     VSOutput output;
     output.pos = float4(input.pos, 1.0f);
+    // UV座標をそのまま出力
     output.tex = input.tex;
+    // 出力を返す
     return output;
 }

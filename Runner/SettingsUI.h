@@ -9,6 +9,7 @@
 class SettingsUI
 {
 public:
+    // 設定画面の結果
     enum class Result
     {
         None,
@@ -16,6 +17,7 @@ public:
         ReturnToTitle
     };
 
+    // 設定画面の状態
     enum class State
     {
         Main,
@@ -37,7 +39,7 @@ public:
     void Draw(GameContext& context, TextRenderer* textRenderer, bool inGame);
 
 private:
-    // --- レイアウト定数 ---
+    // レイアウト
     static constexpr float SLIDER_WIDTH = 400.0f;               // スライダー幅
     static constexpr float SLIDER_HALF_W = SLIDER_WIDTH / 2.0f; // スライダー半幅
     static constexpr float SLIDER_HEIGHT = 10.0f;               // スライダー高さ

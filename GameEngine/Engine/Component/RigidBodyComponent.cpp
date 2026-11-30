@@ -67,9 +67,30 @@ void RigidBodyComponent::Update(float dt, GameObject* owner, const ICollisionSou
     auto p = owner->GetPosition();
     DirectX::XMFLOAT3 pos{p.x, p.y, p.z};
 
-    // 物理挙動（速度や重力の計算）と、コライダーを使った壁・床への衝突判定・解決を実行する
+    // 物理挙動と、コライダーを使った壁・床への衝突判定・解決を実行する
     PhysicsSystem::ResolveMovement(this, collider, pos, dt, collisionSource);
 
     // 衝突判定や移動結果が反映された座標を、実際のオブジェクトに適用して更新する
     owner->SetPosition(DirectX::SimpleMath::Vector3(pos.x, pos.y, pos.z));
+}
+
+/*
+ * @brief 物理演算の積分処理を行う
+ *
+ * @param dt デルタタイム
+ *
+ * @return なし
+ */
+void RigidBodyComponent::Integrate(float dt)
+{
+        // キネマティックの場合は何もしない
+        if (isKinematic)
+            return;
+
+        // 重力が有効な場合、Y軸下方向へ重力加速度を加算する
+        if (useGravity)
+        {
+            // 重力定数にスケールと経過時間を掛けて速度を落とす
+            velocity.y -= 15.0f * gravityScale * dt;
+        }
 }

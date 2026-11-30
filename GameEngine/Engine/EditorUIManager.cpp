@@ -115,6 +115,7 @@ void EditorUIManager::Update(Game* game)
 
     // 再生中かどうかを取得
     bool isPlaying = EngineRenderState::GetInstance().IsPlaying();
+
     // 再生中の場合はSTOPボタンを表示し、停止中の場合はPLAYボタンを表示
     if (isPlaying)
     {
@@ -185,9 +186,11 @@ void EditorUIManager::Update(Game* game)
 
     // 編集用ビューの作成
     ImGui::Begin("Scene View", nullptr, panelFlags);
+
     // シーンビューのサイズと位置を取得
     ImVec2 scenePos = ImGui::GetCursorScreenPos();
     ImVec2 sceneRegionSize = ImGui::GetContentRegionAvail();
+
     // シーンビューのテクスチャを表示
     if (game->GetSceneSRV())
     {
@@ -206,7 +209,7 @@ void EditorUIManager::Update(Game* game)
         DirectX::XMMATRIX view, proj;
         DirectX::XMFLOAT3 pos;
 
-        // EngineRenderStateがオーバーライドカメラを取得できる場合、ピッキングレイを計算
+        // ピッキングレイを計算
         if (EngineRenderState::GetInstance().GetOverrideCamera(view, proj, pos))
         {
             // クリック位置からワールド空間のレイを計算
@@ -317,7 +320,7 @@ void EditorUIManager::Update(Game* game)
                     nextSelection = &objInfo;
                 }
 
-                // --- ① ドラッグ元（このオブジェクトをドラッグ可能にする） ---
+                // ドラッグ元
                 GameObject* dragObjPtr = obj;
                 if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID))
                 {
@@ -326,7 +329,7 @@ void EditorUIManager::Update(Game* game)
                     ImGui::EndDragDropSource();
                 }
 
-                // --- ② ドロップ先（このオブジェクトの上でドロップされたら子にする） ---
+                // ドロップ先
                 if (ImGui::BeginDragDropTarget())
                 {
                     if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_NODE"))
@@ -357,7 +360,7 @@ void EditorUIManager::Update(Game* game)
                 ImGui::PopID();
             };
 
-            // ルートレベル（親がいないオブジェクト）から順にツリーを描画
+            // ルートレベルから順にツリーを描画
             for (const auto& objInfo : objects)
             {
                 GameObject* objPtr = dynamic_cast<GameObject*>(objInfo.componentOwner);
@@ -489,7 +492,7 @@ void EditorUIManager::Update(Game* game)
         // 向きが変更され、再生中でなく、編集可能な場合、setRotationを呼び出す
         if (rotChanged && !isPlaying && canEditRot)
         {
-            DirectX::XMFLOAT3 radRot;
+            DirectX::XMFLOAT3 radRot = { 0.0f, 0.0f, 0.0f };
             radRot.x = DirectX::XMConvertToRadians(s_editRot[0]);
             radRot.y = DirectX::XMConvertToRadians(s_editRot[1]);
             radRot.z = DirectX::XMConvertToRadians(s_editRot[2]);
@@ -674,6 +677,7 @@ void EditorUIManager::Update(Game* game)
     // プレハブのルートディレクトリと現在のディレクトリを保持する変数
     static fs::path rootPath = GetPrefabDirectory();
     static fs::path currentPath = rootPath;
+
     // 現在のディレクトリが存在しない場合、ルートディレクトリに戻す
     if (!fs::exists(currentPath))
     {
@@ -743,6 +747,7 @@ void EditorUIManager::Update(Game* game)
             {
                 buttonLabel = "FILE";
             }
+
             // ボタンが押された場合の処理
             if (ImGui::Button(buttonLabel.c_str(), ImVec2(ASSET_THUMBNAIL_SIZE, ASSET_THUMBNAIL_SIZE)))
             {
@@ -779,6 +784,7 @@ void EditorUIManager::Update(Game* game)
                     }
                 }
             }
+
             ImGui::PopStyleColor(3);
 
             // ドラッグアンドドロップのソースとして設定する

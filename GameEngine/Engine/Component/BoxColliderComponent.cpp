@@ -4,7 +4,7 @@
 
 namespace
 {
-    // スライダーのステップ幅や最小・最大値の定数
+    // スライダーの定数
     constexpr float OFFSET_DRAG_SPEED = 0.05f;
     constexpr float EXTENTS_DRAG_SPEED = 0.05f;
     constexpr float MIN_EXTENTS = 0.01f;

@@ -11,6 +11,7 @@
 class InputManager
 {
 public:
+    // マウスボタンの列挙
     enum class MouseButton
     {
         Left,
@@ -20,6 +21,7 @@ public:
         X2
     };
 
+    // ゲームパッドの軸の列挙
     enum class GamepadAxis
     {
         None,
@@ -31,6 +33,7 @@ public:
         RightTrigger
     };
 
+    // ゲームパッドのボタンの列挙
     enum class GamepadButton
     {
         None,
@@ -129,6 +132,7 @@ public:
     void BindAxis(const std::string& axisName, DirectX::Keyboard::Keys posKey, DirectX::Keyboard::Keys negKey,
                   GamepadAxis padAxis = GamepadAxis::None);
 
+    // アクションの状態取得
     bool GetAction(const std::string& actionName) const;
     bool GetActionDown(const std::string& actionName) const;
     bool GetActionUp(const std::string& actionName) const;
@@ -169,7 +173,6 @@ private:
     float m_logicalW = 0.0f; // 論理幅
     float m_logicalH = 0.0f; // 論理高さ
 
-    // --- マジックナンバー定数化 ---
     static constexpr int DEFAULT_GAMEPAD_INDEX = 0; // 規定コントローラーインデックス
     static constexpr float AXIS_MAX_VALUE = 1.0f;   // 軸の最大値
     static constexpr float AXIS_MIN_VALUE = -1.0f;  // 軸の最小値

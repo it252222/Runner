@@ -21,7 +21,12 @@ public:
 
     virtual ~GameObject() = default;
 
-    // コンポーネントおよび配下の子オブジェクトの更新処理
+    /* 
+     * @brief コンポーネントおよび配下の子オブジェクトの更新処理
+     * 
+     * @param dt デルタタイム
+     * @param collisionSource 当たり判定のソース
+     */
     virtual void Update(float dt, const ICollisionSource* collisionSource)
     {
         // 自身のコンポーネントを更新
@@ -37,7 +42,15 @@ public:
         }
     }
 
-    // コンポーネントおよび配下の子オブジェクトの描画処理
+    /*
+     * @brief コンポーネントおよび配下の子オブジェクトの描画処理
+     * 
+     * @param context ゲームコンテキスト
+     * @param cameraPos カメラのワールド座標
+     * @param view ビュー行列
+     * @param proj 射影行列
+     * @param showHitboxes 当たり判定の可視化を行うかどうか
+    */
     virtual void Render(GameContext& context, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
                         DirectX::CXMMATRIX proj, bool showHitboxes = false)
     {
@@ -54,17 +67,31 @@ public:
         }
     }
 
-    // 名前のアクセサ
+    /*
+     * @brief オブジェクト名のアクセサ
+     * 
+     * @return オブジェクト名の参照
+    */
     const std::string& GetName() const
     {
         return m_name;
     }
+
+    /*
+     * @brief オブジェクト名のセッタ
+     * 
+     * @param name オブジェクト名
+    */
     void SetName(const std::string& name)
     {
         m_name = name;
     }
 
-    // 位置のアクセサ
+    /*
+     * @brief 位置のアクセサ
+     * 
+     * @return 位置の参照
+    */
     DirectX::SimpleMath::Vector3 GetPosition() const
     {
         return m_position;
@@ -74,17 +101,30 @@ public:
         m_position = pos;
     }
 
-    // 回転のアクセサ
+    /*
+     * @brief 回転のアクセサ
+     * 
+     * @return 回転の参照
+    */
     DirectX::SimpleMath::Vector3 GetRotation() const
     {
         return m_rotation;
     }
+    /*
+     * @brief 回転のセッタ
+     *
+     * @param rot 回転の値
+     */
     virtual void SetRotation(const DirectX::SimpleMath::Vector3& rot)
     {
         m_rotation = rot;
     }
 
-    // 親子の移動・回転を合成したワールド変換行列を取得
+    /*
+     * @brief ワールド変換行列のアクセサ
+     * 
+     * @return ワールド変換行列の参照
+     */
     DirectX::SimpleMath::Matrix GetWorldMatrix() const
     {
         DirectX::SimpleMath::Matrix localMat =
@@ -98,7 +138,11 @@ public:
         return localMat;
     }
 
-    // ワールド座標を取得
+    /*
+     * @brief ワールド座標を取得
+     * 
+     * @return ワールド座標の参照
+     */
     DirectX::SimpleMath::Vector3 GetWorldPosition() const
     {
         DirectX::SimpleMath::Matrix worldMat = GetWorldMatrix();
@@ -111,13 +155,21 @@ public:
         return m_parent;
     }
 
-    // 子オブジェクトのリストを取得する
+    /*
+     * @brief 子オブジェクトのリストを取得する
+     * 
+     * @return 子オブジェクトの参照
+     */
     const std::vector<std::shared_ptr<GameObject>>& GetChildren() const
     {
         return m_children;
     }
 
-    // 子オブジェクトを追加する
+    /*
+     * @brief 子オブジェクトを追加する
+     * 
+     * @param child 追加する子オブジェクト
+     */
     void AddChild(std::shared_ptr<GameObject> child)
     {
         if (!child)
@@ -132,7 +184,11 @@ public:
         m_children.push_back(child);
     }
 
-    // 子オブジェクトを削除する
+    /*
+     * @brief 子オブジェクトを削除する
+     * 
+     * @param child 削除する子オブジェクト
+     */
     void RemoveChild(GameObject* child)
     {
         for (auto it = m_children.begin(); it != m_children.end(); ++it)
@@ -146,7 +202,9 @@ public:
         }
     }
 
-    // 自身を現在の親から切り離す
+    /*
+     * @brief 自身を現在の親から切り離す
+     */
     void DetachFromParent()
     {
         if (m_parent)
@@ -155,17 +213,31 @@ public:
         }
     }
 
-    // プレハブ名に関するアクセサ
+    /*
+     * @brief プレハブ名に関するアクセサ
+     * 
+     * @return プレハブ名の参照
+     */
     const std::string& GetPrefabName() const
     {
         return m_prefabName;
     }
+
+    /*
+     * @brief プレハブ名を設定する
+     * 
+     * @param prefabName 設定するプレハブ名
+     */
     void SetPrefabName(const std::string& prefabName)
     {
         m_prefabName = prefabName;
     }
 
-    // 自身と子孫オブジェクト・コンポーネントを再帰的にJSONにシリアライズする
+    /*
+     * @brief オブジェクトをJSONにシリアライズする
+     * 
+     * @return シリアライズされたJSONデータ
+     */
     nlohmann::json SerializeToJson() const
     {
         nlohmann::json j;
@@ -196,7 +268,13 @@ public:
         return j;
     }
 
-    // JSONからオブジェクト階層をデシリアライズする
+    /*
+     * @brief JSONからオブジェクト階層をデシリアライズする
+     * 
+     * @param context ゲームコンテキスト
+     * @param j デシリアライズするJSONデータ
+     * @return デシリアライズされたGameObjectのunique_ptr
+     */
     static std::unique_ptr<GameObject> DeserializeFromJson(GameContext& context, const nlohmann::json& j);
 
 protected:

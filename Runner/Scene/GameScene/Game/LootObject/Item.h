@@ -78,12 +78,23 @@ public:
     {
         if (!m_model && !m_modelPath.empty())
         {
+            // デバイスを取得
             Microsoft::WRL::ComPtr<ID3D11Device> device;
             context->GetDevice(&device);
             DirectX::EffectFactory fx(device.Get());
+            // モデルのディレクトリを設定
             fx.SetDirectory(L"Resources/Models");
-            m_model = ResourceManager::GetInstance().GetModelCMO(device.Get(), m_modelPath, fx);
+            // モデルの拡張子を判定する
+            if (m_modelPath.find(L".cmo") != std::wstring::npos)
+            {
+                m_model = ResourceManager::GetInstance().GetModelCMO(device.Get(), m_modelPath, fx);
+            }
+            else
+            {
+                m_model = ResourceManager::GetInstance().GetModel(device.Get(), m_modelPath, fx);
+            }
 
+            // モデルのエフェクトを更新して、ライティングを有効にする
             if (m_model)
             {
                 m_model->UpdateEffects(
@@ -100,11 +111,12 @@ public:
             }
         }
 
+        // モデルがロードされていれば描画する
         if (m_model)
         {
             DirectX::SimpleMath::Matrix world = DirectX::SimpleMath::Matrix::CreateScale(m_uiScale) *
                                                 DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(
-                                                    m_uiRotation.y, m_uiRotation.x + DirectX::XM_PI, m_uiRotation.z) *
+                                                m_uiRotation.y, m_uiRotation.x + DirectX::XM_PI, m_uiRotation.z) *
                                                 DirectX::SimpleMath::Matrix::CreateTranslation(screenPos);
 
             m_model->Draw(context, states, world, view, proj, false,
@@ -171,7 +183,9 @@ class UtahTeapotItem : public Item
 {
 public:
     UtahTeapotItem()
-        : Item("Utah_Teapot", {{true, true, true}, {true, true, true}, {true, true, true}}, 4000,
+        : Item("Utah_Teapot", {
+            {true, true}, 
+            {true, true}, }, 4000,
                L"Resources/Models/Utah_Teapot.sdkmesh", 25.0f, DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0),
                L"何の変哲もない普通のティーポット\nなぜだか親しみのある形をしている")
     {

@@ -88,11 +88,12 @@ SettingsUI::Result SettingsUI::Update(GameContext& context, bool inGame)
     float clientW = static_cast<float>(clientRect.right - clientRect.left);
     float clientH = static_cast<float>(clientRect.bottom - clientRect.top);
 
+    // 実際の出力サイズを取得して、スケーリングを考慮したマウス座標を計算する
     auto size = context.deviceResources.GetOutputSize();
     float screenW = static_cast<float>(size.right - size.left);
     float screenH = static_cast<float>(size.bottom - size.top);
 
-    // X,Y座標は判定に使うため生のマウス状態から取得
+    // X,Y座標を判定に使うため生のマウス状態から取得
     auto mouseState = inputManager.GetMouseState();
     float mouseX = static_cast<float>(mouseState.x) * (screenW / clientW);
     float mouseY = static_cast<float>(mouseState.y) * (screenH / clientH);
@@ -102,7 +103,9 @@ SettingsUI::Result SettingsUI::Update(GameContext& context, bool inGame)
     float scaleY = screenH / 720.0f;
     float uiScale = std::min(scaleX, scaleY);
     if (uiScale < 0.1f)
+    {
         uiScale = 0.1f;
+    }
 
     // スケール済みのレイアウト用数値を計算
     float scaledSliderW = SLIDER_WIDTH * uiScale;
@@ -120,6 +123,7 @@ SettingsUI::Result SettingsUI::Update(GameContext& context, bool inGame)
     float cx = screenW / 2.0f;
     float cy = screenH / 2.0f;
 
+    // メイン画面の判定
     if (m_state == State::Main)
     {
         // スライダーのドラッグ操作判定
@@ -163,6 +167,7 @@ SettingsUI::Result SettingsUI::Update(GameContext& context, bool inGame)
             }
         }
     }
+    // タイトルへ戻る確認画面の判定
     else if (m_state == State::ConfirmTitle)
     {
         // タイトルへ戻る確認画面の判定
@@ -223,6 +228,7 @@ void SettingsUI::Draw(GameContext& context, TextRenderer* textRenderer, bool inG
     float scaledKnobHalfW = KNOB_HALF_W * uiScale;
     float scaledKnobH = KNOB_HEIGHT * uiScale;
 
+    // スケール済みのボタン用数値を計算
     float scaledBtnW = BUTTON_WIDTH * uiScale;
     float scaledBtnHalfW = BUTTON_HALF_W * uiScale;
     float scaledBtnH = BUTTON_HEIGHT * uiScale;

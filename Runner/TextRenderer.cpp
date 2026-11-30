@@ -26,8 +26,6 @@ void TextRenderer::Initialize(ID3D11Device* device, const wchar_t* fontFilePath)
 
 /**
  * @brief 画面サイズに合わせて文字の拡大率を更新する
- *        基準解像度(REFERENCE_WIDTH x REFERENCE_HEIGHT)のとき 1.0 となり、
- *        縦横それぞれの比率のうち小さい方を採用する（はみ出し防止）
  *
  * @param width 描画解像度の幅
  * @param height 描画解像度の高さ
@@ -38,12 +36,16 @@ void TextRenderer::SetScreenSize(float width, float height)
     if (width <= 0.0f || height <= 0.0f)
         return;
 
+    // 基準解像度に対する拡大率を計算する
     float scaleX = width / REFERENCE_WIDTH;
     float scaleY = height / REFERENCE_HEIGHT;
     float scale = (scaleX < scaleY) ? scaleX : scaleY;
 
+    // 最小の拡大率を設定する
     if (scale < MIN_UI_SCALE)
+    {
         scale = MIN_UI_SCALE;
+    }
 
     s_uiScale = scale;
 }
@@ -82,6 +84,7 @@ void TextRenderer::DrawString(SpriteBatch* spriteBatch, const wchar_t* text, Vec
     // 整列方向に応じて描画の原点を調整する
     if (alignment != TextAlignment::Left)
     {
+        // 文字列のサイズを取得して原点を計算する
         Vector2 textSize = m_font->MeasureString(text);
         if (alignment == TextAlignment::Center)
         {
@@ -94,8 +97,6 @@ void TextRenderer::DrawString(SpriteBatch* spriteBatch, const wchar_t* text, Vec
     }
 
     // finalScale は一番最後の引数だけで適用されます
-    m_font->DrawString(spriteBatch, text, position, color, 0.0f, origin, finalScale);
-
     m_font->DrawString(spriteBatch, text, position, color, 0.0f, origin, finalScale);
 }
 
@@ -113,15 +114,16 @@ void TextRenderer::DrawString(DirectX::SpriteBatch* spriteBatch, const std::stri
                               DirectX::SimpleMath::Vector2 position, DirectX::SimpleMath::Color color,
                               TextAlignment alignment, float scale)
 {
+    // デバイスやスプライトバッチが初期化されていない場合は描画しない
     if (utf8Text.empty())
         return;
 
-    // UTF-8からUTF-16への変換に必要なバッファサイズを計算
+    // stringからwstringへの変換に必要なバッファサイズを計算
     int size_needed = MultiByteToWideChar(CP_UTF8, 0, &utf8Text[0], (int)utf8Text.size(), NULL, 0);
     if (size_needed <= 0)
         return;
 
-    // UTF-16に変換
+    // wstringに変換
     std::wstring utf16Text(size_needed, 0);
     MultiByteToWideChar(CP_UTF8, 0, &utf8Text[0], (int)utf8Text.size(), &utf16Text[0], size_needed);
 
@@ -131,27 +133,29 @@ void TextRenderer::DrawString(DirectX::SpriteBatch* spriteBatch, const std::stri
 
 /**
  * @brief 矩形領域内に文字列を描画する
- *        拡大率は DrawString 側で掛けるため、ここでは基準の scale をそのまま渡す
  *
  * @param spriteBatch スプライトバッチ
  * @param text 描画文字列
  * @param rect 矩形領域
  * @param color 文字色
  * @param alignment 整列方向
- * @param scale スケール（基準解像度での大きさ）
+ * @param scale スケール
  */
 void TextRenderer::DrawStringInRect(SpriteBatch* spriteBatch, const wchar_t* text, const RECT& rect, Color color,
                                     TextAlignment alignment, float scale)
 {
+    // デバイスやスプライトバッチが初期化されていない場合は描画しない
     if (!m_font || !spriteBatch)
         return;
 
+    // 矩形の左上座標と幅を取得
     float x = static_cast<float>(rect.left);
     float y = static_cast<float>(rect.top);
     float width = static_cast<float>(rect.right - rect.left);
-
+    // 矩形の左上座標を基準に描画位置を設定
     Vector2 position(x, y);
 
+    // 整列方向に応じて描画位置を調整する
     if (alignment == TextAlignment::Center)
     {
         position.x = x + width / 2.0f;
@@ -160,7 +164,7 @@ void TextRenderer::DrawStringInRect(SpriteBatch* spriteBatch, const wchar_t* tex
     {
         position.x = x + width;
     }
-
+    // 左揃えの場合は position.x はそのまま
     DrawString(spriteBatch, text, position, color, alignment, scale);
 }
 
@@ -177,11 +181,13 @@ void TextRenderer::DrawStringInRect(SpriteBatch* spriteBatch, const wchar_t* tex
 void TextRenderer::DrawFormatString(SpriteBatch* spriteBatch, Vector2 position, Color color, TextAlignment alignment,
                                     float scale, const wchar_t* format, ...)
 {
+    // 可変引数を使って書式付き文字列を作成する
     wchar_t buffer[TEXT_BUFFER_SIZE];
     va_list args;
     va_start(args, format);
     vswprintf_s(buffer, TEXT_BUFFER_SIZE, format, args);
     va_end(args);
 
+    // 作成した文字列を描画する
     DrawString(spriteBatch, buffer, position, color, alignment, scale);
 }

@@ -9,7 +9,6 @@
 #include "Engine/EditorUIManager.h"
 #include "Engine/EditorCamera.h"
 
-// ゲームのヘッダーを読み込む
 #include "IGameApp.h"
 
 // A basic game implementation that creates a D3D11 device and
@@ -88,21 +87,21 @@ private:
     void CreateGameScreenResources(int width, int height);
 
 	// Game View用リソース
-    Microsoft::WRL::ComPtr<ID3D11Texture2D> m_gameRenderTarget;
-    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_gameRTV;
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_gameSRV;
-    Microsoft::WRL::ComPtr<ID3D11Texture2D> m_gameDepthStencil;
-    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_gameDSV;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> m_gameRenderTarget; // レンダーターゲット
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_gameRTV;   // レンダーターゲットビュー
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_gameSRV; // シェーダーリソースビュー
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> m_gameDepthStencil; // 深度ステンシルバッファ
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_gameDSV;   // 深度ステンシルビュー
 
     // Scene View用リソース
-    Microsoft::WRL::ComPtr<ID3D11Texture2D>          m_sceneRenderTarget;
-    Microsoft::WRL::ComPtr<ID3D11RenderTargetView>   m_sceneRTV;
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_sceneSRV;
-    Microsoft::WRL::ComPtr<ID3D11Texture2D>          m_sceneDepthStencil;
-    Microsoft::WRL::ComPtr<ID3D11DepthStencilView>   m_sceneDSV;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> m_sceneRenderTarget; //レンダーターゲット
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_sceneRTV;   //レンダーターゲットビュー
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_sceneSRV; //シェーダーリソースビュー
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> m_sceneDepthStencil; //深度ステンシルバッファ
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_sceneDSV;   //深度ステンシルビュー
 
     // エディタUIマネージャー
-    std::unique_ptr<EditorUIManager> m_editorUIManager;
+    std::unique_ptr<EditorUIManager> m_editorUIManager; 
 	std::unique_ptr<EditorCamera> m_editorCamera;
 
     // ゲームの解像度

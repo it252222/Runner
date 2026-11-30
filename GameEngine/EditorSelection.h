@@ -19,7 +19,7 @@ struct SelectedObjectInfo
     std::string name;   // オブジェクトの名前
     std::string id; // オブジェクトのID
     DirectX::XMFLOAT3 position; // オブジェクトの位置
-    DirectX::XMFLOAT3 rotation; // オブジェクトの向き（オイラー角など）
+    DirectX::XMFLOAT3 rotation; // オブジェクトの向き
 
     // Positionを実体へ反映するためのコールバック
     std::function<void(const DirectX::XMFLOAT3&)> setPosition;

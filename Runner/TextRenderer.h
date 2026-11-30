@@ -15,8 +15,6 @@ enum class TextAlignment
 };
 
 // フォントを用いた文字列描画を管理するクラス
-// ※ 描画時に渡す scale は「基準解像度(REFERENCE_WIDTH x REFERENCE_HEIGHT)で見たときの大きさ」として扱い、
-//    実際の画面サイズに応じた倍率を内部で掛けて描画する
 class TextRenderer
 {
 public:
@@ -36,7 +34,7 @@ public:
                     DirectX::SimpleMath::Color color = DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f),
                     TextAlignment alignment = TextAlignment::Left, float scale = 1.0f);
 
-    // 座標指定での描画(std::string)
+    // 座標指定での描画
     void DrawString(DirectX::SpriteBatch* spriteBatch, const std::string& utf8Text, DirectX::SimpleMath::Vector2 position,
                     DirectX::SimpleMath::Color color = DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f),
                     TextAlignment alignment = TextAlignment::Left, float scale = 1.0f);
@@ -61,7 +59,7 @@ private:
     static constexpr float RECT_PADDING_X = 10.0f;     // 矩形描画時の左右パディング
 
     // --- 画面サイズ連動 ---
-    static constexpr float REFERENCE_WIDTH = 1280.0f; // 文字サイズを設計した基準解像度（幅）
-    static constexpr float REFERENCE_HEIGHT = 720.0f; // 文字サイズを設計した基準解像度（高さ）
-    static constexpr float MIN_UI_SCALE = 0.1f;       // 拡大率の下限（極端に小さい画面で文字が消えないようにする）
+    static constexpr float REFERENCE_WIDTH = 1280.0f; // 文字サイズを設計した基準解像度
+    static constexpr float REFERENCE_HEIGHT = 720.0f; // 文字サイズを設計した基準解像度
+    static constexpr float MIN_UI_SCALE = 0.1f;       // 拡大率の下限
 };

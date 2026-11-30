@@ -5,20 +5,15 @@
 
 using namespace DirectX;
 Camera::Camera()
-    : m_position(0, 0, 0)
-    , m_yaw(0.0f)
-    , m_pitch(0.0f)
-    , m_targetYaw(0.0f)
-    , m_targetPitch(0.0f)
-    , m_headBobTimer(0.0f),
-      m_headBobOffsetY(0.0f)
-    , m_isThirdPerson(false)
+    : m_position(0, 0, 0), m_yaw(0.0f), m_pitch(0.0f), m_targetYaw(0.0f), m_targetPitch(0.0f), m_headBobTimer(0.0f),
+      m_headBobOffsetY(0.0f), m_isThirdPerson(false), m_fogEnabled(true), m_fogColor(DirectX::Colors::Black),
+      m_fogStart(2.0f), m_fogEnd(20.0f)
 {
 }
 
 /**
  * @brief カメラの初期位置と向きを設定して初期化する
- * 
+ *
  * @param startPos 初期位置のワールド座標
  * @param startYaw 初期向きの水平角度
  */
