@@ -1,8 +1,6 @@
 ﻿#include "pch.h"
 #include "TutorialScene.h"
 
-using namespace DirectX;
-
 // シーン切り替え時に呼び出される関数
 void TutorialScene::OnEnter(GameContext& gameContext)
 {

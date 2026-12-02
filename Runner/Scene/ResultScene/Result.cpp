@@ -3,9 +3,6 @@
 #include <algorithm>
 #include <cmath>
 
-using namespace DirectX;
-using namespace DirectX::SimpleMath;
-
 /**
  * @brief 数値にカンマ区切りのフォーマットを適用する
  * 
@@ -41,8 +38,8 @@ void Result::Initialize(GameContext& context)
     auto context3D = context.deviceResources.GetD3DDeviceContext();
 
     // 2D描画用のスプライトバッチと、ステート管理オブジェクトを生成
-    m_spriteBatch = std::make_unique<SpriteBatch>(context3D);
-    m_states = std::make_unique<CommonStates>(device);
+    m_spriteBatch = std::make_unique<DirectX::SpriteBatch>(context3D);
+    m_states = std::make_unique<DirectX::CommonStates>(device);
 
     // 画面全体を覆う半透明背景を描画するため白テクスチャを生成
     CreateBlankTexture(device);
@@ -170,25 +167,25 @@ void Result::Render(GameContext& context)
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
 
     // 2D UIの描画開始
-    m_spriteBatch->Begin(SpriteSortMode_Deferred, m_states->NonPremultiplied());
+    m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, m_states->NonPremultiplied());
 
     // 画面全体を覆う半透明の黒背景を描画
-    Vector2 bgPos(0, 0);
-    Vector2 bgScale(screenW, screenH);
-    Color bgColor(0.0f, 0.0f, 0.0f, BG_ALPHA);
-    m_spriteBatch->Draw(m_blankTexture.Get(), bgPos, nullptr, bgColor, 0.0f, Vector2::Zero, bgScale);
+    DirectX::SimpleMath::Vector2 bgPos(0, 0);
+    DirectX::SimpleMath::Vector2 bgScale(screenW, screenH);
+    DirectX::SimpleMath::Color bgColor(0.0f, 0.0f, 0.0f, BG_ALPHA);
+    m_spriteBatch->Draw(m_blankTexture.Get(), bgPos, nullptr, bgColor, 0.0f, DirectX::SimpleMath::Vector2::Zero, bgScale);
 
     if (m_textRenderer)
     {
         // メインタイトルを左上に描画
         m_textRenderer->DrawString(m_spriteBatch.get(), L"MISSION CLEARED",
-                                   Vector2(TITLE_POS_X * uiScale, TITLE_POS_Y * uiScale),
-                                   Color(0.0f, 0.85f, 1.0f, 1.0f), TextAlignment::Left, 1.0f * uiScale);
+                                   DirectX::SimpleMath::Vector2(TITLE_POS_X * uiScale, TITLE_POS_Y * uiScale),
+                                   DirectX::SimpleMath::Color(0.0f, 0.85f, 1.0f, 1.0f), TextAlignment::Left, 1.0f * uiScale);
 
         // レシート部分の見出しを描画
         float listStartY = LIST_START_Y * uiScale;
         m_textRenderer->DrawString(m_spriteBatch.get(), L"--- SOLD ITEMS ---",
-                                   Vector2(TITLE_POS_X * uiScale, listStartY), Color(0.7f, 0.7f, 0.7f, 1.0f),
+                                   DirectX::SimpleMath::Vector2(TITLE_POS_X * uiScale, listStartY), DirectX::SimpleMath::Color(0.7f, 0.7f, 0.7f, 1.0f),
                                    TextAlignment::Left, 0.5f * uiScale);
 
         // レシートの最初の行のY座標を算出
@@ -200,12 +197,12 @@ void Result::Render(GameContext& context)
             const auto& item = m_extractedItems[i];
 
             // アイテム名を左揃えで描画
-            m_textRenderer->DrawString(m_spriteBatch.get(), item.name.c_str(), Vector2(TITLE_POS_X * uiScale, currentY),
-                                       Color(1.0f, 1.0f, 1.0f, 1.0f), TextAlignment::Left, 0.5f * uiScale);
+            m_textRenderer->DrawString(m_spriteBatch.get(), item.name.c_str(), DirectX::SimpleMath::Vector2(TITLE_POS_X * uiScale, currentY),
+                                       DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f), TextAlignment::Left, 0.5f * uiScale);
 
             // アイテムの売却価格を右揃えで描画
-            m_textRenderer->DrawFormatString(m_spriteBatch.get(), Vector2(600.0f * uiScale, currentY),
-                                             Color(0.8f, 0.8f, 0.0f, 1.0f), TextAlignment::Right, 0.5f * uiScale,
+            m_textRenderer->DrawFormatString(m_spriteBatch.get(), DirectX::SimpleMath::Vector2(600.0f * uiScale, currentY),
+                                             DirectX::SimpleMath::Color(0.8f, 0.8f, 0.0f, 1.0f), TextAlignment::Right, 0.5f * uiScale,
                                              L"+ %d", item.value);
 
             // 次の行へY座標を下げる
@@ -216,15 +213,15 @@ void Result::Render(GameContext& context)
         float scoreY = screenH - (SCORE_BOTTOM_OFFSET * uiScale);
         m_textRenderer->DrawString(
             m_spriteBatch.get(), L"TOTAL STASH VALUE",
-            Vector2(screenW - (RIGHT_MARGIN * uiScale), scoreY - (SCORE_LABEL_OFFSET_Y * 1.5f * uiScale)),
-            Color(0.7f, 0.7f, 0.7f, 1.0f), TextAlignment::Right, 0.5f * uiScale);
+            DirectX::SimpleMath::Vector2(screenW - (RIGHT_MARGIN * uiScale), scoreY - (SCORE_LABEL_OFFSET_Y * 1.5f * uiScale)),
+            DirectX::SimpleMath::Color(0.7f, 0.7f, 0.7f, 1.0f), TextAlignment::Right, 0.5f * uiScale);
 
         // 表示用のスコアを整数にキャスト
         int currentScore = static_cast<int>(m_displayValue);
 
         // 実際の合計金額を大きく黄色で右下に描画
-        m_textRenderer->DrawFormatString(m_spriteBatch.get(), Vector2(screenW - (RIGHT_MARGIN * uiScale), scoreY),
-                                         Color(1.0f, 0.8f, 0.0f, 1.0f), TextAlignment::Right, 1.0f * uiScale, L"$ %d",
+        m_textRenderer->DrawFormatString(m_spriteBatch.get(), DirectX::SimpleMath::Vector2(screenW - (RIGHT_MARGIN * uiScale), scoreY),
+                                         DirectX::SimpleMath::Color(1.0f, 0.8f, 0.0f, 1.0f), TextAlignment::Right, 1.0f * uiScale, L"$ %d",
                                          currentScore);
 
         // すべての売却が完了した場合のみ、案内テキストを表示する
@@ -233,8 +230,8 @@ void Result::Render(GameContext& context)
             // Sin波を使ってアルファ値を変動させ、滑らかに点滅させる
             float alpha = (std::sin(m_blinkTimer) + 1.0f) * 0.5f * 0.8f + 0.2f;
             m_textRenderer->DrawString(m_spriteBatch.get(), L"Press SPACE to Title",
-                                       Vector2(screenW * 0.5f, screenH - (50.0f * uiScale)),
-                                       Color(1.0f, 1.0f, 1.0f, alpha), TextAlignment::Center, 0.4f * uiScale);
+                                       DirectX::SimpleMath::Vector2(screenW * 0.5f, screenH - (50.0f * uiScale)),
+                                       DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, alpha), TextAlignment::Center, 0.4f * uiScale);
         }
     }
 
@@ -253,12 +250,12 @@ void Result::Render(GameContext& context)
         deviceContext->OMSetDepthStencilState(context.commonStates.DepthDefault(), 0);
 
         // 3D空間の座標系を、2Dの画面座標系と一致させるための正射影マトリクス
-        SimpleMath::Matrix proj =
-            SimpleMath::Matrix::CreateOrthographicOffCenter(0.0f, screenW, screenH, 0.0f, -1000.0f, 1000.0f);
+        DirectX::SimpleMath::Matrix proj =
+            DirectX::SimpleMath::Matrix::CreateOrthographicOffCenter(0.0f, screenW, screenH, 0.0f, -1000.0f, 1000.0f);
 
         // 3Dモデルの大きさを
         float modelScale = uiScale * 0.3f;
-        SimpleMath::Matrix view = SimpleMath::Matrix::CreateScale(modelScale, modelScale, 1.0f);
+        DirectX::SimpleMath::Matrix view = DirectX::SimpleMath::Matrix::CreateScale(modelScale, modelScale, 1.0f);
 
         // モデル群を配置する基準点
         float modelBaseX = screenW * 0.75f;
@@ -289,10 +286,10 @@ void Result::Render(GameContext& context)
                 // アイテムをその場で自転させる
                 float rotationY = m_modelTimer * 1.2f;
 
-                // 一度画面外で見えないように描画命令を走らせておく
-                m_rawItems[i]->DrawIcon(deviceContext, context.commonStates, view, proj, Vector3(-10000.0f, -10000.0f, 0.0f));
+                // 画面外で見えないように描画命令を走らせる
+                m_rawItems[i]->DrawIcon(deviceContext, context.commonStates, view, proj, DirectX::SimpleMath::Vector3(-10000.0f, -10000.0f, 0.0f));
 
-                Vector3 localPos(posX / modelScale, posY / modelScale, 0.0f);
+                DirectX::SimpleMath::Vector3 localPos(posX / modelScale, posY / modelScale, 0.0f);
 
                 // 算出した座標と自転角を元に、詳細表示用のモデルを描画する
                 m_rawItems[i]->DrawInspect(deviceContext, context.commonStates, view, proj, localPos, rotationY);

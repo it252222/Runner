@@ -23,15 +23,14 @@ class Enemy : public GameObject
 {
 private:
     // 調整用定数パラメータ
-    static constexpr float SIGHT_RANGE = 10.0f;          // 敵の視界が届く距離
-    static constexpr float SIGHT_ANGLE = 120.0f;         // 敵の視野角
-    static constexpr float FACE_HEIGHT_OFFSET = 1.6f;   // ジャンプスケア判定用の顔の高さオフセット
-    static constexpr float GRAVITY = 15.0f;             // エネミーに働く重力の強さ
-    static constexpr float REACH_DISTANCE = 0.5f;       // 経路の経由地に到達したとみなす距離
-    static constexpr float LOOK_AROUND_TIME = 3.0f;     // 停止して周囲を見回す時間
-    static constexpr float LOSE_TARGET_TIME = 4.0f;     // プレイヤーを見失ってから追跡を諦めるまでの時間
-    static constexpr float MAX_HEAR_DISTANCE = 15.0f;   // 足音の聞こえる範囲
-
+    static constexpr float SIGHT_RANGE = 10.0f;       // 敵の視界が届く距離
+    static constexpr float SIGHT_ANGLE = 120.0f;      // 敵の視野角
+    static constexpr float FACE_HEIGHT_OFFSET = 1.6f; // ジャンプスケア判定用の顔の高さオフセット
+    static constexpr float GRAVITY = 15.0f;           // エネミーに働く重力の強さ
+    static constexpr float REACH_DISTANCE = 0.5f;     // 経路の経由地に到達したとみなす距離
+    static constexpr float LOOK_AROUND_TIME = 3.0f;   // 停止して周囲を見回す時間
+    static constexpr float LOSE_TARGET_TIME = 4.0f;   // プレイヤーを見失ってから追跡を諦めるまでの時間
+    static constexpr float MAX_HEAR_DISTANCE = 15.0f; // 足音の聞こえる範囲
 
 public:
     Enemy();
@@ -40,7 +39,7 @@ public:
     void Update(GameContext& context, const Stage* stage, const Player* player);
     void Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, bool showHitboxes = false);
 
-    // --- ゲッター・セッター ---
+    // ゲッター・セッター
     DirectX::XMFLOAT3 GetPosition() const
     {
         return m_position;
@@ -53,6 +52,7 @@ public:
     void SetPosition(const DirectX::XMFLOAT3& pos)
     {
         m_position = pos;
+        GameObject::SetPosition(DirectX::SimpleMath::Vector3(pos.x, pos.y, pos.z));
     };
 
 private:

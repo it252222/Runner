@@ -7,9 +7,6 @@
 #include <filesystem>
 #include <nlohmann/json.hpp>
 
-using namespace DirectX;
-using namespace DirectX::SimpleMath;
-
 /**
  * @brief StageEditorクラスのコンストラクタ。内部のカメラ座標を初期化します。
  */
@@ -25,8 +22,8 @@ StageEditor::StageEditor()
  */
 void StageEditor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 {
-    m_spriteBatch = std::make_unique<SpriteBatch>(context);
-    m_states = std::make_unique<CommonStates>(device);
+    m_spriteBatch = std::make_unique<DirectX::SpriteBatch>(context);
+    m_states = std::make_unique<DirectX::CommonStates>(device);
 
     CreateBlankTexture(device);
 
@@ -43,7 +40,7 @@ void StageEditor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
     {
         if (std::filesystem::exists(path))
         {
-            m_font = std::make_unique<SpriteFont>(device, path);
+            m_font = std::make_unique<DirectX::SpriteFont>(device, path);
             break;
         }
     }
@@ -54,9 +51,9 @@ void StageEditor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
             "\n[警告] .spritefontファイルが見つからないため、文字は表示されませんがツールは使用可能です。\n\n");
     }
 
-    m_prevScrollWheelValue = Mouse::Get().GetState().scrollWheelValue;
+    m_prevScrollWheelValue = DirectX::Mouse::Get().GetState().scrollWheelValue;
     m_zoom = 24.0f;
-    m_cameraPos = Vector2(DEFAULT_MAP_WIDTH * m_zoom / 2.0f, DEFAULT_MAP_HEIGHT * m_zoom / 2.0f);
+    m_cameraPos = DirectX::SimpleMath::Vector2(DEFAULT_MAP_WIDTH * m_zoom / 2.0f, DEFAULT_MAP_HEIGHT * m_zoom / 2.0f);
 
     m_mapWidth = DEFAULT_MAP_WIDTH;
     m_mapHeight = DEFAULT_MAP_HEIGHT;
@@ -132,7 +129,7 @@ void StageEditor::LoadMapData(const std::string& jsonPath, int mapIndex)
             eData.hasStart = true;
             for (const auto& cp : eObj["checkpoints"])
             {
-                eData.checkpoints.push_back(Vector3(cp["x"], cp["y"], cp["z"]));
+                eData.checkpoints.push_back(DirectX::SimpleMath::Vector3(cp["x"], cp["y"], cp["z"]));
             }
             m_editorEnemies.push_back(eData);
         }
@@ -144,7 +141,7 @@ void StageEditor::LoadMapData(const std::string& jsonPath, int mapIndex)
         eData.hasStart = true;
         for (const auto& cp : mapObj["enemyCheckpoints"])
         {
-            eData.checkpoints.push_back(Vector3(cp["x"], cp["y"], cp["z"]));
+            eData.checkpoints.push_back(DirectX::SimpleMath::Vector3(cp["x"], cp["y"], cp["z"]));
         }
         m_editorEnemies.push_back(eData);
     }
@@ -331,8 +328,8 @@ void StageEditor::Update(GameContext& context)
         m_debugTimer -= dt;
     }
 
-    auto mouseState = Mouse::Get().GetState();
-    auto kbState = Keyboard::Get().GetState();
+    auto mouseState = DirectX::Mouse::Get().GetState();
+    auto kbState = DirectX::Keyboard::Get().GetState();
 
     bool clicked = mouseState.leftButton && !m_prevLeftButton;
     bool rClicked = mouseState.rightButton && !m_prevRightButton;
@@ -367,7 +364,7 @@ void StageEditor::Update(GameContext& context)
     auto outputSize = context.deviceResources.GetOutputSize();
     float screenW = static_cast<float>(outputSize.right - outputSize.left);
     float screenH = static_cast<float>(outputSize.bottom - outputSize.top);
-    Vector2 screenCenter(screenW / 2.0f, screenH / 2.0f);
+    DirectX::SimpleMath::Vector2 screenCenter(screenW / 2.0f, screenH / 2.0f);
 
     float sidebarWidth = 260.0f;
     float sidebarX = screenW - sidebarWidth;
@@ -466,12 +463,12 @@ void StageEditor::Update(GameContext& context)
         {
             if (!m_prevMiddleButton)
             {
-                m_dragStartMousePos = Vector2(static_cast<float>(mouseState.x), static_cast<float>(mouseState.y));
+                m_dragStartMousePos = DirectX::SimpleMath::Vector2(static_cast<float>(mouseState.x), static_cast<float>(mouseState.y));
                 m_dragStartCameraPos = m_cameraPos;
             }
             else
             {
-                m_cameraPos = m_dragStartCameraPos - Vector2(static_cast<float>(mouseState.x) - m_dragStartMousePos.x,
+                m_cameraPos = m_dragStartCameraPos - DirectX::SimpleMath::Vector2(static_cast<float>(mouseState.x) - m_dragStartMousePos.x,
                                                              static_cast<float>(mouseState.y) - m_dragStartMousePos.y);
             }
         }
@@ -489,7 +486,7 @@ void StageEditor::Update(GameContext& context)
                 if (clicked)
                 {
                     m_editorEnemies[m_currentEnemyIdx].startPos =
-                        Vector3(gridX * 4.0f, -2.0f + m_currentFloorIdx * 4.0f, -gridY * 4.0f);
+                        DirectX::SimpleMath::Vector3(gridX * 4.0f, -2.0f + m_currentFloorIdx * 4.0f, -gridY * 4.0f);
                     m_editorEnemies[m_currentEnemyIdx].hasStart = true;
                 }
                 else if (rClicked)
@@ -502,7 +499,7 @@ void StageEditor::Update(GameContext& context)
                 if (clicked)
                 {
                     m_editorEnemies[m_currentEnemyIdx].checkpoints.push_back(
-                        Vector3(gridX * 4.0f, -2.0f + m_currentFloorIdx * 4.0f, -gridY * 4.0f));
+                        DirectX::SimpleMath::Vector3(gridX * 4.0f, -2.0f + m_currentFloorIdx * 4.0f, -gridY * 4.0f));
                 }
                 else if (rClicked)
                 {
@@ -524,33 +521,33 @@ void StageEditor::Update(GameContext& context)
 }
 
 /**
- * @brief タイルIDに対応する描画用の色情報を取得します。
+ * @brief タイルIDに対応する描画用の色情報を取得する
  * @param tileId 判定するタイルのID
  * @return 描画用のColor構造体
  */
-Color StageEditor::GetTileColor(int tileId) const
+DirectX::SimpleMath::Color StageEditor::GetTileColor(int tileId) const
 {
     switch (tileId)
     {
         case TILE_WALL:
-            return Color(0.2f, 0.2f, 0.2f, 1.0f);
+            return DirectX::SimpleMath::Color(0.2f, 0.2f, 0.2f, 1.0f);
         case TILE_EXIT:
-            return Color(0.0f, 1.0f, 0.0f, 1.0f);
+            return DirectX::SimpleMath::Color(0.0f, 1.0f, 0.0f, 1.0f);
         case TILE_STAIRS_N:
-            return Color(0.8f, 1.0f, 0.0f, 1.0f);
+            return DirectX::SimpleMath::Color(0.8f, 1.0f, 0.0f, 1.0f);
         case TILE_STAIRS_E:
-            return Color(1.0f, 0.8f, 0.0f, 1.0f);
+            return DirectX::SimpleMath::Color(1.0f, 0.8f, 0.0f, 1.0f);
         case TILE_STAIRS_S:
-            return Color(1.0f, 0.5f, 0.0f, 1.0f);
+            return DirectX::SimpleMath::Color(1.0f, 0.5f, 0.0f, 1.0f);
         case TILE_STAIRS_W:
-            return Color(1.0f, 0.2f, 0.0f, 1.0f);
+            return DirectX::SimpleMath::Color(1.0f, 0.2f, 0.0f, 1.0f);
         case TOOL_ENEMY_START:
-            return Color(1.0f, 0.0f, 0.0f, 1.0f);
+            return DirectX::SimpleMath::Color(1.0f, 0.0f, 0.0f, 1.0f);
         case TOOL_ENEMY_ROUTE:
-            return Color(1.0f, 0.0f, 1.0f, 1.0f);
+            return DirectX::SimpleMath::Color(1.0f, 0.0f, 1.0f, 1.0f);
         case TILE_NONE:
         default:
-            return Color(0.8f, 0.8f, 0.8f, 1.0f);
+            return DirectX::SimpleMath::Color(0.8f, 0.8f, 0.8f, 1.0f);
     }
 }
 
@@ -566,46 +563,46 @@ void StageEditor::Render(GameContext& context)
     auto outputSize = context.deviceResources.GetOutputSize();
     float screenW = static_cast<float>(outputSize.right - outputSize.left);
     float screenH = static_cast<float>(outputSize.bottom - outputSize.top);
-    Vector2 screenCenter(screenW / 2.0f, screenH / 2.0f);
+    DirectX::SimpleMath::Vector2 screenCenter(screenW / 2.0f, screenH / 2.0f);
 
-    m_spriteBatch->Begin(SpriteSortMode_Deferred, m_states->NonPremultiplied(), m_states->PointClamp());
+    m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, m_states->NonPremultiplied(), m_states->PointClamp());
 
     float gap = m_zoom > 10.0f ? 1.5f : 0.0f;
-    Vector2 innerScale(m_zoom - gap, m_zoom - gap);
+    DirectX::SimpleMath::Vector2 innerScale(m_zoom - gap, m_zoom - gap);
 
     for (int y = 0; y < m_mapHeight; ++y)
     {
         for (int x = 0; x < m_mapWidth; ++x)
         {
             int tile = m_grid3D[m_currentFloorIdx][y][x];
-            Color color = GetTileColor(tile);
+            DirectX::SimpleMath::Color color = GetTileColor(tile);
 
-            Vector2 pos = Vector2(x * m_zoom, y * m_zoom) - m_cameraPos + screenCenter;
+            DirectX::SimpleMath::Vector2 pos = DirectX::SimpleMath::Vector2(x * m_zoom, y * m_zoom) - m_cameraPos + screenCenter;
 
             if (pos.x + m_zoom < 0 || pos.x > screenW - 260.0f || pos.y + m_zoom < 0 || pos.y > screenH)
                 continue;
 
-            m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, color, 0.0f, Vector2::Zero, innerScale);
+            m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, color, 0.0f, DirectX::SimpleMath::Vector2::Zero, innerScale);
 
             if (m_currentFloorIdx > 0)
             {
                 int lowerTile = m_grid3D[m_currentFloorIdx - 1][y][x];
                 if (lowerTile >= TILE_STAIRS_N && lowerTile <= TILE_STAIRS_W)
                 {
-                    Color lowerColor = GetTileColor(lowerTile);
+                    DirectX::SimpleMath::Color lowerColor = GetTileColor(lowerTile);
                     lowerColor.w = 0.5f;
 
-                    Vector2 onionScale = innerScale - Vector2(4, 4);
+                    DirectX::SimpleMath::Vector2 onionScale = innerScale - DirectX::SimpleMath::Vector2(4, 4);
                     if (onionScale.x > 0 && onionScale.y > 0)
                     {
-                        m_spriteBatch->Draw(m_blankTexture.Get(), pos + Vector2(2, 2), nullptr, lowerColor, 0.0f,
-                                            Vector2::Zero, onionScale);
+                        m_spriteBatch->Draw(m_blankTexture.Get(), pos + DirectX::SimpleMath::Vector2(2, 2), nullptr, lowerColor, 0.0f,
+                                            DirectX::SimpleMath::Vector2::Zero, onionScale);
 
                         float thick = m_zoom * 0.2f;
                         if (thick < 2.0f)
                             thick = 2.0f;
-                        Vector2 barPos = pos + Vector2(2, 2);
-                        Vector2 barScale = onionScale;
+                        DirectX::SimpleMath::Vector2 barPos = pos + DirectX::SimpleMath::Vector2(2, 2);
+                        DirectX::SimpleMath::Vector2 barScale = onionScale;
                         if (lowerTile == TILE_STAIRS_N)
                         {
                             barScale.y = thick;
@@ -624,17 +621,17 @@ void StageEditor::Render(GameContext& context)
                         {
                             barScale.x = thick;
                         }
-                        m_spriteBatch->Draw(m_blankTexture.Get(), barPos, nullptr, Color(0.0f, 1.0f, 1.0f, 0.6f), 0.0f,
-                                            Vector2::Zero, barScale);
+                        m_spriteBatch->Draw(m_blankTexture.Get(), barPos, nullptr, DirectX::SimpleMath::Color(0.0f, 1.0f, 1.0f, 0.6f), 0.0f,
+                                            DirectX::SimpleMath::Vector2::Zero, barScale);
                     }
 
                     if (tile == TILE_WALL)
-                        m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, Color(1.0f, 0.0f, 0.0f, 0.6f), 0.0f,
-                                            Vector2::Zero, innerScale);
+                        m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, DirectX::SimpleMath::Color(1.0f, 0.0f, 0.0f, 0.6f), 0.0f,
+                                            DirectX::SimpleMath::Vector2::Zero, innerScale);
 
                     if (m_font && m_zoom >= 30.0f)
-                        m_font->DrawString(m_spriteBatch.get(), L"DOWN", pos + Vector2(2, 2),
-                                           Color(1.0f, 1.0f, 1.0f, 1.0f));
+                        m_font->DrawString(m_spriteBatch.get(), L"DOWN", pos + DirectX::SimpleMath::Vector2(2, 2),
+                                           DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f));
                 }
             }
 
@@ -643,20 +640,20 @@ void StageEditor::Render(GameContext& context)
                 int upperTile = m_grid3D[m_currentFloorIdx + 1][y][x];
                 if (upperTile >= TILE_STAIRS_N && upperTile <= TILE_STAIRS_W)
                 {
-                    Color upperColor = GetTileColor(upperTile);
+                    DirectX::SimpleMath::Color upperColor = GetTileColor(upperTile);
                     upperColor.w = 0.5f;
 
-                    Vector2 onionScale = innerScale - Vector2(4, 4);
+                    DirectX::SimpleMath::Vector2 onionScale = innerScale - DirectX::SimpleMath::Vector2(4, 4);
                     if (onionScale.x > 0 && onionScale.y > 0)
                     {
-                        m_spriteBatch->Draw(m_blankTexture.Get(), pos + Vector2(2, 2), nullptr, upperColor, 0.0f,
-                                            Vector2::Zero, onionScale);
+                        m_spriteBatch->Draw(m_blankTexture.Get(), pos + DirectX::SimpleMath::Vector2(2, 2), nullptr, upperColor, 0.0f,
+                                            DirectX::SimpleMath::Vector2::Zero, onionScale);
 
                         float thick = m_zoom * 0.2f;
                         if (thick < 2.0f)
                             thick = 2.0f;
-                        Vector2 barPos = pos + Vector2(2, 2);
-                        Vector2 barScale = onionScale;
+                        DirectX::SimpleMath::Vector2 barPos = pos + DirectX::SimpleMath::Vector2(2, 2);
+                        DirectX::SimpleMath::Vector2 barScale = onionScale;
                         if (upperTile == TILE_STAIRS_N)
                         {
                             barScale.y = thick;
@@ -675,17 +672,17 @@ void StageEditor::Render(GameContext& context)
                         {
                             barScale.x = thick;
                         }
-                        m_spriteBatch->Draw(m_blankTexture.Get(), barPos, nullptr, Color(0.0f, 1.0f, 1.0f, 0.6f), 0.0f,
-                                            Vector2::Zero, barScale);
+                        m_spriteBatch->Draw(m_blankTexture.Get(), barPos, nullptr, DirectX::SimpleMath::Color(0.0f, 1.0f, 1.0f, 0.6f), 0.0f,
+                                            DirectX::SimpleMath::Vector2::Zero, barScale);
                     }
 
                     if (tile == TILE_WALL)
-                        m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, Color(1.0f, 0.0f, 0.0f, 0.6f), 0.0f,
-                                            Vector2::Zero, innerScale);
+                        m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, DirectX::SimpleMath::Color(1.0f, 0.0f, 0.0f, 0.6f), 0.0f,
+                                            DirectX::SimpleMath::Vector2::Zero, innerScale);
 
                     if (m_font && m_zoom >= 30.0f)
-                        m_font->DrawString(m_spriteBatch.get(), L"UP", pos + Vector2(2, m_zoom - 20.0f),
-                                           Color(1.0f, 1.0f, 1.0f, 1.0f));
+                        m_font->DrawString(m_spriteBatch.get(), L"UP", pos + DirectX::SimpleMath::Vector2(2, m_zoom - 20.0f),
+                                           DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f));
                 }
             }
 
@@ -695,8 +692,8 @@ void StageEditor::Render(GameContext& context)
                 if (thick < 2.0f)
                     thick = 2.0f;
 
-                Vector2 barPos = pos;
-                Vector2 barScale = innerScale;
+                DirectX::SimpleMath::Vector2 barPos = pos;
+                DirectX::SimpleMath::Vector2 barScale = innerScale;
 
                 if (tile == TILE_STAIRS_N)
                 {
@@ -717,7 +714,7 @@ void StageEditor::Render(GameContext& context)
                     barScale.x = thick;
                 }
 
-                m_spriteBatch->Draw(m_blankTexture.Get(), barPos, nullptr, Colors::Cyan, 0.0f, Vector2::Zero, barScale);
+                m_spriteBatch->Draw(m_blankTexture.Get(), barPos, nullptr, DirectX::Colors::Cyan, 0.0f, DirectX::SimpleMath::Vector2::Zero, barScale);
             }
         }
     }
@@ -727,7 +724,7 @@ void StageEditor::Render(GameContext& context)
         const auto& e = m_editorEnemies[i];
         bool isSelected = (static_cast<int>(i) == m_currentEnemyIdx);
 
-        Color eColor = isSelected ? Color(1.0f, 0.0f, 0.0f, 1.0f) : Color(0.3f, 0.0f, 0.0f, 0.3f);
+        DirectX::SimpleMath::Color eColor = isSelected ? DirectX::SimpleMath::Color(1.0f, 0.0f, 0.0f, 1.0f) : DirectX::SimpleMath::Color(0.3f, 0.0f, 0.0f, 0.3f);
 
         if (e.hasStart)
         {
@@ -736,17 +733,17 @@ void StageEditor::Render(GameContext& context)
             {
                 float gridX = e.startPos.x / 4.0f;
                 float gridY = -e.startPos.z / 4.0f;
-                Vector2 pos = Vector2(gridX * m_zoom, gridY * m_zoom) - m_cameraPos + screenCenter;
+                DirectX::SimpleMath::Vector2 pos = DirectX::SimpleMath::Vector2(gridX * m_zoom, gridY * m_zoom) - m_cameraPos + screenCenter;
 
                 if (isSelected)
                 {
-                    m_spriteBatch->Draw(m_blankTexture.Get(), pos - Vector2(2, 2), nullptr, Colors::White, 0.0f,
-                                        Vector2::Zero, innerScale + Vector2(4, 4));
+                    m_spriteBatch->Draw(m_blankTexture.Get(), pos - DirectX::SimpleMath::Vector2(2, 2), nullptr, DirectX::Colors::White, 0.0f,
+                                        DirectX::SimpleMath::Vector2::Zero, innerScale + DirectX::SimpleMath::Vector2(4, 4));
                 }
 
-                m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, eColor, 0.0f, Vector2::Zero, innerScale);
+                m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, eColor, 0.0f, DirectX::SimpleMath::Vector2::Zero, innerScale);
                 if (m_font)
-                    m_font->DrawString(m_spriteBatch.get(), L"E", pos + Vector2(2, 2), Colors::White);
+                    m_font->DrawString(m_spriteBatch.get(), L"E", pos + DirectX::SimpleMath::Vector2(2, 2), DirectX::Colors::White);
             }
         }
 
@@ -758,20 +755,19 @@ void StageEditor::Render(GameContext& context)
             {
                 float gridX = cp.x / 4.0f;
                 float gridY = -cp.z / 4.0f;
-                Vector2 pos = Vector2(gridX * m_zoom, gridY * m_zoom) - m_cameraPos + screenCenter;
+                DirectX::SimpleMath::Vector2 pos = DirectX::SimpleMath::Vector2(gridX * m_zoom, gridY * m_zoom) - m_cameraPos + screenCenter;
 
-                Color cpColor = isSelected ? Color(1.0f, 0.0f, 1.0f, 1.0f) : Color(0.3f, 0.0f, 0.3f, 0.3f);
+                DirectX::SimpleMath::Color cpColor = isSelected ? DirectX::SimpleMath::Color(1.0f, 0.0f, 1.0f, 1.0f) : DirectX::SimpleMath::Color(0.3f, 0.0f, 0.3f, 0.3f);
 
                 if (isSelected)
                 {
-                    m_spriteBatch->Draw(m_blankTexture.Get(), pos - Vector2(2, 2), nullptr, Colors::White, 0.0f,
-                                        Vector2::Zero, innerScale + Vector2(4, 4));
+                    m_spriteBatch->Draw(m_blankTexture.Get(), pos - DirectX::SimpleMath::Vector2(2, 2), nullptr, DirectX::Colors::White, 0.0f,
+                                        DirectX::SimpleMath::Vector2::Zero, innerScale + DirectX::SimpleMath::Vector2(4, 4));
                 }
 
-                m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, cpColor, 0.0f, Vector2::Zero, innerScale);
+                m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, cpColor, 0.0f, DirectX::SimpleMath::Vector2::Zero, innerScale);
                 if (m_font)
-                    m_font->DrawString(m_spriteBatch.get(), std::to_wstring(cpNum).c_str(), pos + Vector2(2, 2),
-                                       Colors::White);
+                    m_font->DrawString(m_spriteBatch.get(), std::to_wstring(cpNum).c_str(), pos + DirectX::SimpleMath::Vector2(2, 2), DirectX::Colors::White);
             }
             cpNum++;
         }
@@ -779,24 +775,24 @@ void StageEditor::Render(GameContext& context)
 
     float sidebarWidth = 260.0f;
     float sidebarX = screenW - sidebarWidth;
-    m_spriteBatch->Draw(m_blankTexture.Get(), Vector2(sidebarX, 0), nullptr, Color(0.1f, 0.1f, 0.1f, 0.95f), 0.0f,
-                        Vector2::Zero, Vector2(sidebarWidth, screenH));
+    m_spriteBatch->Draw(m_blankTexture.Get(), DirectX::SimpleMath::Vector2(sidebarX, 0), nullptr, DirectX::SimpleMath::Color(0.1f, 0.1f, 0.1f, 0.95f), 0.0f,
+                        DirectX::SimpleMath::Vector2::Zero, DirectX::SimpleMath::Vector2(sidebarWidth, screenH));
 
     auto DrawButton = [&](float y, const wchar_t* text, bool highlight = false, float textOffsetX = 20.0f)
     {
-        Color bgColor = highlight ? Color(0.3f, 0.5f, 0.8f, 1.0f) : Color(0.3f, 0.3f, 0.3f, 1.0f);
-        m_spriteBatch->Draw(m_blankTexture.Get(), Vector2(sidebarX + 10, y), nullptr, bgColor, 0.0f, Vector2::Zero,
-                            Vector2(sidebarWidth - 20, 25));
+        DirectX::SimpleMath::Color bgColor = highlight ? DirectX::SimpleMath::Color(0.3f, 0.5f, 0.8f, 1.0f) : DirectX::SimpleMath::Color(0.3f, 0.3f, 0.3f, 1.0f);
+        m_spriteBatch->Draw(m_blankTexture.Get(), DirectX::SimpleMath::Vector2(sidebarX + 10, y), nullptr, bgColor, 0.0f, DirectX::SimpleMath::Vector2::Zero,
+                            DirectX::SimpleMath::Vector2(sidebarWidth - 20, 25));
 
         if (m_font)
-            m_font->DrawString(m_spriteBatch.get(), text, Vector2(sidebarX + textOffsetX, y + 4), Colors::White);
+            m_font->DrawString(m_spriteBatch.get(), text, DirectX::SimpleMath::Vector2(sidebarX + textOffsetX, y + 4), DirectX::Colors::White);
     };
 
     DrawButton(20, L"[S] Save to JSON & CSV", false);
     DrawButton(55, L"[N] Add New Floor", false);
 
     if (m_font)
-        m_font->DrawString(m_spriteBatch.get(), L"--- Select Floor ---", Vector2(sidebarX + 10, 90), Colors::Yellow);
+        m_font->DrawString(m_spriteBatch.get(), L"--- Select Floor ---", DirectX::SimpleMath::Vector2(sidebarX + 10, 90), DirectX::Colors::Yellow);
 
     float fy = 110;
     for (int i = 0; i < static_cast<int>(m_grid3D.size()); ++i)
@@ -807,7 +803,7 @@ void StageEditor::Render(GameContext& context)
     }
 
     if (m_font)
-        m_font->DrawString(m_spriteBatch.get(), L"--- Tools ---", Vector2(sidebarX + 10, fy + 5), Colors::Yellow);
+        m_font->DrawString(m_spriteBatch.get(), L"--- Tools ---", DirectX::SimpleMath::Vector2(sidebarX + 10, fy + 5), DirectX::Colors::Yellow);
 
     float ty = fy + 25;
     struct Tool
@@ -828,13 +824,13 @@ void StageEditor::Render(GameContext& context)
     for (const auto& t : tools)
     {
         DrawButton(ty, t.name, (m_selectedTileId == t.id), 45.0f);
-        m_spriteBatch->Draw(m_blankTexture.Get(), Vector2(sidebarX + 15, ty + 5), nullptr, GetTileColor(t.id), 0.0f,
-                            Vector2::Zero, Vector2(20, 15));
+        m_spriteBatch->Draw(m_blankTexture.Get(), DirectX::SimpleMath::Vector2(sidebarX + 15, ty + 5), nullptr, GetTileColor(t.id), 0.0f,
+                            DirectX::SimpleMath::Vector2::Zero, DirectX::SimpleMath::Vector2(20, 15));
         ty += 30;
     }
 
     if (m_font)
-        m_font->DrawString(m_spriteBatch.get(), L"--- Map Size ---", Vector2(sidebarX + 10, ty + 5), Colors::Yellow);
+        m_font->DrawString(m_spriteBatch.get(), L"--- Map Size ---", DirectX::SimpleMath::Vector2(sidebarX + 10, ty + 5), DirectX::Colors::Yellow);
 
     float sy = ty + 25;
     std::wstring wText = L"[+] Width: " + std::to_wstring(m_mapWidth) + L"  [-]";
@@ -843,7 +839,7 @@ void StageEditor::Render(GameContext& context)
     DrawButton(sy + 30, hText.c_str(), false);
 
     if (m_font)
-        m_font->DrawString(m_spriteBatch.get(), L"--- Enemies ---", Vector2(sidebarX + 10, sy + 60), Colors::Yellow);
+        m_font->DrawString(m_spriteBatch.get(), L"--- Enemies ---", DirectX::SimpleMath::Vector2(sidebarX + 10, sy + 60), DirectX::Colors::Yellow);
 
     float ey = sy + 80;
     std::wstring eText = L"[<] Enemy " + std::to_wstring(m_currentEnemyIdx + 1) + L" [>]";
@@ -854,8 +850,8 @@ void StageEditor::Render(GameContext& context)
     if (m_debugTimer > 0.0f && m_font)
     {
         float alpha = std::min(m_debugTimer, 1.0f);
-        m_font->DrawString(m_spriteBatch.get(), m_debugMessage.c_str(), Vector2(20.0f, screenH - 40.0f),
-                           Color(0.2f, 1.0f, 0.2f, alpha));
+        m_font->DrawString(m_spriteBatch.get(), m_debugMessage.c_str(), DirectX::SimpleMath::Vector2(20.0f, screenH - 40.0f),
+                           DirectX::SimpleMath::Color(0.2f, 1.0f, 0.2f, alpha));
     }
 
     m_spriteBatch->End();

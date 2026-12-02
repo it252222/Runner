@@ -3,6 +3,8 @@
 #include "../Component/SphereColliderComponent.h"
 #include "../Component/RigidBodyComponent.h"
 #include <DirectXMath.h>
+#include <algorithm>
+#include <cmath>
 
 class PhysicsSystem
 {
@@ -24,10 +26,12 @@ public:
                                 bool* outIsGrounded = nullptr)
     {
         // 呼び出し元が接地フラグを求めている場合は、初期値としてfalseを設定しておく
-        if (outIsGrounded) *outIsGrounded = false;
+        if (outIsGrounded)
+            *outIsGrounded = false;
 
         // リジッドボディが存在しない、またはキネマティック設定の場合は処理をスキップ
-        if (!rigidBody || rigidBody->isKinematic) return;
+        if (!rigidBody || rigidBody->isKinematic)
+            return;
 
         // コライダーが有効で、当たり判定ソースが存在するかどうかをチェック
         bool hasCollider = collider && collider->enabled && collisionSource;
@@ -99,5 +103,148 @@ public:
                 }
             }
         }
+    }
+
+    /*
+     * @brief 動的オブジェクト群との押し出し判定を行う
+     *
+     * @param position 判定対象オブジェクトのワールド座標
+     * @param radius 判定対象オブジェクトの半径
+     * @param height 判定対象オブジェクトの高さ
+     * @param objects 動的オブジェクトのリスト
+     *
+     * @return なし
+     */
+    template <typename TBoxCollider, typename TItemComponent, typename TObjectList>
+    static void ResolveDynamicCollisions(DirectX::XMFLOAT3& position, float radius, float height, const TObjectList& objects)
+    {
+        for (const auto& obj : objects)
+        {
+            // 物理的な押し出しが不要なオブジェクトはスキップ
+            if (obj->template GetComponent<TItemComponent>() != nullptr)
+                continue;
+
+            for (auto& comp : obj->GetAllComponents())
+            {
+                if (auto* boxCol = dynamic_cast<TBoxCollider*>(comp.get()))
+                {
+                    // ボックスコライダーが有効な場合のみ判定
+                    if (!boxCol->enabled)
+                        continue;
+
+                    ResolveBoxPushOut(position, radius, height,
+                                      boxCol->GetWorldOBB(obj->GetPosition(), obj->GetRotation()));
+                }
+                // 球コライダーの場合の押し出し判定
+                else if (auto* sphereCol = dynamic_cast<SphereColliderComponent*>(comp.get()))
+                {
+                    if (!sphereCol->enabled)
+                        continue;
+
+                    ResolveSpherePushOut(position, radius, sphereCol->GetWorldSphere(obj->GetPosition()));
+                }
+            }
+        }
+    }
+
+private:
+    /*
+     * @brief OBB（ボックスコライダー）との重なりを解消して位置を押し出す
+     */
+    static void ResolveBoxPushOut(DirectX::XMFLOAT3& position, float radius, float height,
+                                  const DirectX::BoundingOrientedBox& obb)
+    {
+        float playerRadius = radius;
+
+        // プレイヤーの位置をワールド座標で取得
+        DirectX::XMVECTOR playerPosVec = DirectX::XMLoadFloat3(&position);
+        DirectX::XMVECTOR boxCenter = DirectX::XMLoadFloat3(&obb.Center);
+        DirectX::XMVECTOR quat = DirectX::XMLoadFloat4(&obb.Orientation);
+        DirectX::XMVECTOR invQuat = DirectX::XMQuaternionInverse(quat);
+
+        // プレイヤーのワールド座標をボックスのローカル座標系に変換
+        DirectX::XMVECTOR diff = DirectX::XMVectorSubtract(playerPosVec, boxCenter);
+        DirectX::XMVECTOR localPos = DirectX::XMVector3Rotate(diff, invQuat);
+        DirectX::XMFLOAT3 localPosF;
+        DirectX::XMStoreFloat3(&localPosF, localPos);
+
+        // プレイヤーのY座標をボックスの高さに制限
+        float closestLocalY = std::max(localPosF.y, std::min(0.0f, localPosF.y + height));
+        localPosF.y = closestLocalY;
+
+        // ボックスのローカル座標系での最近接点を計算
+        float closestX = std::max(-obb.Extents.x, std::min(localPosF.x, obb.Extents.x));
+        float closestY = std::max(-obb.Extents.y, std::min(localPosF.y, obb.Extents.y));
+        float closestZ = std::max(-obb.Extents.z, std::min(localPosF.z, obb.Extents.z));
+
+        // プレイヤーのローカル座標と最近接点との距離を計算
+        DirectX::XMVECTOR localClosestPoint = DirectX::XMVectorSet(closestX, closestY, closestZ, 0.0f);
+        DirectX::XMVECTOR clampedLocalPlayerPos = DirectX::XMLoadFloat3(&localPosF);
+        DirectX::XMVECTOR localToClosest = DirectX::XMVectorSubtract(clampedLocalPlayerPos, localClosestPoint);
+        float distanceSq = DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(localToClosest));
+
+        // プレイヤーの半径と比較して押し出し判定
+        if (distanceSq >= playerRadius * playerRadius)
+            return;
+
+        float distance = std::sqrt(distanceSq);
+        float pushDist = playerRadius - distance;
+
+        // 距離がほぼゼロの場合は、押し出し方向をデフォルトの方向に設定
+        DirectX::XMVECTOR pushDirLocal = DirectX::XMVectorSet(0.0f, 0.0f, -1.0f, 0.0f);
+
+        // 距離がほぼゼロの場合は、押し出し方向をデフォルトの方向に設定
+        if (distance > 0.0001f)
+        {
+            // 最近接点からプレイヤーのローカル座標への方向ベクトルを計算
+            pushDirLocal = DirectX::XMVectorScale(localToClosest, 1.0f / distance);
+            pushDirLocal = DirectX::XMVectorSetY(pushDirLocal, 0.0f);
+            if (DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(pushDirLocal)) > 0.0001f)
+            {
+                pushDirLocal = DirectX::XMVector3Normalize(pushDirLocal);
+            }
+        }
+
+        // ローカル座標系での押し出し方向をワールド座標系に変換して、プレイヤーの位置を更新
+        DirectX::XMVECTOR pushDirWorld = DirectX::XMVector3Rotate(pushDirLocal, quat);
+        DirectX::XMVECTOR actualPos = DirectX::XMLoadFloat3(&position);
+        actualPos = DirectX::XMVectorAdd(actualPos, DirectX::XMVectorScale(pushDirWorld, pushDist));
+        DirectX::XMStoreFloat3(&position, actualPos);
+    }
+
+    /*
+     * @brief 境界球（球コライダー）との重なりを解消して位置を押し出す
+     */
+    static void ResolveSpherePushOut(DirectX::XMFLOAT3& position, float radius,
+                                     const DirectX::BoundingSphere& objSphere)
+    {
+        float playerRadius = radius;
+
+        DirectX::XMVECTOR objCenterVec = DirectX::XMLoadFloat3(&objSphere.Center);
+        DirectX::XMVECTOR playerVec = DirectX::XMLoadFloat3(&position);
+
+        DirectX::XMVECTOR diff = DirectX::XMVectorSubtract(playerVec, objCenterVec);
+        float distanceSq = DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(diff));
+        float totalRadius = playerRadius + objSphere.Radius;
+
+        if (distanceSq >= totalRadius * totalRadius)
+            return;
+
+        float distance = std::sqrt(distanceSq);
+        float pushDist = totalRadius - distance;
+
+        DirectX::XMVECTOR pushDir = DirectX::XMVectorSet(0.0f, 0.0f, -1.0f, 0.0f);
+        if (distance > 0.0001f)
+        {
+            pushDir = DirectX::XMVectorScale(diff, 1.0f / distance);
+            pushDir = DirectX::XMVectorSetY(pushDir, 0.0f);
+            if (DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(pushDir)) > 0.0001f)
+            {
+                pushDir = DirectX::XMVector3Normalize(pushDir);
+            }
+        }
+
+        playerVec = DirectX::XMVectorAdd(playerVec, DirectX::XMVectorScale(pushDir, pushDist));
+        DirectX::XMStoreFloat3(&position, playerVec);
     }
 };

@@ -5,8 +5,6 @@
 #include "../GameScene/Game/Stage/Stage.h"
 #include "../GameEngine/EngineRenderState.h"
 
-using namespace DirectX;
-
 /**
  * @brief シーンの更新処理を行う
  * 

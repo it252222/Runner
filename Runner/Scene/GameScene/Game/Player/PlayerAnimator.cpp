@@ -4,8 +4,6 @@
 #include <algorithm>
 #include <cmath>
 
-using namespace DirectX;
-
 PlayerAnimator::PlayerAnimator()
 {
 }
@@ -15,22 +13,22 @@ PlayerAnimator::PlayerAnimator()
  */
 void PlayerAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 {
-    EffectFactory fx(device);
+    DirectX::EffectFactory fx(device);
     fx.SetDirectory(L"Resources/Models");
 
     auto& rm = ResourceManager::GetInstance();
-    m_model = Model::CreateFromSDKMESH(device, L"Resources/Models/Player_Walk.sdkmesh", fx,
-                                       ModelLoader_CounterClockwise | ModelLoader_IncludeBones);
+    m_model = DirectX::Model::CreateFromSDKMESH(device, L"Resources/Models/Player_Walk.sdkmesh", fx,
+                                       DirectX::ModelLoader_CounterClockwise | DirectX::ModelLoader_IncludeBones);
 
     if (!m_model)
         return;
 
     // ボーン配列の初期化とバインドポーズのコピー
     size_t nbones = m_model->bones.size();
-    m_animBone = ModelBone::MakeArray(nbones);
+    m_animBone = DirectX::ModelBone::MakeArray(nbones);
     m_model->CopyBoneTransformsTo(nbones, m_animBone.get());
 
-    m_bone = ModelBone::MakeArray(nbones);
+    m_bone = DirectX::ModelBone::MakeArray(nbones);
     m_model->CopyAbsoluteBoneTransforms(nbones, m_animBone.get(), m_bone.get());
 
     for (size_t j = 0; j < nbones; ++j)
@@ -47,9 +45,9 @@ void PlayerAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* conte
 
     // エフェクト側の設定
     m_model->UpdateEffects(
-        [&](IEffect* effect)
+        [&](DirectX::IEffect* effect)
         {
-            auto skin = dynamic_cast<SkinnedEffect*>(effect);
+            auto skin = dynamic_cast<DirectX::SkinnedEffect*>(effect);
             if (skin)
             {
                 skin->SetPerPixelLighting(true);
@@ -77,21 +75,23 @@ void PlayerAnimator::Update(float dt, bool forceTPose)
 /**
  * @brief プレイヤーのスキンドメッシュを描画する
  */
-void PlayerAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, CXMMATRIX view, CXMMATRIX proj,
-                            XMFLOAT3 position, float yaw, XMFLOAT3 torchPos, XMFLOAT3 torchColor, float torchRange)
+void PlayerAnimator::Render(ID3D11DeviceContext* context, DirectX::CommonStates& states, DirectX::CXMMATRIX view,
+                            DirectX::CXMMATRIX proj, DirectX::XMFLOAT3 position, float yaw, DirectX::XMFLOAT3 torchPos,
+                            DirectX::XMFLOAT3 torchColor, float torchRange)
 {
     if (!m_model)
         return;
 
     // ワールド変換行列の構築
-    XMMATRIX world = XMMatrixScaling(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE) * XMMatrixRotationY(yaw + XM_PI) *
-                     XMMatrixTranslation(position.x, position.y, position.z);
+    DirectX::XMMATRIX world = DirectX::XMMatrixScaling(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE) *
+                              DirectX::XMMatrixRotationY(yaw + DirectX::XM_PI) *
+                              DirectX::XMMatrixTranslation(position.x, position.y, position.z);
 
     // 周囲の光源からの影響度を計算
-    XMVECTOR lightPos = XMLoadFloat3(&torchPos);
-    XMVECTOR playerPos = XMLoadFloat3(&position);
-    XMVECTOR lightDir = XMVectorSubtract(playerPos, lightPos);
-    float dist = XMVectorGetX(XMVector3Length(lightDir));
+    DirectX::XMVECTOR lightPos = XMLoadFloat3(&torchPos);
+    DirectX::XMVECTOR playerPos = XMLoadFloat3(&position);
+    DirectX::XMVECTOR lightDir = DirectX::XMVectorSubtract(playerPos, lightPos);
+    float dist = DirectX::XMVectorGetX(DirectX::XMVector3Length(lightDir));
     float attenuation = 0.0f;
 
     if (torchRange > 0.0f && dist < torchRange)
@@ -109,27 +109,27 @@ void PlayerAnimator::Render(ID3D11DeviceContext* context, CommonStates& states, 
     {
         for (const auto& part : mesh->meshParts)
         {
-            auto skinned = dynamic_cast<SkinnedEffect*>(part->effect.get());
+            auto skinned = dynamic_cast<DirectX::SkinnedEffect*>(part->effect.get());
             if (skinned)
             {
-                skinned->SetDiffuseColor(XMVectorSet(r, g, b, 1));
+                skinned->SetDiffuseColor(DirectX::XMVectorSet(r, g, b, 1));
                 skinned->SetAlpha(1.0f);
-                skinned->SetAmbientLightColor(XMVectorReplicate(1.0f));
-                skinned->SetEmissiveColor(XMVectorZero());
-                skinned->SetLightDiffuseColor(0, XMVectorZero());
-                skinned->SetLightDiffuseColor(1, XMVectorZero());
-                skinned->SetLightDiffuseColor(2, XMVectorZero());
+                skinned->SetAmbientLightColor(DirectX::XMVectorReplicate(1.0f));
+                skinned->SetEmissiveColor(DirectX::XMVectorZero());
+                skinned->SetLightDiffuseColor(0, DirectX::XMVectorZero());
+                skinned->SetLightDiffuseColor(1, DirectX::XMVectorZero());
+                skinned->SetLightDiffuseColor(2, DirectX::XMVectorZero());
             }
             else
             {
-                auto basic = dynamic_cast<BasicEffect*>(part->effect.get());
+                auto basic = dynamic_cast<DirectX::BasicEffect*>(part->effect.get());
                 if (basic)
                 {
                     basic->SetLightingEnabled(false);
-                    basic->SetDiffuseColor(XMVectorSet(r, g, b, 1.0f));
+                    basic->SetDiffuseColor(DirectX::XMVectorSet(r, g, b, 1.0f));
                     basic->SetAlpha(1.0f);
-                    basic->SetAmbientLightColor(XMVectorReplicate(1.0f));
-                    basic->SetEmissiveColor(XMVectorZero());
+                    basic->SetAmbientLightColor(DirectX::XMVectorReplicate(1.0f));
+                    basic->SetEmissiveColor(DirectX::XMVectorZero());
                 }
             }
         }

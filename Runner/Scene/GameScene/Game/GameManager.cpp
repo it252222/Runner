@@ -15,8 +15,6 @@
 #include "GameComponents.h"
 #include "InputManager.h"
 
-using namespace DirectX;
-
 namespace
 {
     // アイテムドロップ位置のランダム化
@@ -235,7 +233,7 @@ void GameManager::Update(GameContext& gameContext)
     }
 
     // ヒットボックス表示切替
-    if (input.IsKeyDown(Keyboard::F3))
+    if (input.IsKeyDown(DirectX::Keyboard::F3))
     {
         m_showHitboxes = !m_showHitboxes;
     }
@@ -345,8 +343,8 @@ void GameManager::Render(GameContext& gameContext)
 {
     auto context = gameContext.deviceResources.GetD3DDeviceContext();
 
-    XMMATRIX proj;
-    XMMATRIX mainView;
+    DirectX::XMMATRIX proj;
+    DirectX::XMMATRIX mainView;
     DirectX::XMFLOAT3 cameraPos;
     DirectX::XMFLOAT3 lightPos = {};
     DirectX::XMFLOAT3 lightColor = {1.0f, 1.0f, 1.0f};
@@ -374,8 +372,7 @@ void GameManager::Render(GameContext& gameContext)
         auto size = gameContext.deviceResources.GetOutputSize();
         float aspectRatio = static_cast<float>(size.right) / static_cast<float>(size.bottom);
 
-        proj =
-            XMMatrixPerspectiveFovLH(XMConvertToRadians(CAMERA_FOV_DEGREES), aspectRatio, CAMERA_NEAR_Z, CAMERA_FAR_Z);
+        proj = DirectX::XMMatrixPerspectiveFovLH(DirectX::XMConvertToRadians(CAMERA_FOV_DEGREES), aspectRatio, CAMERA_NEAR_Z, CAMERA_FAR_Z);
         mainView = m_player->GetCamera()->GetViewMatrix();
         cameraPos = m_player->GetCamera()->GetPosition();
 

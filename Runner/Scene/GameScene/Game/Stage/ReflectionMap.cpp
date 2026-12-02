@@ -1,8 +1,6 @@
 ﻿#include "pch.h"
 #include "ReflectionMap.h"
 
-using namespace DirectX;
-
 ReflectionMap::ReflectionMap() : m_width(1280), m_height(720)
 {
 }

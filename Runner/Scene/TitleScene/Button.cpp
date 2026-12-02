@@ -2,9 +2,6 @@
 #include "Button.h"
 #include <algorithm>
 
-using namespace DirectX;
-using namespace DirectX::SimpleMath;
-
 Button::Button() 
     : m_rect{0, 0, 0, 0}
     , m_isSelected(false)
@@ -63,7 +60,7 @@ bool Button::Contains(int x, int y) const
  * @param spriteBatch スプライトバッチ
  * @param blankTexture 白テクスチャ
  */
-void Button::RenderBase(SpriteBatch* spriteBatch, ID3D11ShaderResourceView* blankTexture)
+void Button::RenderBase(DirectX::SpriteBatch* spriteBatch, ID3D11ShaderResourceView* blankTexture)
 {
     if (!blankTexture)
         return;
@@ -71,11 +68,11 @@ void Button::RenderBase(SpriteBatch* spriteBatch, ID3D11ShaderResourceView* blan
     float width = static_cast<float>(m_rect.right - m_rect.left);
     float height = static_cast<float>(m_rect.bottom - m_rect.top);
 
-    Vector2 basePos(static_cast<float>(m_rect.left), static_cast<float>(m_rect.top));
-    Vector2 baseScale(width, height);
+    DirectX::SimpleMath::Vector2 basePos(static_cast<float>(m_rect.left), static_cast<float>(m_rect.top));
+    DirectX::SimpleMath::Vector2 baseScale(width, height);
 
     // Colorオブジェクトを直接指定
-    spriteBatch->Draw(blankTexture, basePos, nullptr, BASE_COLOR, 0.0f, Vector2::Zero, baseScale);
+    spriteBatch->Draw(blankTexture, basePos, nullptr, BASE_COLOR, 0.0f, DirectX::SimpleMath::Vector2::Zero, baseScale);
 }
 
 /**
@@ -84,7 +81,7 @@ void Button::RenderBase(SpriteBatch* spriteBatch, ID3D11ShaderResourceView* blan
  * @param spriteBatch スプライトバッチ
  * @param blankTexture 白テクスチャ
  */
-void Button::RenderHighlight(SpriteBatch* spriteBatch, ID3D11ShaderResourceView* blankTexture)
+void Button::RenderHighlight(DirectX::SpriteBatch* spriteBatch, ID3D11ShaderResourceView* blankTexture)
 {
     if (!blankTexture)
         return;
@@ -97,11 +94,11 @@ void Button::RenderHighlight(SpriteBatch* spriteBatch, ID3D11ShaderResourceView*
         float currentWidth = width * m_animProgress;
         float currentLeft = m_rect.right - currentWidth;
 
-        Vector2 animPos(currentLeft, static_cast<float>(m_rect.top));
-        Vector2 animScale(currentWidth, height);
+        DirectX::SimpleMath::Vector2 animPos(currentLeft, static_cast<float>(m_rect.top));
+        DirectX::SimpleMath::Vector2 animScale(currentWidth, height);
 
         // Colorオブジェクトを直接指定
-        spriteBatch->Draw(blankTexture, animPos, nullptr, HIGHLIGHT_COLOR, 0.0f, Vector2::Zero, animScale);
+        spriteBatch->Draw(blankTexture, animPos, nullptr, HIGHLIGHT_COLOR, 0.0f, DirectX::SimpleMath::Vector2::Zero, animScale);
     }
 }
 
@@ -111,12 +108,12 @@ void Button::RenderHighlight(SpriteBatch* spriteBatch, ID3D11ShaderResourceView*
  * @param spriteBatch スプライトバッチ
  * @param textRenderer テキストレンダラー
  */
-void Button::RenderText(SpriteBatch* spriteBatch, TextRenderer* textRenderer)
+void Button::RenderText(DirectX::SpriteBatch* spriteBatch, TextRenderer* textRenderer)
 {
     if (!textRenderer)
         return;
 
-    Color textColor = m_isSelected ? SELECTED_TEXT_COLOR : NORMAL_TEXT_COLOR;
+    DirectX::SimpleMath::Color textColor = m_isSelected ? SELECTED_TEXT_COLOR : NORMAL_TEXT_COLOR;
 
     RECT textRect = m_rect;
     // テキストの左余白もスケールに合わせて調整

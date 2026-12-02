@@ -13,8 +13,6 @@
 #include "../Component/DoorComponent.h"
 #include "../System/ItemGenerator.h"
 
-using namespace DirectX;
-
 namespace
 {
     // 描画カリング用の定数
@@ -133,11 +131,11 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                     else if (tile == TILE_STAIRS_W)
                         rotY = -90.0f;
 
-                    XMFLOAT4X4 stairMatrix;
-                    XMMATRIX scale = XMMatrixScaling(1.0f, 1.0f, 1.414f);
-                    XMMATRIX rotX = XMMatrixRotationX(XMConvertToRadians(-45.0f));
-                    XMMATRIX rotYMat = XMMatrixRotationY(XMConvertToRadians(rotY));
-                    XMMATRIX trans = XMMatrixTranslation(cx, FLOOR_HEIGHT + yOffset + (FLOOR_SPACING / 2.0f), cz);
+                    DirectX::XMFLOAT4X4 stairMatrix;
+                    DirectX::XMMATRIX scale = DirectX::XMMatrixScaling(1.0f, 1.0f, 1.414f);
+                    DirectX::XMMATRIX rotX = DirectX::XMMatrixRotationX(DirectX::XMConvertToRadians(-45.0f));
+                    DirectX::XMMATRIX rotYMat = DirectX::XMMatrixRotationY(DirectX::XMConvertToRadians(rotY));
+                    DirectX::XMMATRIX trans = DirectX::XMMatrixTranslation(cx, FLOOR_HEIGHT + yOffset + (FLOOR_SPACING / 2.0f), cz);
 
                     XMStoreFloat4x4(&stairMatrix, scale * rotX * rotYMat * trans);
                     m_stairTransforms.push_back(stairMatrix);
@@ -149,17 +147,17 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
 
                     if (tile == TILE_STAIRS_N || tile == TILE_STAIRS_S)
                     {
-                        m_wallColliders.push_back(BoundingBox(XMFLOAT3(cx - halfSize, wallY, cz),
-                                                              XMFLOAT3(wallThickness, wallHeight, halfSize)));
-                        m_wallColliders.push_back(BoundingBox(XMFLOAT3(cx + halfSize, wallY, cz),
-                                                              XMFLOAT3(wallThickness, wallHeight, halfSize)));
+                        m_wallColliders.push_back(DirectX::BoundingBox(DirectX::XMFLOAT3(cx - halfSize, wallY, cz),
+                                                              DirectX::XMFLOAT3(wallThickness, wallHeight, halfSize)));
+                        m_wallColliders.push_back(DirectX::BoundingBox(DirectX::XMFLOAT3(cx + halfSize, wallY, cz),
+                                                              DirectX::XMFLOAT3(wallThickness, wallHeight, halfSize)));
                     }
                     else if (tile == TILE_STAIRS_E || tile == TILE_STAIRS_W)
                     {
-                        m_wallColliders.push_back(BoundingBox(XMFLOAT3(cx, wallY, cz - halfSize),
-                                                              XMFLOAT3(halfSize, wallHeight, wallThickness)));
-                        m_wallColliders.push_back(BoundingBox(XMFLOAT3(cx, wallY, cz + halfSize),
-                                                              XMFLOAT3(halfSize, wallHeight, wallThickness)));
+                        m_wallColliders.push_back(DirectX::BoundingBox(DirectX::XMFLOAT3(cx, wallY, cz - halfSize),
+                                                              DirectX::XMFLOAT3(halfSize, wallHeight, wallThickness)));
+                        m_wallColliders.push_back(DirectX::BoundingBox(DirectX::XMFLOAT3(cx, wallY, cz + halfSize),
+                                                              DirectX::XMFLOAT3(halfSize, wallHeight, wallThickness)));
                     }
                 }
 
@@ -175,12 +173,12 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                 // 床の処理
                 if (tile != TILE_WALL && !(tile >= TILE_STAIRS_N && tile <= TILE_STAIRS_W) && !isStairsBelow)
                 {
-                    XMFLOAT4X4 floorMatrix;
-                    XMStoreFloat4x4(&floorMatrix, XMMatrixTranslation(cx, FLOOR_HEIGHT + yOffset, cz));
+                    DirectX::XMFLOAT4X4 floorMatrix;
+                    DirectX::XMStoreFloat4x4(&floorMatrix, DirectX::XMMatrixTranslation(cx, FLOOR_HEIGHT + yOffset, cz));
                     m_floorTransforms.push_back(floorMatrix);
 
-                    BoundingBox floorBox(XMFLOAT3(cx, FLOOR_HEIGHT + yOffset - FLOOR_COLLIDER_THICKNESS, cz),
-                                         XMFLOAT3(halfSize, FLOOR_COLLIDER_THICKNESS, halfSize));
+                    DirectX::BoundingBox floorBox(DirectX::XMFLOAT3(cx, FLOOR_HEIGHT + yOffset - FLOOR_COLLIDER_THICKNESS, cz),
+                                                 DirectX::XMFLOAT3(halfSize, FLOOR_COLLIDER_THICKNESS, halfSize));
                     m_floorColliders.push_back(floorBox);
 
                     // 出口の配置
@@ -205,17 +203,17 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                 // 天井の処理
                 if (tile != TILE_WALL && !(tile >= TILE_STAIRS_N && tile <= TILE_STAIRS_W))
                 {
-                    XMFLOAT4X4 ceilMatrix;
+                    DirectX::XMFLOAT4X4 ceilMatrix;
                     // X軸に180度回転させて裏返した床を天井として配置する
-                    XMStoreFloat4x4(&ceilMatrix,
-                                    XMMatrixRotationX(XM_PI) * XMMatrixTranslation(cx, CEILING_HEIGHT + yOffset, cz));
+                    DirectX::XMStoreFloat4x4(&ceilMatrix,
+                                            DirectX::XMMatrixRotationX(DirectX::XM_PI) * DirectX::XMMatrixTranslation(cx, CEILING_HEIGHT + yOffset, cz));
                     m_ceilingTransforms.push_back(ceilMatrix);
                 }
 
                 // 壁の処理
                 if (tile == TILE_WALL)
                 {
-                    BoundingBox wallBox(XMFLOAT3(cx, yOffset, cz), XMFLOAT3(halfSize, halfSize, halfSize));
+                    DirectX::BoundingBox wallBox(DirectX::XMFLOAT3(cx, yOffset, cz), DirectX::XMFLOAT3(halfSize, halfSize, halfSize));
                     m_wallColliders.push_back(wallBox);
 
                     auto IsWallL = [&](int fy, int fx)
@@ -228,29 +226,29 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                     // 隣接するマスが壁でない場合、その面にポリゴンを生成する
                     if (!IsWallL(y - 1, x))
                     {
-                        XMFLOAT4X4 wall;
-                        XMStoreFloat4x4(&wall, XMMatrixRotationY(XMConvertToRadians(180.0f)) *
-                                                   XMMatrixTranslation(cx, yOffset, cz + halfSize));
+                        DirectX::XMFLOAT4X4 wall;
+                        DirectX::XMStoreFloat4x4(&wall, DirectX::XMMatrixRotationY(DirectX::XMConvertToRadians(180.0f)) *
+                                                   DirectX::XMMatrixTranslation(cx, yOffset, cz + halfSize));
                         m_wallTransforms.push_back(wall);
                     }
                     if (!IsWallL(y + 1, x))
                     {
-                        XMFLOAT4X4 wall;
-                        XMStoreFloat4x4(&wall, XMMatrixTranslation(cx, yOffset, cz - halfSize));
+                        DirectX::XMFLOAT4X4 wall;
+                        DirectX::XMStoreFloat4x4(&wall, DirectX::XMMatrixTranslation(cx, yOffset, cz - halfSize));
                         m_wallTransforms.push_back(wall);
                     }
                     if (!IsWallL(y, x - 1))
                     {
-                        XMFLOAT4X4 wall;
-                        XMStoreFloat4x4(&wall, XMMatrixRotationY(XMConvertToRadians(90.0f)) *
-                                                   XMMatrixTranslation(cx - halfSize, yOffset, cz));
+                        DirectX::XMFLOAT4X4 wall;
+                        DirectX::XMStoreFloat4x4(&wall, DirectX::XMMatrixRotationY(DirectX::XMConvertToRadians(90.0f)) *
+                                                   DirectX::XMMatrixTranslation(cx - halfSize, yOffset, cz));
                         m_wallTransforms.push_back(wall);
                     }
                     if (!IsWallL(y, x + 1))
                     {
-                        XMFLOAT4X4 wall;
-                        XMStoreFloat4x4(&wall, XMMatrixRotationY(XMConvertToRadians(-90.0f)) *
-                                                   XMMatrixTranslation(cx + halfSize, yOffset, cz));
+                        DirectX::XMFLOAT4X4 wall;
+                        DirectX::XMStoreFloat4x4(&wall, DirectX::XMMatrixRotationY(DirectX::XMConvertToRadians(-90.0f)) *
+                                                   DirectX::XMMatrixTranslation(cx + halfSize, yOffset, cz));
                         m_wallTransforms.push_back(wall);
                     }
                 }
@@ -345,7 +343,7 @@ void Stage::GenerateShelvesAndItems(GameContext& context, std::set<std::tuple<in
         if (auto prefab = PrefabManager::GetInstance().Instantiate(context, "Shelf",
                                                                    DirectX::SimpleMath::Vector3(pos.x, pos.y, pos.z)))
         {
-            prefab->SetRotation(DirectX::SimpleMath::Vector3(0.0f, XMConvertToRadians(chosen.rotationY), 0.0f));
+            prefab->SetRotation(DirectX::SimpleMath::Vector3(0.0f, DirectX::XMConvertToRadians(chosen.rotationY), 0.0f));
             m_dynamicObjects.push_back(std::move(prefab));
         }
 
@@ -357,7 +355,7 @@ void Stage::GenerateShelvesAndItems(GameContext& context, std::set<std::tuple<in
             SpawnItemType chosenItem = spawnList[rand() % spawnList.size()];
 
             DirectX::SimpleMath::Vector3 itemPos(pos.x, pos.y + ITEM_Y_OFFSET, pos.z);
-            DirectX::SimpleMath::Vector3 itemRot(0.0f, XMConvertToRadians(chosen.rotationY + 90.0f), 0.0f);
+            DirectX::SimpleMath::Vector3 itemRot(0.0f, DirectX::XMConvertToRadians(chosen.rotationY + 90.0f), 0.0f);
 
             std::unique_ptr<GameObject> prefab = nullptr;
             if (chosenItem == SpawnItemType::GoldenBar)
@@ -461,7 +459,7 @@ void Stage::GenerateDoors(GameContext& context, std::set<std::tuple<int, int, in
 
         if (auto prefab = PrefabManager::GetInstance().Instantiate(context, "DoorOut", pos))
         {
-            prefab->SetRotation(DirectX::SimpleMath::Vector3(0.0f, XMConvertToRadians(chosen.rotationY), 0.0f));
+            prefab->SetRotation(DirectX::SimpleMath::Vector3(0.0f, DirectX::XMConvertToRadians(chosen.rotationY), 0.0f));
             if (auto* doorComp = prefab->GetComponent<DoorComponent>())
             {
                 bool randomOpen = (rand() % 2 == 0);

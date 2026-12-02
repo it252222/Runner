@@ -3,8 +3,6 @@
 #include <d3dcompiler.h>
 #pragma comment(lib, "d3dcompiler.lib")
 
-using namespace DirectX::SimpleMath;
-
 namespace
 {
     // ゲージの描画位置
@@ -34,13 +32,13 @@ void StaminaUI::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 
     // 画面左下に配置する長方形ポリゴンの頂点座標
     UIVertex vertices[] = {
-        {Vector3(UI_LEFT, UI_TOP, 0.0f), Vector2(0.0f, 0.0f)},
-        {Vector3(UI_RIGHT, UI_TOP, 0.0f), Vector2(1.0f, 0.0f)},
-        {Vector3(UI_LEFT, UI_BOTTOM, 0.0f), Vector2(0.0f, 1.0f)},
+        {DirectX::SimpleMath::Vector3(UI_LEFT, UI_TOP, 0.0f), DirectX::SimpleMath::Vector2(0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(UI_RIGHT, UI_TOP, 0.0f), DirectX::SimpleMath::Vector2(1.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(UI_LEFT, UI_BOTTOM, 0.0f), DirectX::SimpleMath::Vector2(0.0f, 1.0f)},
 
-        {Vector3(UI_LEFT, UI_BOTTOM, 0.0f), Vector2(0.0f, 1.0f)},
-        {Vector3(UI_RIGHT, UI_TOP, 0.0f), Vector2(1.0f, 0.0f)},
-        {Vector3(UI_RIGHT, UI_BOTTOM, 0.0f), Vector2(1.0f, 1.0f)},
+        {DirectX::SimpleMath::Vector3(UI_LEFT, UI_BOTTOM, 0.0f), DirectX::SimpleMath::Vector2(0.0f, 1.0f)},
+        {DirectX::SimpleMath::Vector3(UI_RIGHT, UI_TOP, 0.0f), DirectX::SimpleMath::Vector2(1.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(UI_RIGHT, UI_BOTTOM, 0.0f), DirectX::SimpleMath::Vector2(1.0f, 1.0f)},
     };
 
     D3D11_BUFFER_DESC vbd = {};
@@ -117,7 +115,7 @@ void StaminaUI::Render(GameContext& context)
         auto cb = reinterpret_cast<StaminaConstantBuffer*>(mappedResource.pData);
         cb->ratio = m_currentRatio;
         cb->isExhausted = m_isExhausted ? 1 : 0;
-        cb->padding = Vector2(0.0f, 0.0f);
+        cb->padding = DirectX::SimpleMath::Vector2(0.0f, 0.0f);
         d3dContext->Unmap(m_constantBuffer.Get(), 0);
     }
 

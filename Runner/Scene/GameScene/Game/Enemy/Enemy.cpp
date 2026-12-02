@@ -6,13 +6,10 @@
 #include "../../../../AudioManager.h"
 #include <cstdlib>
 #include "../GameEngine/Engine/Component/SphereColliderComponent.h"
+#include "../GameEngine/Engine/Component/RigidBodyComponent.h"
+#include "../GameEngine/Engine/Physics/PhysicsSystem.h"
 #include "Scene/GameScene/Game/Component/LightComponent.h"
 
-using namespace DirectX;
-
-/**
- * @brief Enemyクラスのコンストラクタ。AIステートの初期化、球コライダー、赤色のLightComponentの装備を行う
- */
 Enemy::Enemy()
     : GameObject("Enemy"), m_state(EnemyState::Patrol), m_position(0, 0, 0), m_velocityY(0.0f), m_yaw(0.0f),
       m_patrolSpeed(2.0f), m_chaseSpeed(4.5f), m_radius(0.4f), m_lookTimer(0.0f), m_baseYaw(0.0f),
@@ -23,6 +20,13 @@ Enemy::Enemy()
     auto* col = AddComponent<SphereColliderComponent>();
     col->offset = DirectX::XMFLOAT3(0.0f, m_radius, 0.0f);
     col->radius = m_radius;
+
+    // 敵の物理演算用リジッドボディを追加
+    auto* rb = AddComponent<RigidBodyComponent>();
+    rb->useGravity = true;
+    rb->isKinematic = false;
+    rb->gravityScale = GRAVITY / 15.0f;
+    rb->drag = 0.0f;
 
     // 不気味な演出として、エネミー自身に赤く光る LightComponent をアタッチ
     auto* light = AddComponent<LightComponent>();
@@ -35,13 +39,20 @@ Enemy::Enemy()
 }
 
 /**
- * @brief エネミーの初期位置を設定し、アニメーターやデバッグ用プリミティブを初期化します。
+ * @brief エネミーの初期位置を設定し、アニメーターやデバッグ用プリミティブを初期化する
+ * 
+ * @param context ゲーム全体の共有データ
+ * @param startPos エネミーの初期スポーン位置
  */
-void Enemy::Initialize(GameContext& context, XMFLOAT3 startPos)
+void Enemy::Initialize(GameContext& context, DirectX::XMFLOAT3 startPos)
 {
-    m_position = startPos;
+    SetPosition(startPos);
     m_state = EnemyState::Patrol;
     m_velocityY = 0.0f;
+    if (auto* rb = GetComponent<RigidBodyComponent>())
+    {
+        rb->velocity = {0.0f, 0.0f, 0.0f};
+    }
     m_currentPath.clear();
     m_hasPatrolTarget = false;
     m_isInvestigatingSound = false;
@@ -56,7 +67,10 @@ void Enemy::Initialize(GameContext& context, XMFLOAT3 startPos)
 }
 
 /**
- * @brief マップ内から歩行可能なタイルをランダムに選び、巡回の目的地に設定します。
+ * @brief マップ内から歩行可能なタイルをランダムに選び、巡回の目的地に設定する
+ * 
+ * @param stage 現在のステージ情報
+ * @param player プレイヤーの情報
  */
 void Enemy::ChooseRandomPatrolTarget(const Stage* stage, const Player* player)
 {
@@ -738,38 +752,42 @@ bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
 void Enemy::MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, const Stage* stage, const Player* player)
 {
     auto* collider = GetComponent<SphereColliderComponent>();
+    auto* rigidBody = GetComponent<RigidBodyComponent>();
 
     float dx = targetPos.x - m_position.x;
     float dz = targetPos.z - m_position.z;
     float dist = sqrt(dx * dx + dz * dz);
 
+    DirectX::XMFLOAT3 oldPos = m_position;
+
     if (dist > 0.0f)
     {
         // ターゲットの方向を向くようにYaw角を更新
         m_yaw = atan2(dx, dz);
-        float moveX = (dx / dist) * speed * dt;
-        float moveZ = (dz / dist) * speed * dt;
 
-        DirectX::XMFLOAT3 oldPos = m_position;
-
-        // X軸方向の移動と壁衝突判定
-        m_position.x += moveX;
-        if (collider && collider->enabled)
+        if (rigidBody)
         {
-            auto sphereX = collider->GetWorldSphere(m_position);
-            if (stage->CheckWallCollision(sphereX))
-                m_position.x -= moveX;
+            rigidBody->velocity.x = (dx / dist) * speed;
+            rigidBody->velocity.z = (dz / dist) * speed;
         }
+    }
+    else if (rigidBody)
+    {
+        rigidBody->velocity.x = 0.0f;
+        rigidBody->velocity.z = 0.0f;
+    }
 
-        // Z軸方向の移動と壁衝突判定
-        m_position.z += moveZ;
-        if (collider && collider->enabled)
-        {
-            auto sphereZ = collider->GetWorldSphere(m_position);
-            if (stage->CheckWallCollision(sphereZ))
-                m_position.z -= moveZ;
-        }
+    // リジッドボディの速度に基づき、PhysicsSystemで壁・床の衝突判定と重力計算を実行
+    if (rigidBody)
+    {
+        PhysicsSystem::ResolveMovement(rigidBody, collider, m_position, dt, stage);
+        m_velocityY = rigidBody->velocity.y;
+    }
 
+    GameObject::SetPosition(DirectX::SimpleMath::Vector3(m_position.x, m_position.y, m_position.z));
+
+    if (dist > 0.0f)
+    {
         // 足音再生処理とスタック判定
         float movedDistSq = (m_position.x - oldPos.x) * (m_position.x - oldPos.x) +
                             (m_position.z - oldPos.z) * (m_position.z - oldPos.z);
@@ -818,6 +836,7 @@ void Enemy::MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, cons
         {
             // 移動を試みたがほとんど位置が変わっていない場合スタックと判定
             m_position = oldPos;
+            GameObject::SetPosition(DirectX::SimpleMath::Vector3(m_position.x, m_position.y, m_position.z));
 
             if (m_stuckTimer <= 0.0f)
             {
@@ -832,26 +851,6 @@ void Enemy::MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, cons
                 }
 
                 m_stuckTimer = 1.0f;
-            }
-        }
-    }
-
-    // 重力と床接地判定の適用
-    m_velocityY -= GRAVITY * dt;
-    m_position.y += m_velocityY * dt;
-
-    if (collider && collider->enabled)
-    {
-        auto sphereY = collider->GetWorldSphere(m_position);
-        float groundY = 0.0f;
-
-        // 床との衝突を確認し、床面を貫通しないように補正
-        if (stage->CheckFloorCollision(sphereY, groundY))
-        {
-            if (m_position.y < groundY)
-            {
-                m_position.y = groundY;
-                m_velocityY = 0.0f;
             }
         }
     }

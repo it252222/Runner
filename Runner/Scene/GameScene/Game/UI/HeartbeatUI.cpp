@@ -3,9 +3,6 @@
 #include <algorithm>
 #include <cmath>
 
-using namespace DirectX;
-using namespace DirectX::SimpleMath;
-
 /**
  * @brief 心電図UIの初期化処理
  *
@@ -20,7 +17,7 @@ void HeartbeatUI::Initialize(ID3D11Device* device)
     {
         m_waveHistory.push_back(0.0f);
     }
-    m_currentColor = Color(0.0f, 1.0f, 0.0f, 1.0f);
+    m_currentColor = DirectX::SimpleMath::Color(0.0f, 1.0f, 0.0f, 1.0f);
 }
 
 /**
@@ -35,9 +32,9 @@ void HeartbeatUI::Update(float dt, float distanceToEnemy)
     float danger = 1.0f - std::clamp((distanceToEnemy - MIN_DIST) / (MAX_DIST - MIN_DIST), 0.0f, 1.0f);
 
     // 危険度に応じた色の補間
-    Color safeColor(0.0f, 1.0f, 0.0f, 1.0f);
-    Color dangerColor(1.0f, 0.05f, 0.05f, 1.0f);
-    m_currentColor = Color::Lerp(safeColor, dangerColor, danger);
+    DirectX::SimpleMath::Color safeColor(0.0f, 1.0f, 0.0f, 1.0f);
+    DirectX::SimpleMath::Color dangerColor(1.0f, 0.05f, 0.05f, 1.0f);
+    m_currentColor = DirectX::SimpleMath::Color::Lerp(safeColor, dangerColor, danger);
 
     // 危険度に応じた心拍数の計算
     float bpm = std::lerp(BPM_MIN, BPM_MAX, danger);
@@ -77,7 +74,7 @@ void HeartbeatUI::Update(float dt, float distanceToEnemy)
  * @param screenWidth 画面の横幅
  * @param screenHeight 画面の縦幅
  */
-void HeartbeatUI::Render(SpriteBatch* spriteBatch, float screenWidth, float screenHeight)
+void HeartbeatUI::Render(DirectX::SpriteBatch* spriteBatch, float screenWidth, float screenHeight)
 {
     // 配置の計算
     float startX = screenWidth - UI_WIDTH - UI_MARGIN_X;
@@ -95,10 +92,10 @@ void HeartbeatUI::Render(SpriteBatch* spriteBatch, float screenWidth, float scre
 
         // 古いデータほど透明にしてオシロスコープの残像感を出す
         float alpha = static_cast<float>(i) / static_cast<float>(MAX_POINTS);
-        Color drawColor = m_currentColor;
+        DirectX::SimpleMath::Color drawColor = m_currentColor;
         drawColor.w *= alpha;
 
-        DrawLine(spriteBatch, Vector2(x1, y1), Vector2(x2, y2), drawColor, LINE_THICKNESS);
+        DrawLine(spriteBatch, DirectX::SimpleMath::Vector2(x1, y1), DirectX::SimpleMath::Vector2(x2, y2), drawColor, LINE_THICKNESS);
     }
 }
 
@@ -149,15 +146,15 @@ float HeartbeatUI::GetWaveValue(float phase)
  * @param color 線の色
  * @param thickness 線の太さ
  */
-void HeartbeatUI::DrawLine(SpriteBatch* spriteBatch, Vector2 start, Vector2 end, Color color, float thickness)
+void HeartbeatUI::DrawLine(DirectX::SpriteBatch* spriteBatch, DirectX::SimpleMath::Vector2 start, DirectX::SimpleMath::Vector2 end, DirectX::SimpleMath::Color color, float thickness)
 {
-    Vector2 diff = end - start;
+    DirectX::SimpleMath::Vector2 diff = end - start;
     float length = diff.Length();
     float angle = std::atan2(diff.y, diff.x);
 
     // テクスチャを引き伸ばし回転させて直線を描画する
-    spriteBatch->Draw(m_blankTexture.Get(), start, nullptr, color, angle, Vector2(0.0f, 0.5f),
-                      Vector2(length, thickness), DirectX::SpriteEffects_None, 0.0f);
+    spriteBatch->Draw(m_blankTexture.Get(), start, nullptr, color, angle, DirectX::SimpleMath::Vector2(0.0f, 0.5f),
+                      DirectX::SimpleMath::Vector2(length, thickness), DirectX::SpriteEffects_None, 0.0f);
 }
 
 /**

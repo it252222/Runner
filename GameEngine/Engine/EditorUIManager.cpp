@@ -17,8 +17,6 @@
 
 #include "Component/GameObject.h"
 
-namespace fs = std::filesystem;
-
 namespace
 {
     // UIカラー定義
@@ -44,21 +42,21 @@ namespace
 }
 
 // プレハブのディレクトリを取得する関数
-static fs::path GetPrefabDirectory()
+static std::filesystem::path GetPrefabDirectory()
 {
     // PrefabDataディレクトリを探す
-    fs::path p = fs::current_path() / "Runner" / "Resources" / "PrefabData";
-    if (fs::exists(p))
+    std::filesystem::path p = std::filesystem::current_path() / "Runner" / "Resources" / "PrefabData";
+    if (std::filesystem::exists(p))
         return p;
-    p = fs::current_path() / "Resources" / "PrefabData";
-    if (fs::exists(p))
+    p = std::filesystem::current_path() / "Resources" / "PrefabData";
+    if (std::filesystem::exists(p))
         return p;
 
     // PrefabDataディレクトリが存在しない場合は作成する
-    fs::path defaultPath = fs::current_path() / "Runner" / "Resources" / "PrefabData";
+    std::filesystem::path defaultPath = std::filesystem::current_path() / "Runner" / "Resources" / "PrefabData";
     try
     {
-        fs::create_directories(defaultPath);
+        std::filesystem::create_directories(defaultPath);
     }
     catch (...)
     {
@@ -395,7 +393,7 @@ void EditorUIManager::Update(Game* game)
         {
             // ドロップされたパスを取得し
             const char* pathStr = (const char*)payload->Data;
-            fs::path droppedPath(pathStr);
+            std::filesystem::path droppedPath(pathStr);
             // 拡張子がjsonの場合
             if (droppedPath.extension() == ".json")
             {
@@ -580,7 +578,7 @@ void EditorUIManager::Update(Game* game)
                         saveName = "NewPrefab";
 
                     // プレハブの保存先ディレクトリを取得し、保存パスを作成
-                    fs::path saveDir = GetPrefabDirectory();
+                    std::filesystem::path saveDir = GetPrefabDirectory();
                     std::string savePath = (saveDir / (saveName + ".json")).string();
                     PrefabManager::GetInstance().SavePrefab(selectedObj->componentOwner, savePath);
                 }
@@ -675,11 +673,11 @@ void EditorUIManager::Update(Game* game)
     ImGui::Begin("Asset Browser", nullptr, panelFlags);
 
     // プレハブのルートディレクトリと現在のディレクトリを保持する変数
-    static fs::path rootPath = GetPrefabDirectory();
-    static fs::path currentPath = rootPath;
+    static std::filesystem::path rootPath = GetPrefabDirectory();
+    static std::filesystem::path currentPath = rootPath;
 
     // 現在のディレクトリが存在しない場合、ルートディレクトリに戻す
-    if (!fs::exists(currentPath))
+    if (!std::filesystem::exists(currentPath))
     {
         currentPath = rootPath;
     }
@@ -709,7 +707,7 @@ void EditorUIManager::Update(Game* game)
     if (ImGui::BeginTable("AssetBrowserGrid", columnCount))
     {
         // ディレクトリ内のファイルとフォルダを表示
-        for (const auto& entry : fs::directory_iterator(currentPath))
+        for (const auto& entry : std::filesystem::directory_iterator(currentPath))
         {
             // ファイル名を取得し、隠しファイルはスキップ
             const auto& path = entry.path();

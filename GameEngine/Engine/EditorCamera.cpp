@@ -2,8 +2,6 @@
 #include "EditorCamera.h"
 #include "InputManager.h"
 
-using namespace DirectX;
-
 /*
  * @brief EditorCameraクラスのコンストラクタ
  * 
@@ -60,7 +58,7 @@ void EditorCamera::Update(const DX::StepTimer& timer)
         m_pitch += dy * m_rotationSpeed;
 
         // ピッチの制限
-        constexpr float pitchLimit = XM_PIDIV2 - 0.01f;
+        constexpr float pitchLimit = DirectX::XM_PIDIV2 - 0.01f;
         if (m_pitch > pitchLimit) m_pitch = pitchLimit;
         if (m_pitch < -pitchLimit) m_pitch = -pitchLimit;
     }
@@ -70,34 +68,34 @@ void EditorCamera::Update(const DX::StepTimer& timer)
     prevMouseY = mouseState.y;
 
     // 現在の向きを計算
-    XMMATRIX rotation = XMMatrixRotationRollPitchYaw(m_pitch, m_yaw, 0.0f);
-    XMVECTOR forward = XMVector3TransformCoord(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), rotation);
-    XMVECTOR right = XMVector3TransformCoord(XMVectorSet(1.0f, 0.0f, 0.0f, 0.0f), rotation);
-    XMVECTOR up = XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
+    DirectX::XMMATRIX rotation = DirectX::XMMatrixRotationRollPitchYaw(m_pitch, m_yaw, 0.0f);
+    DirectX::XMVECTOR forward = DirectX::XMVector3TransformCoord(DirectX::XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), rotation);
+    DirectX::XMVECTOR right = DirectX::XMVector3TransformCoord(DirectX::XMVectorSet(1.0f, 0.0f, 0.0f, 0.0f), rotation);
+    DirectX::XMVECTOR up = DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
 
-    XMVECTOR pos = XMLoadFloat3(&m_position);
-    XMVECTOR moveDir = XMVectorZero();
+    DirectX::XMVECTOR pos = DirectX::XMLoadFloat3(&m_position);
+    DirectX::XMVECTOR moveDir = DirectX::XMVectorZero();
 
     // 移動
-    if (keyboardState.W) moveDir = XMVectorAdd(moveDir, forward);
-    if (keyboardState.S) moveDir = XMVectorSubtract(moveDir, forward);
-    if (keyboardState.D) moveDir = XMVectorAdd(moveDir, right);
-    if (keyboardState.A) moveDir = XMVectorSubtract(moveDir, right);
+    if (keyboardState.W) moveDir = DirectX::XMVectorAdd(moveDir, forward);
+    if (keyboardState.S) moveDir = DirectX::XMVectorSubtract(moveDir, forward);
+    if (keyboardState.D) moveDir = DirectX::XMVectorAdd(moveDir, right);
+    if (keyboardState.A) moveDir = DirectX::XMVectorSubtract(moveDir, right);
 
     // 上下移動
-    if (keyboardState.E) moveDir = XMVectorAdd(moveDir, up);
-    if (keyboardState.Q) moveDir = XMVectorSubtract(moveDir, up);
+    if (keyboardState.E) moveDir = DirectX::XMVectorAdd(moveDir, up);
+    if (keyboardState.Q) moveDir = DirectX::XMVectorSubtract(moveDir, up);
 
     // シフトキーを押していると高速移動
     float speed = m_moveSpeed;
     if (keyboardState.LeftShift) speed *= 3.0f;
 
     // 移動ベクトルの正規化と適用
-    if (!XMVector3Equal(moveDir, XMVectorZero()))
+    if (!DirectX::XMVector3Equal(moveDir, DirectX::XMVectorZero()))
     {   
         // 移動方向を正規化して速度を適用
-        moveDir = XMVector3Normalize(moveDir);
-        pos = XMVectorAdd(pos, XMVectorScale(moveDir, speed * dt));
+        moveDir = DirectX::XMVector3Normalize(moveDir);
+        pos = DirectX::XMVectorAdd(pos, DirectX::XMVectorScale(moveDir, speed * dt));
     }
 
     XMStoreFloat3(&m_position, pos);
@@ -111,14 +109,14 @@ void EditorCamera::Update(const DX::StepTimer& timer)
 DirectX::XMMATRIX EditorCamera::GetViewMatrix() const
 {
     // カメラの位置と向きを計算
-    XMVECTOR pos = XMLoadFloat3(&m_position);
-    XMMATRIX rotation = XMMatrixRotationRollPitchYaw(m_pitch, m_yaw, 0.0f);
-    XMVECTOR forward = XMVector3TransformCoord(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), rotation);
-    XMVECTOR target = XMVectorAdd(pos, forward);
-    XMVECTOR up = XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
+    DirectX::XMVECTOR pos = DirectX::XMLoadFloat3(&m_position);
+    DirectX::XMMATRIX rotation = DirectX::XMMatrixRotationRollPitchYaw(m_pitch, m_yaw, 0.0f);
+    DirectX::XMVECTOR forward = DirectX::XMVector3TransformCoord(DirectX::XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), rotation);
+    DirectX::XMVECTOR target = DirectX::XMVectorAdd(pos, forward);
+    DirectX::XMVECTOR up = DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
 
     // ビュー行列を作成
-    return XMMatrixLookAtLH(pos, target, up);
+    return DirectX::XMMatrixLookAtLH(pos, target, up);
 }
 
 /*
@@ -131,7 +129,7 @@ DirectX::XMMATRIX EditorCamera::GetViewMatrix() const
  */
 DirectX::XMMATRIX EditorCamera::GetProjectionMatrix(float fov, float aspectRatio, float nearZ, float farZ) const
 {
-    return XMMatrixPerspectiveFovLH(fov, aspectRatio, nearZ, farZ);
+    return DirectX::XMMatrixPerspectiveFovLH(fov, aspectRatio, nearZ, farZ);
 }
 
 /*
@@ -143,10 +141,10 @@ DirectX::XMMATRIX EditorCamera::GetProjectionMatrix(float fov, float aspectRatio
 void EditorCamera::FocusOn(const DirectX::XMFLOAT3& targetPos, float distance)
 {
     // 向きは維持したまま、対象がちょうど正面に来る位置まで移動する
-    XMMATRIX rotation = XMMatrixRotationRollPitchYaw(m_pitch, m_yaw, 0.0f);
-    XMVECTOR forward = XMVector3TransformCoord(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), rotation);
-    XMVECTOR targetVec = XMLoadFloat3(&targetPos);
-    XMVECTOR newPos = XMVectorSubtract(targetVec, XMVectorScale(forward, distance));
+    DirectX::XMMATRIX rotation = DirectX::XMMatrixRotationRollPitchYaw(m_pitch, m_yaw, 0.0f);
+    DirectX::XMVECTOR forward = DirectX::XMVector3TransformCoord(DirectX::XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), rotation);
+    DirectX::XMVECTOR targetVec = DirectX::XMLoadFloat3(&targetPos);
+    DirectX::XMVECTOR newPos = DirectX::XMVectorSubtract(targetVec, DirectX::XMVectorScale(forward, distance));
 
     // Y座標を固定して、対象の高さに合わせる
     XMStoreFloat3(&m_position, newPos);

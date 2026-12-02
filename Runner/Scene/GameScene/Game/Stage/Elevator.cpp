@@ -4,9 +4,6 @@
 #include "../../../../AudioManager.h"
 #include <Effects.h>
 
-using namespace DirectX;
-using namespace DirectX::SimpleMath;
-
 namespace
 {
     // 3Dモデルファイルパス
@@ -18,7 +15,7 @@ namespace
 }
 
 // ボタンのローカル座標定義
-const Vector3 Elevator::BUTTON_LOCAL_POS(-2.0f, 1.5f, 0.5f);
+const DirectX::SimpleMath::Vector3 Elevator::BUTTON_LOCAL_POS(-2.0f, 1.5f, 0.5f);
 
 inline std::wstring ToWString(const std::string& str)
 {
@@ -40,7 +37,7 @@ Elevator::Elevator() : m_rotationY(0.0f), m_state(State::Open), m_doorCloseProgr
  * @param pos エレベーターのワールド座標
  * @param rotY エレベーターのY軸回転角度
  */
-void Elevator::Initialize(GameContext& context, Vector3 pos, float rotY)
+void Elevator::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 pos, float rotY)
 {
     m_position = pos;
     m_rotationY = rotY;
@@ -57,32 +54,31 @@ void Elevator::Initialize(GameContext& context, Vector3 pos, float rotY)
     m_elevatorLeftDoor = rm.GetModelCMO(device, MODEL_LEFT, fx);
     m_elevatorRightDoor = rm.GetModelCMO(device, MODEL_RIGHT, fx);
 
-    Matrix baseTransform =
-        Matrix::CreateRotationY(XMConvertToRadians(m_rotationY)) * Matrix::CreateTranslation(m_position);
+    DirectX::SimpleMath::Matrix baseTransform = DirectX::SimpleMath::Matrix::CreateRotationY(DirectX::XMConvertToRadians(m_rotationY)) * DirectX::SimpleMath::Matrix::CreateTranslation(m_position);
 
     // 当たり判定用ボックスの構築
 
     // 奥壁
-    BoundingOrientedBox backWall(XMFLOAT3(0.0f, WALL_CENTER_Y, -DOOR_CENTER_Z),
-                                 XMFLOAT3(WALL_SIZE / 2.0f, WALL_SIZE / 2.0f, WALL_THICKNESS / 2.0f),
-                                 XMFLOAT4(0, 0, 0, 1));
+    DirectX::BoundingOrientedBox backWall(DirectX::SimpleMath::Vector3(0.0f, WALL_CENTER_Y, -DOOR_CENTER_Z),
+                                 DirectX::SimpleMath::Vector3(WALL_SIZE / 2.0f, WALL_SIZE / 2.0f, WALL_THICKNESS / 2.0f),
+                                 DirectX::SimpleMath::Vector4(0, 0, 0, 1));
     backWall.Transform(m_backWallBox, baseTransform);
 
     // 左壁
-    BoundingOrientedBox leftWall(XMFLOAT3(-DOOR_CENTER_Z, WALL_CENTER_Y, 0.0f),
-                                 XMFLOAT3(WALL_THICKNESS / 2.0f, WALL_SIZE / 2.0f, WALL_SIZE / 2.0f),
-                                 XMFLOAT4(0, 0, 0, 1));
+    DirectX::BoundingOrientedBox leftWall(DirectX::SimpleMath::Vector3(-DOOR_CENTER_Z, WALL_CENTER_Y, 0.0f),
+                                 DirectX::SimpleMath::Vector3(WALL_THICKNESS / 2.0f, WALL_SIZE / 2.0f, WALL_SIZE / 2.0f),
+                                 DirectX::SimpleMath::Vector4(0, 0, 0, 1));
     leftWall.Transform(m_leftWallBox, baseTransform);
 
     // 右壁
-    BoundingOrientedBox rightWall(XMFLOAT3(DOOR_CENTER_Z, WALL_CENTER_Y, 0.0f),
-                                  XMFLOAT3(WALL_THICKNESS / 2.0f, WALL_SIZE / 2.0f, WALL_SIZE / 2.0f),
-                                  XMFLOAT4(0, 0, 0, 1));
+    DirectX::BoundingOrientedBox rightWall(DirectX::SimpleMath::Vector3(DOOR_CENTER_Z, WALL_CENTER_Y, 0.0f),
+                                  DirectX::SimpleMath::Vector3(WALL_THICKNESS / 2.0f, WALL_SIZE / 2.0f, WALL_SIZE / 2.0f),
+                                  DirectX::SimpleMath::Vector4(0, 0, 0, 1));
     rightWall.Transform(m_rightWallBox, baseTransform);
 
     // ドア（Z = +DOOR_CENTER_Z 側に配置）
-    BoundingOrientedBox door(XMFLOAT3(0.0f, WALL_CENTER_Y, DOOR_CENTER_Z),
-                             XMFLOAT3(WALL_SIZE / 2.0f, WALL_SIZE / 2.0f, WALL_THICKNESS / 2.0f), XMFLOAT4(0, 0, 0, 1));
+    DirectX::BoundingOrientedBox door(DirectX::SimpleMath::Vector3(0.0f, WALL_CENTER_Y, DOOR_CENTER_Z),
+                             DirectX::SimpleMath::Vector3(WALL_SIZE / 2.0f, WALL_SIZE / 2.0f, WALL_THICKNESS / 2.0f), DirectX::SimpleMath::Vector4(0, 0, 0, 1));
     door.Transform(m_doorBox, baseTransform);
 }
 
@@ -117,18 +113,19 @@ void Elevator::Update(float dt)
  * @param view ビュー行列
  * @param proj プロジェクション行列
  */
-void Elevator::Render(GameContext& context, CXMMATRIX view, CXMMATRIX proj)
+void Elevator::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
 {
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
 
     // 描画用のスケールと配置行列の合成
-    Matrix scaleMat = Matrix::CreateScale(RENDER_SCALE);
-    Matrix rotMat = Matrix::CreateRotationY(XMConvertToRadians(m_rotationY));
-    Matrix transMat = Matrix::CreateTranslation(m_position);
-    Matrix renderTransform = scaleMat * rotMat * transMat;
+    DirectX::SimpleMath::Matrix scaleMat = DirectX::SimpleMath::Matrix::CreateScale(RENDER_SCALE);
+    DirectX::SimpleMath::Matrix rotMat =
+        DirectX::SimpleMath::Matrix::CreateRotationY(DirectX::XMConvertToRadians(m_rotationY));
+    DirectX::SimpleMath::Matrix transMat = DirectX::SimpleMath::Matrix::CreateTranslation(m_position);
+    DirectX::SimpleMath::Matrix renderTransform = scaleMat * rotMat * transMat;
 
     // 描画処理の共通関数
-    auto drawModel = [&](std::shared_ptr<DirectX::Model>& model, const Matrix& world)
+    auto drawModel = [&](std::shared_ptr<DirectX::Model>& model, const DirectX::SimpleMath::Matrix& world)
     {
         if (model)
         {
@@ -157,10 +154,10 @@ void Elevator::Render(GameContext& context, CXMMATRIX view, CXMMATRIX proj)
     float openFactor = 1.0f - m_doorCloseProgress;
 
     // 左右のドアをそれぞれ逆方向にスライドさせて描画する
-    Matrix leftDoor = Matrix::CreateTranslation(-openFactor * (DOOR_SLIDE_DIST / 4.0f), 0.0f, 0.0f) * renderTransform;
+    DirectX::SimpleMath::Matrix leftDoor = DirectX::SimpleMath::Matrix::CreateTranslation(-openFactor * (DOOR_SLIDE_DIST / 4.0f), 0.0f, 0.0f) * renderTransform;
     drawModel(m_elevatorLeftDoor, leftDoor);
 
-    Matrix rightDoor = Matrix::CreateTranslation(openFactor * (DOOR_SLIDE_DIST / 4.0f), 0.0f, 0.0f) * renderTransform;
+    DirectX::SimpleMath::Matrix rightDoor = DirectX::SimpleMath::Matrix::CreateTranslation(openFactor * (DOOR_SLIDE_DIST / 4.0f), 0.0f, 0.0f) * renderTransform;
     drawModel(m_elevatorRightDoor, rightDoor);
 }
 
@@ -169,13 +166,13 @@ void Elevator::Render(GameContext& context, CXMMATRIX view, CXMMATRIX proj)
  *
  * @return ボタンの中心座標
  */
-Vector3 Elevator::GetButtonWorldPosition() const
+DirectX::SimpleMath::Vector3 Elevator::GetButtonWorldPosition() const
 {
-    Matrix rotMat = Matrix::CreateRotationY(XMConvertToRadians(m_rotationY));
-    Matrix transMat = Matrix::CreateTranslation(m_position);
-    Matrix baseTransform = rotMat * transMat;
+    DirectX::SimpleMath::Matrix rotMat = DirectX::SimpleMath::Matrix::CreateRotationY(DirectX::XMConvertToRadians(m_rotationY));
+    DirectX::SimpleMath::Matrix transMat = DirectX::SimpleMath::Matrix::CreateTranslation(m_position);
+    DirectX::SimpleMath::Matrix baseTransform = rotMat * transMat;
 
-    return Vector3::Transform(Vector3(BUTTON_LOCAL_POS), baseTransform);
+    return DirectX::SimpleMath::Vector3::Transform(DirectX::SimpleMath::Vector3(BUTTON_LOCAL_POS), baseTransform);
 }
 
 /**
@@ -186,13 +183,13 @@ Vector3 Elevator::GetButtonWorldPosition() const
  *
  * @return ボタンを視認できる距離と角度であれば true
  */
-bool Elevator::IsLookingAtButton(const Vector3& cameraPos, const Vector3& cameraForward) const
+bool Elevator::IsLookingAtButton(const DirectX::SimpleMath::Vector3& cameraPos, const DirectX::SimpleMath::Vector3& cameraForward) const
 {
     if (m_state != State::Open)
         return false;
 
-    Vector3 buttonPos = GetButtonWorldPosition();
-    Vector3 toButton = buttonPos - cameraPos;
+    DirectX::SimpleMath::Vector3 buttonPos = GetButtonWorldPosition();
+    DirectX::SimpleMath::Vector3 toButton = buttonPos - cameraPos;
     float dist = toButton.Length();
 
     if (dist > INTERACT_MAX_DIST)
@@ -212,7 +209,7 @@ bool Elevator::IsLookingAtButton(const Vector3& cameraPos, const Vector3& camera
  *
  * @return 操作に成功した場合は true
  */
-bool Elevator::TryInteract(const Vector3& cameraPos, const Vector3& cameraForward)
+bool Elevator::TryInteract(const DirectX::SimpleMath::Vector3& cameraPos, const DirectX::SimpleMath::Vector3& cameraForward)
 {
     if (IsLookingAtButton(cameraPos, cameraForward))
     {
@@ -278,13 +275,13 @@ bool Elevator::CheckCollision(const DirectX::BoundingSphere& playerSphere) const
  */
 bool Elevator::RayCast(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3& end) const
 {
-    XMVECTOR vStart = XMLoadFloat3(&start);
-    XMVECTOR vDir = XMVectorSubtract(XMLoadFloat3(&end), vStart);
-    float length = XMVectorGetX(XMVector3Length(vDir));
+    DirectX::XMVECTOR vStart = DirectX::XMLoadFloat3(&start);
+    DirectX::XMVECTOR vDir = DirectX::XMVectorSubtract(DirectX::XMLoadFloat3(&end), vStart);
+    float length = DirectX::XMVectorGetX(DirectX::XMVector3Length(vDir));
 
     if (length <= 0.0001f)
         return false;
-    XMVECTOR vDirNorm = XMVectorDivide(vDir, XMVectorReplicate(length));
+    DirectX::XMVECTOR vDirNorm = DirectX::XMVectorDivide(vDir, DirectX::XMVectorReplicate(length));
 
     float dist = 0.0f;
     // 3方向の固定壁へのレイキャスト

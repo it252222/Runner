@@ -11,8 +11,6 @@
 
 #include "InputManager.h"
 
-using namespace DirectX;
-
 // 更新
 void StageEditorScene::Update(Imase::ISceneController<SceneId>& sceneController, GameContext& gameContext)
 {

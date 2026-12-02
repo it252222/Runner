@@ -3,9 +3,6 @@
 #include <vector>
 #include <cstdarg>
 
-using namespace DirectX;
-using namespace DirectX::SimpleMath;
-
 // 画面サイズに応じた文字の拡大率（SetScreenSizeが呼ばれるまでは等倍）
 float TextRenderer::s_uiScale = 1.0f;
 
@@ -21,7 +18,7 @@ TextRenderer::TextRenderer()
  */
 void TextRenderer::Initialize(ID3D11Device* device, const wchar_t* fontFilePath)
 {
-    m_font = std::make_unique<SpriteFont>(device, fontFilePath);
+    m_font = std::make_unique<DirectX::SpriteFont>(device, fontFilePath);
 }
 
 /**
@@ -70,7 +67,7 @@ float TextRenderer::GetUiScale()
  * @param alignment 整列方向
  * @param scale スケール
  */
-void TextRenderer::DrawString(SpriteBatch* spriteBatch, const wchar_t* text, Vector2 position, Color color,
+void TextRenderer::DrawString(DirectX::SpriteBatch* spriteBatch, const wchar_t* text, DirectX::SimpleMath::Vector2 position, DirectX::SimpleMath::Color color,
                               TextAlignment alignment, float scale)
 {
     if (!m_font || !spriteBatch)
@@ -79,13 +76,13 @@ void TextRenderer::DrawString(SpriteBatch* spriteBatch, const wchar_t* text, Vec
     // 基準解像度での大きさに、画面サイズ連動の拡大率を掛けた実際の描画スケール
     float finalScale = scale * s_uiScale;
 
-    Vector2 origin = Vector2::Zero;
+    DirectX::SimpleMath::Vector2 origin = DirectX::SimpleMath::Vector2::Zero;
 
     // 整列方向に応じて描画の原点を調整する
     if (alignment != TextAlignment::Left)
     {
         // 文字列のサイズを取得して原点を計算する
-        Vector2 textSize = m_font->MeasureString(text);
+        DirectX::SimpleMath::Vector2 textSize = m_font->MeasureString(text);
         if (alignment == TextAlignment::Center)
         {
             origin.x = textSize.x / 2.0f;
@@ -141,7 +138,7 @@ void TextRenderer::DrawString(DirectX::SpriteBatch* spriteBatch, const std::stri
  * @param alignment 整列方向
  * @param scale スケール
  */
-void TextRenderer::DrawStringInRect(SpriteBatch* spriteBatch, const wchar_t* text, const RECT& rect, Color color,
+void TextRenderer::DrawStringInRect(DirectX::SpriteBatch* spriteBatch, const wchar_t* text, const RECT& rect, DirectX::SimpleMath::Color color,
                                     TextAlignment alignment, float scale)
 {
     // デバイスやスプライトバッチが初期化されていない場合は描画しない
@@ -153,7 +150,7 @@ void TextRenderer::DrawStringInRect(SpriteBatch* spriteBatch, const wchar_t* tex
     float y = static_cast<float>(rect.top);
     float width = static_cast<float>(rect.right - rect.left);
     // 矩形の左上座標を基準に描画位置を設定
-    Vector2 position(x, y);
+    DirectX::SimpleMath::Vector2 position(x, y);
 
     // 整列方向に応じて描画位置を調整する
     if (alignment == TextAlignment::Center)
@@ -178,7 +175,7 @@ void TextRenderer::DrawStringInRect(SpriteBatch* spriteBatch, const wchar_t* tex
  * @param scale スケール
  * @param format 書式指定文字列
  */
-void TextRenderer::DrawFormatString(SpriteBatch* spriteBatch, Vector2 position, Color color, TextAlignment alignment,
+void TextRenderer::DrawFormatString(DirectX::SpriteBatch* spriteBatch, DirectX::SimpleMath::Vector2 position, DirectX::SimpleMath::Color color, TextAlignment alignment,
                                     float scale, const wchar_t* format, ...)
 {
     // 可変引数を使って書式付き文字列を作成する

@@ -3,9 +3,6 @@
 #include <Windows.h>
 #include <DirectXColors.h>
 
-using namespace DirectX;
-using namespace DirectX::SimpleMath;
-
 namespace
 {
     // ミニマップ設定の定数
@@ -33,8 +30,8 @@ MinimapUI::MinimapUI()
  */
 void MinimapUI::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, Stage* stage)
 {
-    m_spriteBatch = std::make_unique<SpriteBatch>(context);
-    m_states = std::make_unique<CommonStates>(device);
+    m_spriteBatch = std::make_unique<DirectX::SpriteBatch>(context);
+    m_states = std::make_unique<DirectX::CommonStates>(device);
 
     m_currentStage = stage;
     m_mapWidth = stage->GetWidth();
@@ -78,7 +75,7 @@ void MinimapUI::CreateIconTexture(ID3D11Device* device)
  * @param worldPos 変換元のワールド座標
  * @return ミニマップ上のローカル2D座標
  */
-Vector2 MinimapUI::WorldToMinimapPos(const Vector3& worldPos, float currentScale) const
+DirectX::SimpleMath::Vector2 MinimapUI::WorldToMinimapPos(const DirectX::SimpleMath::Vector3& worldPos, float currentScale) const
 {
     // ワールド座標をグリッド単位に変換
     float gridX = worldPos.x / WORLD_GRID_SIZE;
@@ -88,7 +85,7 @@ Vector2 MinimapUI::WorldToMinimapPos(const Vector3& worldPos, float currentScale
     float uiX = (gridX + 0.5f) * currentScale;
     float uiY = (gridY + 0.5f) * currentScale;
 
-    return Vector2(uiX, uiY);
+    return DirectX::SimpleMath::Vector2(uiX, uiY);
 }
 
 /**
@@ -97,7 +94,7 @@ Vector2 MinimapUI::WorldToMinimapPos(const Vector3& worldPos, float currentScale
  * @param playerPos プレイヤーの現在のワールド座標
  * @param enemyPositions 敵のワールド座標のリスト
  */
-void MinimapUI::Update(const Vector3& playerPos, const std::vector<Vector3>& enemyPositions)
+void MinimapUI::Update(const DirectX::SimpleMath::Vector3& playerPos, const std::vector<DirectX::SimpleMath::Vector3>& enemyPositions)
 {
     m_playerPos = playerPos;
     m_enemyPositions = enemyPositions;
@@ -215,19 +212,19 @@ void MinimapUI::Render(GameContext& gameContext)
     float actualDisplayWidth = activeWidth * currentMapScale;
 
     // minX, minYのマスが指定位置に来るように座標調整
-    Vector2 mapOrigin(screenWidth - actualDisplayWidth - currentMarginX - (minX * currentMapScale),
+    DirectX::SimpleMath::Vector2 mapOrigin(screenWidth - actualDisplayWidth - currentMarginX - (minX * currentMapScale),
                       currentMarginY - (minY * currentMapScale));
 
-    m_spriteBatch->Begin(SpriteSortMode_Deferred, m_states->NonPremultiplied(), m_states->PointClamp());
+    m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, m_states->NonPremultiplied(), m_states->PointClamp());
 
-    Vector2 tileScale(currentMapScale, currentMapScale);
-    Vector2 tileOrigin(0.0f, 0.0f);
+    DirectX::SimpleMath::Vector2 tileScale(currentMapScale, currentMapScale);
+    DirectX::SimpleMath::Vector2 tileOrigin(0.0f, 0.0f);
 
     // 背景の黒板を描画
     float bgPadding = 10.0f * uiScaleRatio;
-    Vector2 bgPos(screenWidth - actualDisplayWidth - currentMarginX - bgPadding, currentMarginY - bgPadding);
-    Vector2 bgScale(actualDisplayWidth + (bgPadding * 2.0f), (activeHeight * currentMapScale) + (bgPadding * 2.0f));
-    m_spriteBatch->Draw(m_iconTexture.Get(), bgPos, nullptr, Color(0.0f, 0.0f, 0.0f, 0.5f), 0.0f, tileOrigin, bgScale);
+    DirectX::SimpleMath::Vector2 bgPos(screenWidth - actualDisplayWidth - currentMarginX - bgPadding, currentMarginY - bgPadding);
+    DirectX::SimpleMath::Vector2 bgScale(actualDisplayWidth + (bgPadding * 2.0f), (activeHeight * currentMapScale) + (bgPadding * 2.0f));
+    m_spriteBatch->Draw(m_iconTexture.Get(), bgPos, nullptr, DirectX::SimpleMath::Color(0.0f, 0.0f, 0.0f, 0.5f), 0.0f, tileOrigin, bgScale);
 
     // グリッドを走査し、探索済みのマスのみ壁・床・階段を描画する
     for (int y = 0; y < m_mapHeight; ++y)
@@ -239,8 +236,8 @@ void MinimapUI::Render(GameContext& gameContext)
             // 出口マスは未探索でも常時緑色で表示
             if (tile == Stage::TILE_EXIT)
             {
-                Vector2 pos = mapOrigin + Vector2(x * currentMapScale, y * currentMapScale);
-                m_spriteBatch->Draw(m_iconTexture.Get(), pos, nullptr, Color(0.0f, 1.0f, 0.0f, 0.8f), 0.0f, tileOrigin,
+                DirectX::SimpleMath::Vector2 pos = mapOrigin + DirectX::SimpleMath::Vector2(x * currentMapScale, y * currentMapScale);
+                m_spriteBatch->Draw(m_iconTexture.Get(), pos, nullptr, DirectX::SimpleMath::Color(0.0f, 1.0f, 0.0f, 0.8f), 0.0f, tileOrigin,
                                     tileScale);
                 continue;
             }
@@ -249,42 +246,42 @@ void MinimapUI::Render(GameContext& gameContext)
             if (!m_explored[m_currentFloorIdx][y][x])
                 continue;
 
-            Color tileColor;
+            DirectX::SimpleMath::Color tileColor;
             if (tile == Stage::TILE_WALL)
             {
-                tileColor = Color(0.2f, 0.2f, 0.2f, 0.8f);
+                tileColor = DirectX::SimpleMath::Color(0.2f, 0.2f, 0.2f, 0.8f);
             }
             else if (tile >= Stage::TILE_STAIRS_N && tile <= Stage::TILE_STAIRS_W)
             {
-                tileColor = Color(1.0f, 1.0f, 0.0f, 0.8f);
+                tileColor = DirectX::SimpleMath::Color(1.0f, 1.0f, 0.0f, 0.8f);
             }
             else if (tile == Stage::TILE_NONE)
             {
-                tileColor = Color(0.8f, 0.8f, 0.8f, 0.6f);
+                tileColor = DirectX::SimpleMath::Color(0.8f, 0.8f, 0.8f, 0.6f);
             }
             else
             {
                 continue;
             }
 
-            Vector2 pos = mapOrigin + Vector2(x * currentMapScale, y * currentMapScale);
+            DirectX::SimpleMath::Vector2 pos = mapOrigin + DirectX::SimpleMath::Vector2(x * currentMapScale, y * currentMapScale);
             m_spriteBatch->Draw(m_iconTexture.Get(), pos, nullptr, tileColor, 0.0f, tileOrigin, tileScale);
         }
     }
 
     // プレイヤーのアイコンを描画
-    Vector2 playerUIPos = mapOrigin + WorldToMinimapPos(m_playerPos, currentMapScale);
-    Vector2 iconOrigin(0.5f, 0.5f);
-    Vector2 iconScale(currentIconScale, currentIconScale);
-    m_spriteBatch->Draw(m_iconTexture.Get(), playerUIPos, nullptr, Colors::Cyan, 0.0f, iconOrigin, iconScale);
+    DirectX::SimpleMath::Vector2 playerUIPos = mapOrigin + WorldToMinimapPos(m_playerPos, currentMapScale);
+    DirectX::SimpleMath::Vector2 iconOrigin(0.5f, 0.5f);
+    DirectX::SimpleMath::Vector2 iconScale(currentIconScale, currentIconScale);
+    m_spriteBatch->Draw(m_iconTexture.Get(), playerUIPos, nullptr, DirectX::Colors::Cyan, 0.0f, iconOrigin, iconScale);
 
     // 敵のアイコンを描画
     for (const auto& enemyPos : m_enemyPositions)
     {
         if (m_currentStage->GetFloorIndex(enemyPos.y) == m_currentFloorIdx)
         {
-            Vector2 enemyUIPos = mapOrigin + WorldToMinimapPos(enemyPos, currentMapScale);
-            m_spriteBatch->Draw(m_iconTexture.Get(), enemyUIPos, nullptr, Colors::Red, 0.0f, iconOrigin, iconScale);
+            DirectX::SimpleMath::Vector2 enemyUIPos = mapOrigin + WorldToMinimapPos(enemyPos, currentMapScale);
+            m_spriteBatch->Draw(m_iconTexture.Get(), enemyUIPos, nullptr, DirectX::Colors::Red, 0.0f, iconOrigin, iconScale);
         }
     }
 

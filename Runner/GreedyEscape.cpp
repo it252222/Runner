@@ -13,11 +13,10 @@
 #include "Scene/GameScene/Game/Component/ItemComponent.h"
 #include "Scene/GameScene/Game/Component/TutorialTextComponent.h"
 
-using namespace DirectX;
 using Microsoft::WRL::ComPtr;
 
 GreedyEscape::GreedyEscape() noexcept(false)
-    : m_states{}, m_debugRenderer{}, m_overrideView(XMMatrixIdentity()), m_overrideProjection(XMMatrixIdentity())
+    : m_states{}, m_debugRenderer{}, m_overrideView(DirectX::XMMatrixIdentity()), m_overrideProjection(DirectX::XMMatrixIdentity())
 {
 }
 
@@ -116,7 +115,7 @@ void GreedyEscape::CreateDeviceDependentResources()
 
     // デバッグレンダラーと共通ステートの作成
     m_debugRenderer = std::make_unique<Imase::DebugRenderer>(device, context, L"Resources/Font/SegoeUI_18.spritefont");
-    m_states = std::make_unique<CommonStates>(device);
+    m_states = std::make_unique<DirectX::CommonStates>(device);
 }
 
 /**

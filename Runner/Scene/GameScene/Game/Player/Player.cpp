@@ -8,18 +8,11 @@
 #include "../GameEngine/EditorSelection.h"
 #include "../GameManager.h"
 #include "Scene/GameScene/Game/GameComponents.h"
-
-using namespace DirectX;
+#include "../GameEngine/Engine/Physics/PhysicsSystem.h"
 
 Player::Player()
-    : GameObject("Player")
-    , m_velocity(0, 0, 0)
-    , m_radius(0.4f)
-    , m_height(1.6f)
-    , m_interactTargetPos(0.0f, 0.0f, 0.0f)
-    , m_stamina(MAX_STAMINA)
-    , m_isDashing(false)
-    , m_isExhausted(false)
+    : GameObject("Player"), m_velocity(0, 0, 0), m_radius(0.4f), m_height(1.6f), m_interactTargetPos(0.0f, 0.0f, 0.0f),
+      m_stamina(MAX_STAMINA), m_isDashing(false), m_isExhausted(false)
 {
     SetPosition(DirectX::SimpleMath::Vector3(0, 0, 0));
 
@@ -27,6 +20,13 @@ Player::Player()
     auto* col = AddComponent<SphereColliderComponent>();
     col->offset = DirectX::XMFLOAT3(0.0f, m_radius, 0.0f);
     col->radius = m_radius;
+
+    // プレイヤーの物理演算用リジッドボディを追加
+    auto* rb = AddComponent<RigidBodyComponent>();
+    rb->useGravity = true;
+    rb->isKinematic = false;
+    rb->gravityScale = GRAVITY / 15.0f;
+    rb->drag = 0.0f;
 
     // プレイヤー自身に懐中電灯用のスポットライトコンポーネントを標準装備
     auto* light = AddComponent<LightComponent>();
@@ -48,7 +48,7 @@ Player::~Player()
 
 /**
  * @brief プレイヤーの初期化を行う
- * 
+ *
  * @param gameContext ゲーム全体の共有データ
  * @param startPos 初期スポーン位置
  * @param startYaw 初期を向く水平角度
@@ -80,6 +80,9 @@ void Player::Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos, fl
 
 /**
  * @brief プレイヤーの毎フレームの更新処を行う
+ *
+ * @param gameContext ゲーム全体の共有データ
+ * @param stage 現在のステージ情報
  */
 void Player::Update(GameContext& gameContext, const Stage* stage)
 {
@@ -136,14 +139,17 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
             return;
         }
 
+        // マウスカーソルを非表示にする
         while (ShowCursor(TRUE) < 0)
             ;
 
+        // マウスカーソルをウィンドウ中央に固定する
         if (justClosed)
         {
             prevMouseX = mouseState.x;
             prevMouseY = mouseState.y;
         }
+        // マウスカーソルの移動量を計算
         else
         {
             if (mouseState.rightButton)
@@ -153,15 +159,17 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
             }
         }
     }
+    // カーソルの再表示
     else
     {
         while (ShowCursor(TRUE) < 0)
             ;
     }
 #else
-    // 製品版ビルド時のマウスカーソルロックと視点移動量計算
+    // ビルド時のマウスカーソルロックと視点移動量計算
     if (GetForegroundWindow() == hwnd)
     {
+        // インベントリが開いている場合やメニューが開かれた場合は、マウスカーソルを表示する
         if (m_isInventoryOpen || input.GetActionDown("Menu"))
         {
             while (ShowCursor(TRUE) < 0)
@@ -174,14 +182,17 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         while (ShowCursor(FALSE) >= 0)
             ;
 
+        // ウィンドウのクライアント領域の中心座標を取得
         RECT rect;
         GetClientRect(hwnd, &rect);
         POINT centerPoint = {(rect.right - rect.left) / 2, (rect.bottom - rect.top) / 2};
 
+        // マウスカーソルの現在位置を取得
         POINT currentMousePos;
         GetCursorPos(&currentMousePos);
         ScreenToClient(hwnd, &currentMousePos);
 
+        // マウスカーソルの移動量を計算
         if (justClosed)
         {
             mouseDx = 0.0f;
@@ -258,155 +269,30 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     float c = cos(m_camera->GetYaw());
     float localMoveX = (inputDir.x * c) + (inputDir.y * s);
     float localMoveZ = (inputDir.x * -s) + (inputDir.y * c);
-    float finalMoveX = localMoveX * currentSpeed * dt;
-    float finalMoveZ = localMoveZ * currentSpeed * dt;
 
     auto* collider = GetComponent<SphereColliderComponent>();
+    auto* rigidBody = GetComponent<RigidBodyComponent>();
 
-    // X軸方向の壁衝突判定
-    currentPos.x += finalMoveX;
-    if (collider && collider->enabled)
+    // リジッドボディに水平移動速度を反映し、PhysicsSystemで壁・床の衝突解決を実行
+    bool isGrounded = false;
+    if (rigidBody)
     {
-        auto sphereX = collider->GetWorldSphere(currentPos);
-        if (stage->CheckWallCollision(sphereX))
-            currentPos.x -= finalMoveX;
-    }
+        rigidBody->velocity.x = localMoveX * currentSpeed;
+        rigidBody->velocity.z = localMoveZ * currentSpeed;
 
-    // Z軸方向の壁衝突判定
-    currentPos.z += finalMoveZ;
-    if (collider && collider->enabled)
-    {
-        auto sphereZ = collider->GetWorldSphere(currentPos);
-        if (stage->CheckWallCollision(sphereZ))
-            currentPos.z -= finalMoveZ;
+        PhysicsSystem::ResolveMovement(rigidBody, collider, currentPos, dt, stage, &isGrounded);
+
+        // 重力と床接地判定後のジャンプ入力処理
+        if (isGrounded && input.GetActionDown("Jump"))
+        {
+            rigidBody->velocity.y = JUMP_SPEED;
+        }
+
+        m_velocity = DirectX::XMFLOAT3(rigidBody->velocity.x, rigidBody->velocity.y, rigidBody->velocity.z);
     }
 
     // 動的オブジェクトとの押し出し判定
-    for (const auto& obj : stage->m_dynamicObjects)
-    {
-        for (auto& comp : obj->GetAllComponents())
-        {
-            if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
-            {
-                if (boxCol->enabled)
-                {
-                    DirectX::BoundingOrientedBox obb = boxCol->GetWorldOBB(obj->GetPosition(), obj->GetRotation());
-                    float playerRadius = m_radius;
-
-                    DirectX::XMVECTOR playerPosVec = DirectX::XMLoadFloat3(&currentPos);
-                    DirectX::XMVECTOR boxCenter = DirectX::XMLoadFloat3(&obb.Center);
-                    DirectX::XMVECTOR quat = DirectX::XMLoadFloat4(&obb.Orientation);
-                    DirectX::XMVECTOR invQuat = DirectX::XMQuaternionInverse(quat);
-
-                    DirectX::XMVECTOR diff = DirectX::XMVectorSubtract(playerPosVec, boxCenter);
-                    DirectX::XMVECTOR localPos = DirectX::XMVector3Rotate(diff, invQuat);
-                    DirectX::XMFLOAT3 localPosF;
-                    DirectX::XMStoreFloat3(&localPosF, localPos);
-
-                    float closestLocalY = std::max(localPosF.y, std::min(0.0f, localPosF.y + m_height));
-                    localPosF.y = closestLocalY;
-
-                    float closestX = std::max(-obb.Extents.x, std::min(localPosF.x, obb.Extents.x));
-                    float closestY = std::max(-obb.Extents.y, std::min(localPosF.y, obb.Extents.y));
-                    float closestZ = std::max(-obb.Extents.z, std::min(localPosF.z, obb.Extents.z));
-
-                    DirectX::XMVECTOR localClosestPoint = DirectX::XMVectorSet(closestX, closestY, closestZ, 0.0f);
-                    DirectX::XMVECTOR clampedLocalPlayerPos = DirectX::XMLoadFloat3(&localPosF);
-                    DirectX::XMVECTOR localToClosest =
-                        DirectX::XMVectorSubtract(clampedLocalPlayerPos, localClosestPoint);
-                    float distanceSq = DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(localToClosest));
-
-                    if (distanceSq < playerRadius * playerRadius)
-                    {
-                        float distance = std::sqrt(distanceSq);
-                        float pushDist = playerRadius - distance;
-
-                        DirectX::XMVECTOR pushDirLocal;
-                        if (distance > 0.0001f)
-                        {
-                            pushDirLocal = DirectX::XMVectorScale(localToClosest, 1.0f / distance);
-                            pushDirLocal = DirectX::XMVectorSetY(pushDirLocal, 0.0f);
-                            if (DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(pushDirLocal)) > 0.0001f)
-                            {
-                                pushDirLocal = DirectX::XMVector3Normalize(pushDirLocal);
-                            }
-                        }
-                        else
-                        {
-                            pushDirLocal = DirectX::XMVectorSet(0.0f, 0.0f, -1.0f, 0.0f);
-                        }
-
-                        DirectX::XMVECTOR pushDirWorld = DirectX::XMVector3Rotate(pushDirLocal, quat);
-                        DirectX::XMVECTOR actualPos = DirectX::XMLoadFloat3(&currentPos);
-                        actualPos = DirectX::XMVectorAdd(actualPos, DirectX::XMVectorScale(pushDirWorld, pushDist));
-                        DirectX::XMStoreFloat3(&currentPos, actualPos);
-                    }
-                }
-            }
-            else if (auto* sphereCol = dynamic_cast<SphereColliderComponent*>(comp.get()))
-            {
-                if (sphereCol->enabled)
-                {
-                    DirectX::BoundingSphere objSphere = sphereCol->GetWorldSphere(obj->GetPosition());
-                    float playerRadius = m_radius;
-
-                    DirectX::XMVECTOR objCenterVec = DirectX::XMLoadFloat3(&objSphere.Center);
-                    DirectX::XMVECTOR playerVec = DirectX::XMLoadFloat3(&currentPos);
-
-                    DirectX::XMVECTOR diff = DirectX::XMVectorSubtract(playerVec, objCenterVec);
-                    float distanceSq = DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(diff));
-                    float totalRadius = playerRadius + objSphere.Radius;
-
-                    if (distanceSq < totalRadius * totalRadius)
-                    {
-                        float distance = std::sqrt(distanceSq);
-                        float pushDist = totalRadius - distance;
-
-                        DirectX::XMVECTOR pushDir;
-                        if (distance > 0.0001f)
-                        {
-                            pushDir = DirectX::XMVectorScale(diff, 1.0f / distance);
-                            pushDir = DirectX::XMVectorSetY(pushDir, 0.0f);
-                            if (DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(pushDir)) > 0.0001f)
-                            {
-                                pushDir = DirectX::XMVector3Normalize(pushDir);
-                            }
-                        }
-                        else
-                        {
-                            pushDir = DirectX::XMVectorSet(0.0f, 0.0f, -1.0f, 0.0f);
-                        }
-
-                        playerVec = DirectX::XMVectorAdd(playerVec, DirectX::XMVectorScale(pushDir, pushDist));
-                        DirectX::XMStoreFloat3(&currentPos, playerVec);
-                    }
-                }
-            }
-        }
-    }
-
-    // 重力と床接地判定
-    m_velocity.y -= GRAVITY * dt;
-    currentPos.y += m_velocity.y * dt;
-
-    bool isGrounded = false;
-    if (collider && collider->enabled)
-    {
-        auto sphereY = collider->GetWorldSphere(currentPos);
-        float groundY = 0.0f;
-
-        if (stage->CheckFloorCollision(sphereY, groundY))
-        {
-            if (currentPos.y < groundY)
-            {
-                currentPos.y = groundY;
-                m_velocity.y = 0.0f;
-                isGrounded = true;
-                if (input.GetActionDown("Jump"))
-                    m_velocity.y = JUMP_SPEED;
-            }
-        }
-    }
+    PhysicsSystem::ResolveDynamicCollisions<BoxColliderComponent, ItemComponent>(currentPos, m_radius, m_height, stage->m_dynamicObjects);
 
     // カメラ視点切り替えキーの入力処理
     if (input.GetActionDown("CameraToggle"))
@@ -619,7 +505,7 @@ void Player::Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::
 
 /**
  * @brief 敵に捕まった際のジャンプスケアを開始します。
- * 
+ *
  * @param enemyFacePos 目の前に迫ってきた敵の顔の位置
  */
 void Player::CatchByEnemy(DirectX::XMFLOAT3 enemyFacePos)

@@ -4,8 +4,6 @@
 #include <algorithm> 
 #include <WICTextureLoader.h>
 
-using namespace DirectX;
-
 namespace
 {
     // テクスチャファイルパス
@@ -210,8 +208,8 @@ void UIManager::RenderTutorialTexts(GameContext& context, TextRenderer* textRend
         pos.y = centerY + (tutorialComp->GetScreenOffset().y * uiScale);
 
         // 文字の黒い縁取りを描画
-        SimpleMath::Color shadowColor(0.0f, 0.0f, 0.0f, 1.0f);
-        SimpleMath::Vector2 shadowOffsets[] = {{-2, -2}, {2, -2}, {-2, 2}, {2, 2}};
+        DirectX::SimpleMath::Color shadowColor(0.0f, 0.0f, 0.0f, 1.0f);
+        DirectX::SimpleMath::Vector2 shadowOffsets[] = {{-2, -2}, {2, -2}, {-2, 2}, {2, 2}};
         for (int i = 0; i < 4; ++i)
         {
             textRenderer->DrawString(m_spriteBatch.get(), wText.c_str(), pos + shadowOffsets[i], shadowColor,

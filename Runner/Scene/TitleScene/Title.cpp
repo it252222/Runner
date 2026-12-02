@@ -4,9 +4,6 @@
 #include <cmath>
 #include <algorithm>
 
-using namespace DirectX;
-using namespace DirectX::SimpleMath;
-
 /**
  * @brief タイトル画面の初期化、ボタンの配置計算、およびリソースの準備を行います。
  * 
@@ -22,8 +19,8 @@ void Title::Initialize(GameContext& context, TextRenderer* textRenderer)
     auto context3D = context.deviceResources.GetD3DDeviceContext();
 
     // 2Dスプライト描画用のバッチと共通ステートを初期化
-    m_spriteBatch = std::make_unique<SpriteBatch>(context3D);
-    m_states = std::make_unique<CommonStates>(device);
+    m_spriteBatch = std::make_unique<DirectX::SpriteBatch>(context3D);
+    m_states = std::make_unique<DirectX::CommonStates>(device);
 
     // 画面や背景描画に用いる単色白テクスチャを生成
     CreateBlankTexture(device);
@@ -35,7 +32,7 @@ void Title::Initialize(GameContext& context, TextRenderer* textRenderer)
 
     // メニューボタンの垂直方向の初期配置位置を画面中央に設定
     int startY = screenH / 2;
-    constexpr float rotRad = XMConvertToRadians(BAND_ANGLE_DEG);
+    constexpr float rotRad = DirectX::XMConvertToRadians(BAND_ANGLE_DEG);
     float tanRot = tan(rotRad);
 
     // タイトル画面に表示するメニューボタンの名称リストを構築
@@ -185,7 +182,7 @@ void Title::Update(GameContext& context)
 
     // ボタンの配置開始位置
     float startY = screenH * 0.5f;
-    constexpr float rotRad = XMConvertToRadians(BAND_ANGLE_DEG);
+    constexpr float rotRad = DirectX::XMConvertToRadians(BAND_ANGLE_DEG);
     float tanRot = tan(rotRad);
 
     for (int i = 0; i < numButtons; ++i)
@@ -284,7 +281,7 @@ void Title::Render(GameContext& context, TextRenderer* textRenderer, TextRendere
     float screenH = static_cast<float>(outputSize.bottom - outputSize.top);
 
     // スプライトバッチによる2D描画を開始
-    m_spriteBatch->Begin(SpriteSortMode_Deferred, m_states->NonPremultiplied());
+    m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, m_states->NonPremultiplied());
 
     // 各ボタンのベース背景を描画
     for (auto& btn : m_buttons)
@@ -293,11 +290,11 @@ void Title::Render(GameContext& context, TextRenderer* textRenderer, TextRendere
     }
 
     // 背景に配置する斜め帯のパラメータを設定して描画
-    Vector2 bandPos(screenW * BAND_X_RATIO, screenH * BAND_Y_RATIO);
-    Vector2 bandOrigin(0.5f, 0.5f);
-    Vector2 bandScale(BAND_WIDTH, screenH * BAND_HEIGHT_RATIO);
-    Color bandColor(0.0f, 0.85f, 1.0f, 1.0f);
-    constexpr float rotation = XMConvertToRadians(BAND_ANGLE_DEG);
+    DirectX::SimpleMath::Vector2 bandPos(screenW * BAND_X_RATIO, screenH * BAND_Y_RATIO);
+    DirectX::SimpleMath::Vector2 bandOrigin(0.5f, 0.5f);
+    DirectX::SimpleMath::Vector2 bandScale(BAND_WIDTH, screenH * BAND_HEIGHT_RATIO);
+    DirectX::SimpleMath::Color bandColor(0.0f, 0.85f, 1.0f, 1.0f);
+    constexpr float rotation = DirectX::XMConvertToRadians(BAND_ANGLE_DEG);
 
     m_spriteBatch->Draw(m_blankTexture.Get(), bandPos, nullptr, bandColor, rotation, bandOrigin, bandScale);
 
@@ -315,10 +312,10 @@ void Title::Render(GameContext& context, TextRenderer* textRenderer, TextRendere
         float dynamicLogoScale = LOGO_SCALE * uiScale;
 
         // X, Y 座標も画面サイズに合わせて動的に配置
-        Vector2 dynamicLogoPos(LOGO_POS_X * uiScale, LOGO_POS_Y * uiScale);
+        DirectX::SimpleMath::Vector2 dynamicLogoPos(LOGO_POS_X * uiScale, LOGO_POS_Y * uiScale);
 
         titleTextRenderer->DrawString(m_spriteBatch.get(), L"GREEDY ESCAPE", dynamicLogoPos,
-                                      Color(0.80f, 0.0f, 0.0f, 1.0f), TextAlignment::Left, dynamicLogoScale);
+                                      DirectX::SimpleMath::Color(0.80f, 0.0f, 0.0f, 1.0f), TextAlignment::Left, dynamicLogoScale);
     }
 
     // 各ボタンのテキストを描画
@@ -363,17 +360,17 @@ void Title::Render(GameContext& context, TextRenderer* textRenderer, TextRendere
             }
         }
 
-        Vector2 pos(left, top);
-        Vector2 scale(right - left, bottom - top);
-        Color cyanColor(0.0f, 0.85f, 1.0f, 1.0f);
-        m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, cyanColor, 0.0f, Vector2::Zero, scale);
+        DirectX::SimpleMath::Vector2 pos(left, top);
+        DirectX::SimpleMath::Vector2 scale(right - left, bottom - top);
+        DirectX::SimpleMath::Color cyanColor(0.0f, 0.85f, 1.0f, 1.0f);
+        m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, cyanColor, 0.0f, DirectX::SimpleMath::Vector2::Zero, scale);
 
         // 黒へのフェードアウトを重ねて暗転させる
         if (m_transitionState == TransitionState::FadeToBlack)
         {
-            Color blackColor(0.0f, 0.0f, 0.0f, p);
-            m_spriteBatch->Draw(m_blankTexture.Get(), Vector2::Zero, nullptr, blackColor, 0.0f, Vector2::Zero,
-                                Vector2(screenW, screenH));
+            DirectX::SimpleMath::Color blackColor(0.0f, 0.0f, 0.0f, p);
+            m_spriteBatch->Draw(m_blankTexture.Get(), DirectX::SimpleMath::Vector2::Zero, nullptr, blackColor, 0.0f, DirectX::SimpleMath::Vector2::Zero,
+                                DirectX::SimpleMath::Vector2(screenW, screenH));
         }
     }
 

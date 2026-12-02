@@ -7,9 +7,6 @@
 
 #pragma comment(lib, "d3dcompiler.lib")
 
-using namespace DirectX;
-using namespace DirectX::SimpleMath;
-
 // プリセット設定の実体定義
 namespace EffectPresets
 {
@@ -95,11 +92,11 @@ namespace
  */
 void EffectManager::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 {
-    m_states = std::make_unique<CommonStates>(device);
+    m_states = std::make_unique<DirectX::CommonStates>(device);
 
     // パーティクル用テクスチャの読み込み
     HRESULT hrTex =
-        CreateDDSTextureFromFile(device, L"Resources/Textures/Shadow.dds", nullptr, m_texture.ReleaseAndGetAddressOf());
+        DirectX::CreateDDSTextureFromFile(device, L"Resources/Textures/Shadow.dds", nullptr, m_texture.ReleaseAndGetAddressOf());
     if (FAILED(hrTex))
         OutputDebugStringW(L"エラー: Shadow.dds が読み込めません。\n");
 
@@ -147,9 +144,13 @@ void EffectManager::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
 }
 
 /**
- * @brief 指定された位置と設定に基づいて、新しくパーティクル群を発生させる
+ * @brief 指定された位置と設定で新しくパーティクル群を発生させる
+ * 
+ * @param worldPos ワールド座標での発生位置
+ * @param config エフェクトの設定
+ * @param color パーティクルの色
  */
-void EffectManager::PlayEffect(const Vector3& worldPos, const EffectConfig& config, DirectX::SimpleMath::Color color)
+void EffectManager::PlayEffect(const DirectX::SimpleMath::Vector3& worldPos, const EffectConfig& config, DirectX::SimpleMath::Color color)
 {
     for (int i = 0; i < config.numParticles; ++i)
     {
@@ -203,7 +204,9 @@ void EffectManager::PlayEffect(const Vector3& worldPos, const EffectConfig& conf
 }
 
 /**
- * @brief すべてのアクティブなパーティクルの位置、速度、寿命を毎フレーム更新する
+ * @brief すべてのアクティブなパーティクルの位置、速度、寿命を更新する
+ * 
+ * @param context ゲームコンテキスト
  */
 void EffectManager::Update(GameContext& context)
 {
@@ -233,9 +236,14 @@ void EffectManager::Update(GameContext& context)
 }
 
 /**
- * @brief ジオメトリシェーダーとポイントリストプリミティブを使用して、すべてのパーティクルを描画します。
+ * @brief ジオメトリシェーダーとポイントリストプリミティブを使用して、すべてのパーティクルを描画する
+ * 
+ * @param context ゲームコンテキスト
+ * @param view ビュー行列
+ * @param proj 射影行列
+ * @param cameraPos カメラのワールド座標
  */
-void EffectManager::Render(GameContext& context, CXMMATRIX view, CXMMATRIX proj, const XMFLOAT3& cameraPos)
+void EffectManager::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, const DirectX::XMFLOAT3& cameraPos)
 {
     if (m_particles.empty() || !m_vertexShader || !m_geometryShader || !m_pixelShader)
         return;
@@ -252,7 +260,6 @@ void EffectManager::Render(GameContext& context, CXMMATRIX view, CXMMATRIX proj,
             vertices[i].pos = m_particles[i].worldPos;
             vertices[i].size = m_particles[i].scale;
             vertices[i].color = m_particles[i].color;
-            // 寿命の経過に応じてアルファ値を減少させる
             vertices[i].color.w *= (m_particles[i].lifeTime / m_particles[i].maxLifeTime);
         }
         deviceContext->Unmap(m_vertexBuffer.Get(), 0);

@@ -9,7 +9,6 @@
 
 extern void ExitGame() noexcept;
 
-using namespace DirectX;
 using Microsoft::WRL::ComPtr;
 
 /*
@@ -309,7 +308,7 @@ void Game::Clear()
     auto depthStencil = m_deviceResources->GetDepthStencilView();
 
     // 描画先をクリア
-    context->ClearRenderTargetView(renderTarget, Colors::Black);
+    context->ClearRenderTargetView(renderTarget, DirectX::Colors::Black);
     context->ClearDepthStencilView(depthStencil, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
     context->OMSetRenderTargets(1, &renderTarget, depthStencil);
 

@@ -1,9 +1,6 @@
 ﻿#include "pch.h"
 #include "GameOver.h"
 
-using namespace DirectX;
-using namespace DirectX::SimpleMath;
-
 /**
  * @brief 初期化処理
  *
@@ -14,8 +11,8 @@ void GameOver::Initialize(GameContext& context)
     auto device = context.deviceResources.GetD3DDevice();
     auto context3D = context.deviceResources.GetD3DDeviceContext();
 
-    m_spriteBatch = std::make_unique<SpriteBatch>(context3D);
-    m_states = std::make_unique<CommonStates>(device);
+    m_spriteBatch = std::make_unique<DirectX::SpriteBatch>(context3D);
+    m_states = std::make_unique<DirectX::CommonStates>(device);
 
     CreateBlankTexture(device);
 
@@ -62,30 +59,29 @@ void GameOver::Render(GameContext& context)
     int screenW = outputSize.right - outputSize.left;
     int screenH = outputSize.bottom - outputSize.top;
 
-    m_spriteBatch->Begin(SpriteSortMode_Deferred, m_states->NonPremultiplied());
+    m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, m_states->NonPremultiplied());
 
     // 背景を半透明の黒で覆う
-    Vector2 bgPos(0, 0);
-    Vector2 bgScale(static_cast<float>(screenW), static_cast<float>(screenH));
-    Color bgColor(0.05f, 0.0f, 0.0f, BG_ALPHA);
-    m_spriteBatch->Draw(m_blankTexture.Get(), bgPos, nullptr, bgColor, 0.0f, Vector2::Zero, bgScale);
+    DirectX::SimpleMath::Vector2 bgPos(0, 0);
+    DirectX::SimpleMath::Vector2 bgScale(static_cast<float>(screenW), static_cast<float>(screenH));
+    DirectX::SimpleMath::Color bgColor(0.05f, 0.0f, 0.0f, BG_ALPHA);
+    m_spriteBatch->Draw(m_blankTexture.Get(), bgPos, nullptr, bgColor, 0.0f, DirectX::SimpleMath::Vector2::Zero, bgScale);
 
     // ゲームオーバーの大きなタイトルテキスト
     if (m_largeTextRenderer)
     {
-        m_largeTextRenderer->DrawString(m_spriteBatch.get(), L"GAME OVER", Vector2(TITLE_POS_X, TITLE_POS_Y),
-                                        Color(0.9f, 0.1f, 0.1f, 1.0f), TextAlignment::Left, 1.0f);
+        m_largeTextRenderer->DrawString(m_spriteBatch.get(), L"GAME OVER", DirectX::SimpleMath::Vector2(TITLE_POS_X, TITLE_POS_Y),
+                                        DirectX::SimpleMath::Color(0.9f, 0.1f, 0.1f, 1.0f), TextAlignment::Left, 1.0f);
     }
 
     // 捕まった際のメッセージや操作案内
     if (m_textRenderer)
     {
-        m_textRenderer->DrawString(m_spriteBatch.get(), L"あなたは捕まってしまった", Vector2(TITLE_POS_X, MSG_POS_Y),
-                                   Color(0.7f, 0.7f, 0.7f, 1.0f), TextAlignment::Left);
+        m_textRenderer->DrawString(m_spriteBatch.get(), L"あなたは捕まってしまった", DirectX::SimpleMath::Vector2(TITLE_POS_X, MSG_POS_Y),
+                                   DirectX::SimpleMath::Color(0.7f, 0.7f, 0.7f, 1.0f), TextAlignment::Left);
     
-        m_textRenderer->DrawString(m_spriteBatch.get(), L"SPACEを押してタイトルに戻る",
-                                   Vector2(TITLE_POS_X, MSG_POS_Y + 200), Color(0.7f, 0.7f, 0.7f, 1.0f),
-                                   TextAlignment::Left);
+        m_textRenderer->DrawString(m_spriteBatch.get(), L"SPACEを押してタイトルに戻る", DirectX::SimpleMath::Vector2(TITLE_POS_X, MSG_POS_Y + 200), 
+            DirectX::SimpleMath::Color(0.7f, 0.7f, 0.7f, 1.0f), TextAlignment::Left);
     }
 
     m_spriteBatch->End();

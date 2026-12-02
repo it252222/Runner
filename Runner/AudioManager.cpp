@@ -2,8 +2,6 @@
 #include "AudioManager.h"
 #include "GameSettings.h"
 
-using namespace DirectX;
-
 AudioManager::AudioManager() : m_isInitialized(false)
 {
 }
@@ -21,12 +19,12 @@ AudioManager::~AudioManager()
  */
 void AudioManager::Initialize()
 {
-    AUDIO_ENGINE_FLAGS eflags = AudioEngine_Default;
+    DirectX::AUDIO_ENGINE_FLAGS eflags = DirectX::AudioEngine_Default;
 #ifdef _DEBUG
-    eflags |= AudioEngine_Debug;
+    eflags |= DirectX::AudioEngine_Debug;
 #endif
     // オーディオエンジンを初期化
-    m_audioEngine = std::make_unique<AudioEngine>(eflags);
+    m_audioEngine = std::make_unique<DirectX::AudioEngine>(eflags);
     m_isInitialized = true;
 }
 
@@ -82,7 +80,7 @@ void AudioManager::PlayBGM(const std::wstring& filePath, float volume)
         return;
 
     // すでに同じBGMが再生中であれば、音量を更新するだけで終了
-    if (m_currentBGMPath == filePath && m_bgmInstance && m_bgmInstance->GetState() == SoundState::PLAYING)
+    if (m_currentBGMPath == filePath && m_bgmInstance && m_bgmInstance->GetState() == DirectX::SoundState::PLAYING)
     {
         m_currentBgmBaseVolume = volume;
         m_bgmInstance->SetVolume(m_currentBgmBaseVolume * GameSettings::GetInstance().masterVolume);
@@ -96,7 +94,7 @@ void AudioManager::PlayBGM(const std::wstring& filePath, float volume)
     try
     {
         // 既存のBGMインスタンスを解放
-        m_currentBGM = std::make_shared<SoundEffect>(m_audioEngine.get(), filePath.c_str());
+        m_currentBGM = std::make_shared<DirectX::SoundEffect>(m_audioEngine.get(), filePath.c_str());
         m_bgmInstance = m_currentBGM->CreateInstance();
 
         // BGMインスタンスが作成できた場合のみ再生

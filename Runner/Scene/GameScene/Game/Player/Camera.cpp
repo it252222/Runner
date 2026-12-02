@@ -3,7 +3,6 @@
 #include "../../../../GameSettings.h"
 #include <cstdlib>
 
-using namespace DirectX;
 Camera::Camera()
     : m_position(0, 0, 0), m_yaw(0.0f), m_pitch(0.0f), m_targetYaw(0.0f), m_targetPitch(0.0f), m_headBobTimer(0.0f),
       m_headBobOffsetY(0.0f), m_isThirdPerson(false), m_fogEnabled(true), m_fogColor(DirectX::Colors::Black),

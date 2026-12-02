@@ -1,10 +1,17 @@
 ﻿#include "pch.h"
 #include "InputManager.h"
 
-using namespace DirectX;
+/*
+* 入力方法　マウス
+* 0 : 左クリック
+* 1 : ホイールクリック
+* 2 : 右クリック
+* 3 : マウスサイドボタン１
+* 以下続く
+*/
 
 /**
- * @brief InputManagerクラスのコンストラクタ。デバイスの初期化およびデフォルトのアクション/軸バインドを行います。
+ * @brief InputManagerクラスのコンストラクタ。デバイスの初期化およびデフォルトのアクションを行う
  */
 InputManager::InputManager()
 {
@@ -13,16 +20,16 @@ InputManager::InputManager()
     m_gamePad = std::make_unique<DirectX::GamePad>();
 
     // デフォルトのアクション設定
-    BindAction("Jump", Keyboard::Space, GamepadButton::A);
-    BindAction("Interact", Keyboard::F, GamepadButton::X, 0);
-    BindAction("Dash", Keyboard::LeftShift, GamepadButton::LeftShoulder);
-    BindAction("Inventory", Keyboard::Tab, GamepadButton::Y);
-    BindAction("CameraToggle", Keyboard::F5, GamepadButton::RightStick);
-    BindAction("Menu", Keyboard::Escape, GamepadButton::Menu);
+    BindAction("Jump", DirectX::Keyboard::Space, GamepadButton::A);
+    BindAction("Interact", DirectX::Keyboard::F, GamepadButton::X, 0);
+    BindAction("Dash", DirectX::Keyboard::LeftShift, GamepadButton::LeftShoulder);
+    BindAction("Inventory", DirectX::Keyboard::Tab, GamepadButton::Y);
+    BindAction("CameraToggle", DirectX::Keyboard::F5, GamepadButton::RightStick);
+    BindAction("Menu", DirectX::Keyboard::Escape, GamepadButton::Menu);
 
     // デフォルトの軸設定
-    BindAxis("Forward", Keyboard::W, Keyboard::S, GamepadAxis::LeftStickY);
-    BindAxis("Right", Keyboard::D, Keyboard::A, GamepadAxis::LeftStickX);
+    BindAxis("Forward", DirectX::Keyboard::W, DirectX::Keyboard::S, GamepadAxis::LeftStickY);
+    BindAxis("Right", DirectX::Keyboard::D, DirectX::Keyboard::A, GamepadAxis::LeftStickX);
 }
 
 /**
@@ -106,15 +113,15 @@ bool InputManager::IsMouseButtonDown(MouseButton button) const
     switch (button)
     {
         case MouseButton::Left:
-            return m_mouseTracker.leftButton == Mouse::ButtonStateTracker::PRESSED;
+            return m_mouseTracker.leftButton == DirectX::Mouse::ButtonStateTracker::PRESSED;
         case MouseButton::Right:
-            return m_mouseTracker.rightButton == Mouse::ButtonStateTracker::PRESSED;
+            return m_mouseTracker.rightButton == DirectX::Mouse::ButtonStateTracker::PRESSED;
         case MouseButton::Middle:
-            return m_mouseTracker.middleButton == Mouse::ButtonStateTracker::PRESSED;
+            return m_mouseTracker.middleButton == DirectX::Mouse::ButtonStateTracker::PRESSED;
         case MouseButton::X1:
-            return m_mouseTracker.xButton1 == Mouse::ButtonStateTracker::PRESSED;
+            return m_mouseTracker.xButton1 == DirectX::Mouse::ButtonStateTracker::PRESSED;
         case MouseButton::X2:
-            return m_mouseTracker.xButton2 == Mouse::ButtonStateTracker::PRESSED;
+            return m_mouseTracker.xButton2 == DirectX::Mouse::ButtonStateTracker::PRESSED;
     }
     return false;
 }
@@ -132,15 +139,15 @@ bool InputManager::IsMouseButtonUp(MouseButton button) const
     switch (button)
     {
         case MouseButton::Left:
-            return m_mouseTracker.leftButton == Mouse::ButtonStateTracker::RELEASED;
+            return m_mouseTracker.leftButton == DirectX::Mouse::ButtonStateTracker::RELEASED;
         case MouseButton::Right:
-            return m_mouseTracker.rightButton == Mouse::ButtonStateTracker::RELEASED;
+            return m_mouseTracker.rightButton == DirectX::Mouse::ButtonStateTracker::RELEASED;
         case MouseButton::Middle:
-            return m_mouseTracker.middleButton == Mouse::ButtonStateTracker::RELEASED;
+            return m_mouseTracker.middleButton == DirectX::Mouse::ButtonStateTracker::RELEASED;
         case MouseButton::X1:
-            return m_mouseTracker.xButton1 == Mouse::ButtonStateTracker::RELEASED;
+            return m_mouseTracker.xButton1 == DirectX::Mouse::ButtonStateTracker::RELEASED;
         case MouseButton::X2:
-            return m_mouseTracker.xButton2 == Mouse::ButtonStateTracker::RELEASED;
+            return m_mouseTracker.xButton2 == DirectX::Mouse::ButtonStateTracker::RELEASED;
     }
     return false;
 }
@@ -232,7 +239,7 @@ bool InputManager::IsGamePadButtonDown(GamepadButton button) const
     // ゲームパッドが接続されていない場合はfalseを返す
     if (!m_gamePadState.IsConnected())
         return false;
-    auto targetState = GamePad::ButtonStateTracker::PRESSED;
+    auto targetState = DirectX::GamePad::ButtonStateTracker::PRESSED;
 
     // ゲームパッドボタンの状態をトラッカーで判定
     switch (button)
@@ -281,7 +288,7 @@ bool InputManager::IsGamePadButtonUp(GamepadButton button) const
     // ゲームパッドが接続されていない場合はfalseを返す
     if (!m_gamePadState.IsConnected())
         return false;
-    auto targetState = GamePad::ButtonStateTracker::RELEASED;
+    auto targetState = DirectX::GamePad::ButtonStateTracker::RELEASED;
 
     // ゲームパッドボタンの状態をトラッカーで判定
     switch (button)
@@ -327,7 +334,7 @@ bool InputManager::IsGamePadButtonUp(GamepadButton button) const
  * @param padBtn ゲームパッドのボタン
  * @param mouseBtn マウスボタンのインデックス
  */
-void InputManager::BindAction(const std::string& actionName, Keyboard::Keys key, GamepadButton padBtn, int mouseBtn)
+void InputManager::BindAction(const std::string& actionName, DirectX::Keyboard::Keys key, GamepadButton padBtn, int mouseBtn)
 {
     // アクションバインディングを作成してマップに追加
     ActionBinding binding;
@@ -345,7 +352,7 @@ void InputManager::BindAction(const std::string& actionName, Keyboard::Keys key,
  * @param negKey 負方向のキー
  * @param padAxis ゲームパッドの軸
  */
-void InputManager::BindAxis(const std::string& axisName, Keyboard::Keys posKey, Keyboard::Keys negKey,
+void InputManager::BindAxis(const std::string& axisName, DirectX::Keyboard::Keys posKey, DirectX::Keyboard::Keys negKey,
                             GamepadAxis padAxis)
 {
     // 軸バインディングを作成してマップに追加
@@ -373,7 +380,7 @@ bool InputManager::GetAction(const std::string& actionName) const
     // アクションにバインドされたキー、マウスボタン、ゲームパッドボタンの状態を確認
     const auto& b = it->second;
     bool isPressed = false;
-    if (b.key != Keyboard::None)
+    if (b.key != DirectX::Keyboard::None)
     {
         isPressed |= m_keyboardState.IsKeyDown(b.key);
     }
@@ -406,7 +413,7 @@ bool InputManager::GetActionDown(const std::string& actionName) const
     // アクションにバインドされたキー、マウスボタン、ゲームパッドボタンの状態を確認
     const auto& b = it->second;
     bool isDown = false;
-    if (b.key != Keyboard::None)
+    if (b.key != DirectX::Keyboard::None)
     {
         isDown |= m_keyboardTracker.IsKeyPressed(b.key);
     }
@@ -439,7 +446,7 @@ bool InputManager::GetActionUp(const std::string& actionName) const
     // アクションにバインドされたキー、マウスボタン、ゲームパッドボタンの状態を確認
     const auto& b = it->second;
     bool isUp = false;
-    if (b.key != Keyboard::None)
+    if (b.key != DirectX::Keyboard::None)
     {
         isUp |= m_keyboardTracker.IsKeyReleased(b.key);
     }
@@ -474,11 +481,11 @@ float InputManager::GetAxis(const std::string& axisName) const
     float value = 0.0f;
 
     // キーボード入力
-    if (b.positiveKey != Keyboard::None && m_keyboardState.IsKeyDown(b.positiveKey))
+    if (b.positiveKey != DirectX::Keyboard::None && m_keyboardState.IsKeyDown(b.positiveKey))
     {
         value += 1.0f;
     }
-    if (b.negativeKey != Keyboard::None && m_keyboardState.IsKeyDown(b.negativeKey))
+    if (b.negativeKey != DirectX::Keyboard::None && m_keyboardState.IsKeyDown(b.negativeKey))
     {
         value -= 1.0f;
     }

@@ -5,8 +5,6 @@
 
 #pragma comment(lib, "d3dcompiler.lib")
 
-using namespace DirectX::SimpleMath;
-
 namespace
 {
     constexpr float TILE_HALF_SIZE = 2.0f;    // 床タイルの半分のサイズ
@@ -40,47 +38,68 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
     float h = TILE_THICKNESS;
     float s = TILE_HALF_SIZE;
 
-    // 床の上面、底面、側面の各面を構成する頂点データ
+// 床の上面、底面、側面の各面を構成する頂点データ
     Vertex vertices[] = {
         // 上面
-        {Vector3(-s, 0.0f, s), Vector2(0.0f, 0.0f), Vector3(0.0f, 1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f)},
-        {Vector3(s, 0.0f, s), Vector2(1.0f, 0.0f), Vector3(0.0f, 1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f)},
-        {Vector3(-s, 0.0f, -s), Vector2(0.0f, 1.0f), Vector3(0.0f, 1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f)},
-        {Vector3(-s, 0.0f, -s), Vector2(0.0f, 1.0f), Vector3(0.0f, 1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f)},
-        {Vector3(s, 0.0f, s), Vector2(1.0f, 0.0f), Vector3(0.0f, 1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f)},
-        {Vector3(s, 0.0f, -s), Vector2(1.0f, 1.0f), Vector3(0.0f, 1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, 0.0f, s), DirectX::SimpleMath::Vector2(0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, 0.0f, s), DirectX::SimpleMath::Vector2(1.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, 0.0f, -s), DirectX::SimpleMath::Vector2(0.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, 0.0f, -s), DirectX::SimpleMath::Vector2(0.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, 0.0f, s), DirectX::SimpleMath::Vector2(1.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, 0.0f, -s), DirectX::SimpleMath::Vector2(1.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+
+        // 底面
+        {DirectX::SimpleMath::Vector3(-s, -h, -s), DirectX::SimpleMath::Vector2(0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, -h, -s), DirectX::SimpleMath::Vector2(1.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, -h, s), DirectX::SimpleMath::Vector2(0.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, -h, s), DirectX::SimpleMath::Vector2(0.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, -h, -s), DirectX::SimpleMath::Vector2(1.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, -h, s), DirectX::SimpleMath::Vector2(1.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
 
         // 手前側面
-        {Vector3(-s, 0.0f, -s), Vector2(0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f), Vector3(1.0f, 0.0f, 0.0f)},
-        {Vector3(s, 0.0f, -s), Vector2(1.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f), Vector3(1.0f, 0.0f, 0.0f)},
-        {Vector3(-s, -h, -s), Vector2(0.0f, 1.0f), Vector3(0.0f, 0.0f, -1.0f), Vector3(1.0f, 0.0f, 0.0f)},
-        {Vector3(-s, -h, -s), Vector2(0.0f, 1.0f), Vector3(0.0f, 0.0f, -1.0f), Vector3(1.0f, 0.0f, 0.0f)},
-        {Vector3(s, 0.0f, -s), Vector2(1.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f), Vector3(1.0f, 0.0f, 0.0f)},
-        {Vector3(s, -h, -s), Vector2(1.0f, 1.0f), Vector3(0.0f, 0.0f, -1.0f), Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, 0.0f, -s), DirectX::SimpleMath::Vector2(0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, 0.0f, -s), DirectX::SimpleMath::Vector2(1.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, -h, -s), DirectX::SimpleMath::Vector2(0.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, -h, -s), DirectX::SimpleMath::Vector2(0.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, 0.0f, -s), DirectX::SimpleMath::Vector2(1.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, -h, -s), DirectX::SimpleMath::Vector2(1.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
 
         // 奥側面
-        {Vector3(s, 0.0f, s), Vector2(0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f)},
-        {Vector3(-s, 0.0f, s), Vector2(1.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f)},
-        {Vector3(s, -h, s), Vector2(0.0f, 1.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f)},
-        {Vector3(s, -h, s), Vector2(0.0f, 1.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f)},
-        {Vector3(-s, 0.0f, s), Vector2(1.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f)},
-        {Vector3(-s, -h, s), Vector2(1.0f, 1.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, 0.0f, s), DirectX::SimpleMath::Vector2(0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f), DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, 0.0f, s), DirectX::SimpleMath::Vector2(1.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f), DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, -h, s), DirectX::SimpleMath::Vector2(0.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f), DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, -h, s), DirectX::SimpleMath::Vector2(0.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f), DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, 0.0f, s), DirectX::SimpleMath::Vector2(1.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f), DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, -h, s), DirectX::SimpleMath::Vector2(1.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f), DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f)},
 
         // 左側面
-        {Vector3(-s, 0.0f, s), Vector2(0.0f, 0.0f), Vector3(-1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f)},
-        {Vector3(-s, 0.0f, -s), Vector2(1.0f, 0.0f), Vector3(-1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f)},
-        {Vector3(-s, -h, s), Vector2(0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f)},
-        {Vector3(-s, -h, s), Vector2(0.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f)},
-        {Vector3(-s, 0.0f, -s), Vector2(1.0f, 0.0f), Vector3(-1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f)},
-        {Vector3(-s, -h, -s), Vector2(1.0f, 1.0f), Vector3(-1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f)},
+        {DirectX::SimpleMath::Vector3(-s, 0.0f, s), DirectX::SimpleMath::Vector2(0.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f)},
+        {DirectX::SimpleMath::Vector3(-s, 0.0f, -s), DirectX::SimpleMath::Vector2(1.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f)},
+        {DirectX::SimpleMath::Vector3(-s, -h, s), DirectX::SimpleMath::Vector2(0.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f)},
+        {DirectX::SimpleMath::Vector3(-s, -h, s), DirectX::SimpleMath::Vector2(0.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f)},
+        {DirectX::SimpleMath::Vector3(-s, 0.0f, -s), DirectX::SimpleMath::Vector2(1.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f)},
+        {DirectX::SimpleMath::Vector3(-s, -h, -s), DirectX::SimpleMath::Vector2(1.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f)},
 
         // 右側面
-        {Vector3(s, 0.0f, -s), Vector2(0.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f)},
-        {Vector3(s, 0.0f, s), Vector2(1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f)},
-        {Vector3(s, -h, -s), Vector2(0.0f, 1.0f), Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f)},
-        {Vector3(s, -h, -s), Vector2(0.0f, 1.0f), Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f)},
-        {Vector3(s, 0.0f, s), Vector2(1.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f)},
-        {Vector3(s, -h, s), Vector2(1.0f, 1.0f), Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f)},
+        {DirectX::SimpleMath::Vector3(s, 0.0f, -s), DirectX::SimpleMath::Vector2(0.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f)},
+        {DirectX::SimpleMath::Vector3(s, 0.0f, s), DirectX::SimpleMath::Vector2(1.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f)},
+        {DirectX::SimpleMath::Vector3(s, -h, -s), DirectX::SimpleMath::Vector2(0.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f)},
+        {DirectX::SimpleMath::Vector3(s, -h, -s), DirectX::SimpleMath::Vector2(0.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f)},
+        {DirectX::SimpleMath::Vector3(s, 0.0f, s), DirectX::SimpleMath::Vector2(1.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f)},
+        {DirectX::SimpleMath::Vector3(s, -h, s), DirectX::SimpleMath::Vector2(1.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f)},
     };
 
     // 頂点バッファの生成
