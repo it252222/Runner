@@ -13,8 +13,6 @@
 #include "Scene/SceneId.h"
 #include "Scene/GameScene/Game/GameManager.h"
 
-#include <Keyboard.h>
-#include <Mouse.h>
 #include <CommonStates.h>
 
 // ゲームアプリケーションのメインクラス
@@ -45,10 +43,11 @@ public:
     // IGameAppのシーン管理機能
     std::vector<EditorSceneInfo> GetEditorScenes() const override
     {
-        return {{"Title", static_cast<int>(SceneId::TitleScene)},
-                {"Tutorial", static_cast<int>(SceneId::TutorialScene)},
-                {"Game", static_cast<int>(SceneId::GamesScene)},
-                {"Result", static_cast<int>(SceneId::ResultScene)}, 
+        return {
+            {"Title", static_cast<int>(SceneId::TitleScene)},
+            {"Tutorial", static_cast<int>(SceneId::TutorialScene)},
+            {"Game", static_cast<int>(SceneId::GamesScene)},
+            {"Result", static_cast<int>(SceneId::ResultScene)},
         };
     }
 
@@ -84,8 +83,4 @@ private:
     std::unique_ptr<Imase::DebugRenderer> m_debugRenderer;    // デバッグレンダラー
     std::optional<GameContext> m_gameContext;                 // ゲームコンテキスト
     Imase::SceneManager<SceneId, GameContext> m_sceneManager; // シーンマネージャー
-
-    bool m_useOverrideCamera = false;       // カメラ上書き使用フラグ
-    DirectX::XMMATRIX m_overrideView;       // 上書きビュー行列
-    DirectX::XMMATRIX m_overrideProjection; // 上書きプロジェクション行列
 };

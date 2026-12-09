@@ -39,4 +39,9 @@ private:
     // プレイヤーから受け取った現在の状態
     float m_currentRatio; // 現在のスタミナ割合
     bool m_isExhausted;   // スタミナが完全に切れ、回復待ち状態かどうか
+
+    // 定数バッファ転送最適化用キャッシュ
+    float m_cachedRatio = -1.0f;
+    bool m_cachedExhausted = false;
+    bool m_hasCachedCB = false;
 };

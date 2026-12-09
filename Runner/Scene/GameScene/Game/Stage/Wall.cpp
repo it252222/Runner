@@ -2,6 +2,7 @@
 #include "Wall.h"
 #include "../GameEngine/Engine/System/ResourceManager.h"
 #include <d3dcompiler.h>
+#include <cstring>
 
 #pragma comment(lib, "d3dcompiler.lib")
 
@@ -20,20 +21,19 @@ namespace
     const wchar_t* TEX_DRIP = L"Resources/Textures/drip_mask.dds";
 }
 
-
 Wall::Wall() : m_parallaxScale(DEFAULT_PARALLAX)
 {
 }
 
 /**
  * @brief 壁のモデルデータ、シェーダー、テクスチャを初期化する
- * 
+ *
  * @param device リソースを生成するためのDirect3Dデバイス
  * @param context 描画命令を発行するためのデバイスコンテキスト
  */
-void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
+void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* /*context*/)
 {
-    (void)context;
+    m_hasCachedLightCB = false;
     float s = HALF_SIZE;
 
     // 平面上に配置された壁の1面を表す頂点群
@@ -58,7 +58,7 @@ void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
     vbd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
     D3D11_SUBRESOURCE_DATA vinit = {};
     vinit.pSysMem = vertices;
-    device->CreateBuffer(&vbd, &vinit, m_vertexBuffer.GetAddressOf());
+    device->CreateBuffer(&vbd, &vinit, m_vertexBuffer.ReleaseAndGetAddressOf());
 
     D3D11_BUFFER_DESC cbd = {};
     cbd.Usage = D3D11_USAGE_DYNAMIC;
@@ -66,10 +66,10 @@ void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
     cbd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 
     cbd.ByteWidth = static_cast<UINT>(sizeof(TransformConstantBuffer));
-    device->CreateBuffer(&cbd, nullptr, m_transformCB.GetAddressOf());
+    device->CreateBuffer(&cbd, nullptr, m_transformCB.ReleaseAndGetAddressOf());
 
     cbd.ByteWidth = static_cast<UINT>(sizeof(LightConstantBuffer));
-    device->CreateBuffer(&cbd, nullptr, m_lightCB.GetAddressOf());
+    device->CreateBuffer(&cbd, nullptr, m_lightCB.ReleaseAndGetAddressOf());
 
     // シェーダーの読み込みとレイアウト生成
     Microsoft::WRL::ComPtr<ID3DBlob> vsBlob, psBlob;
@@ -79,7 +79,7 @@ void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
         return;
     }
     device->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr,
-                               m_vertexShader.GetAddressOf());
+                               m_vertexShader.ReleaseAndGetAddressOf());
 
     D3D11_INPUT_ELEMENT_DESC layout[] = {
         {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
@@ -88,7 +88,7 @@ void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
         {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 32, D3D11_INPUT_PER_VERTEX_DATA, 0},
     };
     device->CreateInputLayout(layout, static_cast<UINT>(ARRAYSIZE(layout)), vsBlob->GetBufferPointer(),
-                              vsBlob->GetBufferSize(), m_inputLayout.GetAddressOf());
+                              vsBlob->GetBufferSize(), m_inputLayout.ReleaseAndGetAddressOf());
 
     if (FAILED(D3DReadFileToBlob(PS_PATH, psBlob.GetAddressOf())))
     {
@@ -96,7 +96,7 @@ void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
         return;
     }
     device->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr,
-                              m_pixelShader.GetAddressOf());
+                              m_pixelShader.ReleaseAndGetAddressOf());
 
     // テクスチャの取得
     auto& rm = ResourceManager::GetInstance();
@@ -109,7 +109,7 @@ void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 
 /**
  * @brief 壁を3D空間に描画する
- * 
+ *
  * @param gameContext ゲーム全体の共有データ
  * @param torchPos 松明のワールド座標
  * @param torchColor 松明の光の色
@@ -119,11 +119,12 @@ void Wall::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
  * @param proj プロジェクション行列
  * @param world ワールド行列
  */
-void Wall::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
-                  float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
-                  DirectX::CXMMATRIX proj, DirectX::CXMMATRIX world)
+void Wall::Render(GameContext& gameContext, const DirectX::XMFLOAT3& /*torchPos*/,
+                  const DirectX::XMFLOAT3& /*torchColor*/, float /*torchRange*/, const DirectX::XMFLOAT3& cameraPos,
+                  DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, DirectX::CXMMATRIX world)
 {
-    if (!m_colorSRV || !m_normalSRV || !m_heightSRV || !m_aoSRV)
+    if (!m_vertexBuffer || !m_transformCB || !m_lightCB || !m_colorSRV || !m_normalSRV || !m_heightSRV || !m_aoSRV ||
+        !m_dripSRV)
         return;
 
     auto context = gameContext.deviceResources.GetD3DDeviceContext();
@@ -138,31 +139,36 @@ void Wall::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, c
         context->Unmap(m_transformCB.Get(), 0);
     }
 
-    if (SUCCEEDED(context->Map(m_lightCB.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
+    // Light用定数バッファの構築と変化時のみのGPU転送
+    LightConstantBuffer newLightCB = {};
+    newLightCB.cameraPos = cameraPos;
+    newLightCB.parallaxScale = m_parallaxScale;
+
+    newLightCB.globalLightDir = gameContext.currentLightData.globalLightDir;
+    newLightCB.globalLightIntensity = gameContext.currentLightData.globalLightIntensity;
+    newLightCB.globalLightColor = gameContext.currentLightData.globalLightColor;
+    newLightCB.ambientIntensity = gameContext.currentLightData.ambientIntensity;
+
+    newLightCB.activeLightCount = gameContext.currentLightData.activeLightCount;
+    newLightCB.padding = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
+    std::memcpy(newLightCB.localLights, gameContext.currentLightData.localLights, sizeof(newLightCB.localLights));
+
+    // fogのデータ
+    newLightCB.fogColor = gameContext.currentLightData.fogColor;
+    newLightCB.fogStart = gameContext.currentLightData.fogStart;
+    newLightCB.fogEnd = gameContext.currentLightData.fogEnd;
+    newLightCB.fogEnabled = gameContext.currentLightData.fogEnabled;
+    newLightCB.fogPadding = DirectX::XMFLOAT2(0.0f, 0.0f);
+
+    if (!m_hasCachedLightCB || std::memcmp(&m_cachedLightCB, &newLightCB, sizeof(LightConstantBuffer)) != 0)
     {
-        auto cb = static_cast<LightConstantBuffer*>(mapped.pData);
-        cb->cameraPos = cameraPos;
-        cb->parallaxScale = m_parallaxScale;
-
-        cb->globalLightDir = gameContext.currentLightData.globalLightDir;
-        cb->globalLightIntensity = gameContext.currentLightData.globalLightIntensity;
-        cb->globalLightColor = gameContext.currentLightData.globalLightColor;
-        cb->ambientIntensity = gameContext.currentLightData.ambientIntensity;
-
-        cb->activeLightCount = gameContext.currentLightData.activeLightCount;
-        cb->padding = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
-        for (int i = 0; i < MAX_LIGHTS; ++i)
+        if (SUCCEEDED(context->Map(m_lightCB.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
         {
-            cb->localLights[i] = gameContext.currentLightData.localLights[i];
+            std::memcpy(mapped.pData, &newLightCB, sizeof(LightConstantBuffer));
+            context->Unmap(m_lightCB.Get(), 0);
+            m_cachedLightCB = newLightCB;
+            m_hasCachedLightCB = true;
         }
-
-        // fogのデータ
-        cb->fogColor = gameContext.currentLightData.fogColor;
-        cb->fogStart = gameContext.currentLightData.fogStart;
-        cb->fogEnd = gameContext.currentLightData.fogEnd;
-        cb->fogEnabled = gameContext.currentLightData.fogEnabled;
-
-        context->Unmap(m_lightCB.Get(), 0);
     }
 
     // パイプラインステートの設定

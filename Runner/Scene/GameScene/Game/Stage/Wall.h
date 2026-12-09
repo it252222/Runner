@@ -77,4 +77,8 @@ private:
 
     // 描画設定パラメータ
     float m_parallaxScale; // 視差マッピングの立体感を調整する値
+
+    // ライト定数バッファの重複転送回避用キャッシュ
+    LightConstantBuffer m_cachedLightCB = {};
+    bool m_hasCachedLightCB = false;
 };

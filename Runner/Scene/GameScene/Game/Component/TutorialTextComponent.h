@@ -25,7 +25,7 @@ public:
         bool changed = false;
 
         char buf[TEXT_BUFFER_SIZE];
-        strcpy_s(buf, sizeof(buf), m_text.c_str());
+        strncpy_s(buf, sizeof(buf), m_text.c_str(), _TRUNCATE);
 
         // インスペクターでテキスト内容を編集
         if (ImGui::InputText("Display Text", buf, sizeof(buf)))
@@ -74,7 +74,7 @@ public:
 
             if (owner && m_debugBox)
             {
-                DirectX::SimpleMath::Vector3 pos = owner->GetPosition();
+                const DirectX::SimpleMath::Vector3& pos = owner->GetPosition();
 
                 // 全体サイズにするために2倍スケールする
                 auto world = DirectX::SimpleMath::Matrix::CreateScale(m_triggerExtents * 2.0f) *
@@ -133,10 +133,10 @@ public:
     }
 
 private:
-    std::string m_text = "Tutorial Text"; // 表示するテキスト
+    std::string m_text = "Tutorial Text";                               // 表示するテキスト
     DirectX::SimpleMath::Vector3 m_triggerExtents = {2.5f, 2.5f, 2.5f}; // プレイヤーがこの箱の中に入ると表示する
-    float m_textScale = 1.0f;                               // テキストの描画サイズ
-    DirectX::SimpleMath::Vector2 m_screenOffset = {0.0f, -200.0f}; // 画面上での描画位置のオフセット
+    float m_textScale = 1.0f;                                           // テキストの描画サイズ
+    DirectX::SimpleMath::Vector2 m_screenOffset = {0.0f, -200.0f};      // 画面上での描画位置のオフセット
 
     std::unique_ptr<DirectX::GeometricPrimitive> m_debugBox; // ギズモ描画用の箱モデル
 };

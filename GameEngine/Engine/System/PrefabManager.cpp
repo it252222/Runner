@@ -2,13 +2,102 @@
 #include "PrefabManager.h"
 #include "Engine/Component/GameObject.h"
 #include "Engine/Component/ComponentOwner.h"
+#include "Engine/System/JsonFileUtil.h"
 #include "GameContext.h"
-#include <fstream>
+#include <filesystem>
+#include <utility>
 
 namespace
 {
     // JSON保存のインデント
     constexpr int JSON_INDENT_SIZE = 4;
+
+    // JSONデータからTransform・コンポーネント・子オブジェクトをGameObjectへ適用する共通ヘルパー
+    void ApplyJsonToGameObject(GameObject* obj, GameContext& context, const nlohmann::json& j,
+                               bool overwriteExistingComponents)
+    {
+        // 位置情報がJSONに含まれている場合
+        if (j.contains("position") && j["position"].is_array() && j["position"].size() == 3)
+        {
+            // 座標データを取得
+            const auto& pos = j["position"];
+            // オブジェクトのローカル座標として設定
+            obj->SetPosition(DirectX::SimpleMath::Vector3(pos[0], pos[1], pos[2]));
+        }
+        // 回転情報がJSONに含まれている場合
+        if (j.contains("rotation") && j["rotation"].is_array() && j["rotation"].size() == 3)
+        {
+            // 回転データを取得
+            const auto& rot = j["rotation"];
+            // オブジェクトのローカル回転として設定
+            obj->SetRotation(DirectX::SimpleMath::Vector3(rot[0], rot[1], rot[2]));
+        }
+
+        // アタッチされているコンポーネントの復元処理
+        if (j.contains("components") && j["components"].is_array())
+        {
+            auto& prefabMgr = PrefabManager::GetInstance();
+            // JSON配列から各コンポーネントの設定をループで取り出す
+            for (const auto& compJson : j["components"])
+            {
+                // コンポーネントの型名を取得
+                std::string type = compJson.value("type", "");
+                if (type.empty())
+                    continue;
+
+                if (overwriteExistingComponents)
+                {
+                    bool found = false;
+                    // 既存オブジェクトに既にアタッチされている全コンポーネントと比較
+                    for (auto& existingComp : obj->GetAllComponents())
+                    {
+                        // 同じ型のコンポーネントが既にある場合
+                        if (type == existingComp->GetTypeName())
+                        {
+                            // プレハブの値で既存コンポーネントのパラメータだけを上書き
+                            existingComp->LoadFromJson(compJson);
+                            found = true;
+                            break;
+                        }
+                    }
+
+                    if (found)
+                        continue;
+                }
+
+                // PrefabManagerに登録されたファクトリを使ってコンポーネントを動的に生成
+                auto comp = prefabMgr.CreateComponentByName(type);
+
+                // 生成に成功した場合
+                if (comp)
+                {
+                    // コンポーネント固有のパラメータをJSONから復元
+                    comp->LoadFromJson(compJson);
+                    // コンテキストなどを注入するインスタンス化時の初期化処理
+                    comp->OnInstantiated(context);
+                    // GameObjectにコンポーネントをアタッチ
+                    obj->AddComponent(std::move(comp));
+                }
+            }
+        }
+
+        // 子オブジェクトの情報が含まれている場合の再帰的な復元処理
+        if (j.contains("children") && j["children"].is_array())
+        {
+            // 子オブジェクトのJSON配列をループ処理
+            for (const auto& childJson : j["children"])
+            {
+                // 自身と同じDeserializeFromJsonを呼び出して子要素を構築
+                auto childObj = GameObject::DeserializeFromJson(context, childJson);
+                // 構築に成功した場合
+                if (childObj)
+                {
+                    // ユニークポインタから共有ポインタへ所有権を移し、子として追加
+                    obj->AddChild(std::move(childObj));
+                }
+            }
+        }
+    }
 }
 
 /*
@@ -26,63 +115,7 @@ std::unique_ptr<GameObject> GameObject::DeserializeFromJson(GameContext& context
     // 取得した名前で新しいGameObjectのインスタンスを生成する
     auto obj = std::make_unique<GameObject>(name);
 
-    // 位置情報がJSONに含まれている場合
-    if (j.contains("position"))
-    {
-        // 座標データを取得
-        auto pos = j["position"];
-        // オブジェクトのローカル座標として設定
-        obj->SetPosition(DirectX::SimpleMath::Vector3(pos[0], pos[1], pos[2]));
-    }
-    // 回転情報がJSONに含まれている場合
-    if (j.contains("rotation"))
-    {
-        // 回転データを取得
-        auto rot = j["rotation"];
-        // オブジェクトのローカル回転として設定
-        obj->SetRotation(DirectX::SimpleMath::Vector3(rot[0], rot[1], rot[2]));
-    }
-
-    // アタッチされているコンポーネントの復元処理
-    if (j.contains("components"))
-    {
-        // JSON配列から各コンポーネントの設定をループで取り出す
-        for (const auto& compJson : j["components"])
-        {
-            // コンポーネントの型名を取得
-            std::string type = compJson["type"];
-            // PrefabManagerに登録されたファクトリを使ってコンポーネントを動的に生成
-            auto comp = PrefabManager::GetInstance().CreateComponentByName(type);
-
-            // 生成に成功した場合
-            if (comp)
-            {
-                // コンポーネント固有のパラメータをJSONから復元
-                comp->LoadFromJson(compJson);
-                // コンテキストなどを注入するインスタンス化時の初期化処理
-                comp->OnInstantiated(context);
-                // GameObjectにコンポーネントをアタッチ
-                obj->AddComponent(std::move(comp));
-            }
-        }
-    }
-
-    // 子オブジェクトの情報が含まれている場合の再帰的な復元処理
-    if (j.contains("children") && j["children"].is_array())
-    {
-        // 子オブジェクトのJSON配列をループ処理
-        for (const auto& childJson : j["children"])
-        {
-            // 自身と同じDeserializeFromJsonを呼び出して子要素を構築
-            auto childObj = DeserializeFromJson(context, childJson);
-            // 構築に成功した場合
-            if (childObj)
-            {
-                // ユニークポインタから共有ポインタへ所有権を移し、子として追加
-                obj->AddChild(std::shared_ptr<GameObject>(childObj.release()));
-            }
-        }
-    }
+    ApplyJsonToGameObject(obj.get(), context, j, false);
 
     // 完全に構築されたGameObjectを返す
     return obj;
@@ -99,7 +132,7 @@ std::unique_ptr<GameObject> GameObject::DeserializeFromJson(GameContext& context
 void PrefabManager::RegisterComponent(const std::string& typeName, ComponentFactoryFunc func)
 {
     // 型名とそれを生成する関数をマップに紐づけて登録
-    m_componentFactories[typeName] = func;
+    m_componentFactories[typeName] = std::move(func);
 }
 
 /*
@@ -112,17 +145,14 @@ void PrefabManager::RegisterComponent(const std::string& typeName, ComponentFact
  */
 bool PrefabManager::LoadPrefab(const std::string& prefabName, const std::string& filePath)
 {
-    // 指定されたパスのファイルを読み込みモードで開く
-    std::ifstream file(filePath);
-    // ファイルが開けなかった場合は失敗
-    if (!file.is_open()) return false;
-
     // ファイルの内容を格納するためのJSONオブジェクト
     nlohmann::json j;
-    // ファイルストリームからJSONオブジェクトにパースして流し込む
-    file >> j;
+    // 指定されたパスのファイルからJSONを読み込む
+    if (!JsonFileUtil::LoadJson(filePath, j))
+        return false;
+
     // 後で高速にインスタンス化できるよう、キャッシュに保存
-    m_prefabDataCache[prefabName] = j;
+    m_prefabDataCache[prefabName] = std::move(j);
 
     // 成功
     return true;
@@ -143,7 +173,8 @@ std::unique_ptr<GameObject> PrefabManager::Instantiate(GameContext& context, con
     // キャッシュの中から指定されたプレハブ名を検索
     auto it = m_prefabDataCache.find(prefabName);
     // キャッシュに存在しない場合は生成できないのでnullptrを返す
-    if (it == m_prefabDataCache.end()) return nullptr;
+    if (it == m_prefabDataCache.end())
+        return nullptr;
 
     // キャッシュからJSONデータへの参照を取得
     const nlohmann::json& j = it->second;
@@ -175,12 +206,14 @@ std::unique_ptr<GameObject> PrefabManager::Instantiate(GameContext& context, con
 bool PrefabManager::SavePrefab(ComponentOwner* obj, const std::string& filePath)
 {
     // オブジェクトのポインタが不正な場合は保存できない
-    if (!obj) return false;
+    if (!obj)
+        return false;
 
     // ComponentOwnerクラスのポインタから、GameObjectへのダウンキャストを試す
     GameObject* gameObject = dynamic_cast<GameObject*>(obj);
     // キャストできない場合は保存を中断
-    if (!gameObject) return false;
+    if (!gameObject)
+        return false;
 
     namespace fs = std::filesystem;
     // パスをファイルシステムオブジェクトに変換
@@ -191,9 +224,8 @@ bool PrefabManager::SavePrefab(ComponentOwner* obj, const std::string& filePath)
         fs::create_directories(path.parent_path());
     }
 
-    // ファイルパスから拡張子込みのファイル名だけを抽出
-    std::string filename = filePath.substr(filePath.find_last_of("/\\") + 1);
-    std::string nameWithoutExt = filename.substr(0, filename.find_last_of("."));
+    // ファイルパスから拡張子なしのファイル名だけを抽出
+    std::string nameWithoutExt = path.stem().string();
 
     // データをJSON化する
     nlohmann::json j = gameObject->SerializeToJson();
@@ -203,17 +235,8 @@ bool PrefabManager::SavePrefab(ComponentOwner* obj, const std::string& filePath)
     // メモリ上のキャッシュも、いま保存しようとしている最新のJSON内容で更新しておく
     m_prefabDataCache[nameWithoutExt] = j;
 
-    // 出力用ファイルストリームを開く
-    std::ofstream file(filePath);
-    // ファイルが開けた場合
-    if (file.is_open())
-    {
-        // JSONデータをファイルに書き出す
-        file << j.dump(JSON_INDENT_SIZE);
-        return true;
-    }
-    // ファイルが開けなかった場合は失敗
-    return false;
+    // JSONデータをファイルに書き出す
+    return JsonFileUtil::SaveJson(filePath, j, JSON_INDENT_SIZE);
 }
 
 /*
@@ -225,6 +248,7 @@ std::vector<std::string> PrefabManager::GetRegisteredComponentNames() const
 {
     // 戻り値用の文字列配列
     std::vector<std::string> names;
+    names.reserve(m_componentFactories.size());
 
     // 登録されているファクトリの辞書をループして型名を収集する
     for (const auto& pair : m_componentFactories)
@@ -276,77 +300,8 @@ bool PrefabManager::ApplyPrefab(GameObject* obj, GameContext& context, const std
     if (it == m_prefabDataCache.end())
         return false; // データがなければ失敗
 
-    // キャッシュされたJSONデータを取得
-    const nlohmann::json& j = it->second;
-
-    // JSONに位置情報があれば、対象オブジェクトの座標を上書き
-    if (j.contains("position"))
-    {
-        auto pos = j["position"];
-        obj->SetPosition(DirectX::SimpleMath::Vector3(pos[0], pos[1], pos[2]));
-    }
-    // JSONに回転情報があれば、対象オブジェクトの回転を上書き
-    if (j.contains("rotation"))
-    {
-        auto rot = j["rotation"];
-        obj->SetRotation(DirectX::SimpleMath::Vector3(rot[0], rot[1], rot[2]));
-    }
-
-    // コンポーネントの復元・上書き処理
-    if (j.contains("components"))
-    {
-        // プレハブのJSONに記載されているコンポーネントをループ処理
-        for (const auto& compJson : j["components"])
-        {
-            // 型名を取得
-            std::string type = compJson["type"];
-
-            bool found = false;
-            // 既存オブジェクトに既にアタッチされている全コンポーネントと比較
-            for (auto& existingComp : obj->GetAllComponents())
-            {
-                // 同じ型のコンポーネントが既にある場合
-                if (std::string(existingComp->GetTypeName()) == type)
-                {
-                    // プレハブの値で既存コンポーネントのパラメータだけを上書き
-                    existingComp->LoadFromJson(compJson);
-                    found = true;
-                    break;
-                }
-            }
-
-            // まだ付いていないコンポーネントだった場合
-            if (!found)
-            {
-                // 新規にコンポーネントを生成
-                auto comp = CreateComponentByName(type);
-                if (comp)
-                {
-                    // プレハブの設定を読み込む
-                    comp->LoadFromJson(compJson);
-                    comp->OnInstantiated(context);
-                    // オブジェクトに適用する
-                    obj->AddComponent(std::move(comp));
-                }
-            }
-        }
-    }
-
-    // 子オブジェクトの再帰的復元と追加処理
-    if (j.contains("children") && j["children"].is_array())
-    {
-        // 子オブジェクトの定義をループ
-        for (const auto& childJson : j["children"])
-        {
-            // デシリアライズして子オブジェクトを生成
-            auto childObj = GameObject::DeserializeFromJson(context, childJson);
-            if (childObj)
-            {
-                // 既存オブジェクトの子要素にする
-                obj->AddChild(std::shared_ptr<GameObject>(childObj.release()));
-            }
-        }
-    }
+    // キャッシュされたJSONデータを適用
+    ApplyJsonToGameObject(obj, context, it->second, true);
 
     // オブジェクトにプレハブ名を紐づけ
     obj->SetPrefabName(prefabName);

@@ -146,8 +146,8 @@ public:
         m_viewY = y;
         m_viewW = w;
         m_viewH = h;
-        m_logicalW = logicalW;
-        m_logicalH = logicalH;
+        m_scaleX = (w > 0.0f) ? (logicalW / w) : 1.0f;
+        m_scaleY = (h > 0.0f) ? (logicalH / h) : 1.0f;
     }
 
 private:
@@ -166,12 +166,12 @@ private:
     std::unordered_map<std::string, ActionBinding> m_actions; // アクションマップ
     std::unordered_map<std::string, AxisBinding> m_axes;      // 軸マップ
 
-    float m_viewX = 0.0f;    // ビューX座標
-    float m_viewY = 0.0f;    // ビューY座標
-    float m_viewW = 0.0f;    // ビュー幅
-    float m_viewH = 0.0f;    // ビュー高さ
-    float m_logicalW = 0.0f; // 論理幅
-    float m_logicalH = 0.0f; // 論理高さ
+    float m_viewX = 0.0f;  // ビューX座標
+    float m_viewY = 0.0f;  // ビューY座標
+    float m_viewW = 0.0f;  // ビュー幅
+    float m_viewH = 0.0f;  // ビュー高さ
+    float m_scaleX = 1.0f; // 論理座標へのXスケール倍率
+    float m_scaleY = 1.0f; // 論理座標へのYスケール倍率
 
     static constexpr int DEFAULT_GAMEPAD_INDEX = 0; // 規定コントローラーインデックス
     static constexpr float AXIS_MAX_VALUE = 1.0f;   // 軸の最大値

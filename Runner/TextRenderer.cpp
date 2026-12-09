@@ -1,6 +1,5 @@
 ﻿#include "pch.h"
 #include "TextRenderer.h"
-#include <vector>
 #include <cstdarg>
 
 // 画面サイズに応じた文字の拡大率（SetScreenSizeが呼ばれるまでは等倍）
@@ -58,7 +57,8 @@ float TextRenderer::GetUiScale()
 }
 
 /**
- * @brief 画面上の指定座標に文字列を描画するscaleは基準解像度での大きさとして扱い、画面サイズに応じた拡大率を掛けて描画する
+ * @brief
+ * 画面上の指定座標に文字列を描画するscaleは基準解像度での大きさとして扱い、画面サイズに応じた拡大率を掛けて描画する
  *
  * @param spriteBatch スプライトバッチ
  * @param text 描画文字列
@@ -67,10 +67,11 @@ float TextRenderer::GetUiScale()
  * @param alignment 整列方向
  * @param scale スケール
  */
-void TextRenderer::DrawString(DirectX::SpriteBatch* spriteBatch, const wchar_t* text, DirectX::SimpleMath::Vector2 position, DirectX::SimpleMath::Color color,
+void TextRenderer::DrawString(DirectX::SpriteBatch* spriteBatch, const wchar_t* text,
+                              DirectX::SimpleMath::Vector2 position, DirectX::SimpleMath::Color color,
                               TextAlignment alignment, float scale)
 {
-    if (!m_font || !spriteBatch)
+    if (!m_font || !spriteBatch || !text || text[0] == L'\0')
         return;
 
     // 基準解像度での大きさに、画面サイズ連動の拡大率を掛けた実際の描画スケール
@@ -85,7 +86,7 @@ void TextRenderer::DrawString(DirectX::SpriteBatch* spriteBatch, const wchar_t* 
         DirectX::SimpleMath::Vector2 textSize = m_font->MeasureString(text);
         if (alignment == TextAlignment::Center)
         {
-            origin.x = textSize.x / 2.0f;
+            origin.x = textSize.x * 0.5f;
         }
         else if (alignment == TextAlignment::Right)
         {
@@ -99,7 +100,7 @@ void TextRenderer::DrawString(DirectX::SpriteBatch* spriteBatch, const wchar_t* 
 
 /**
  * @brief UTF-8の文字列(std::string)を受け取り、UTF-16に変換して描画する
- * 
+ *
  * @param spriteBatch スプライトバッチ
  * @param utf8Text string描画文字列
  * @param position 描画座標
@@ -112,17 +113,17 @@ void TextRenderer::DrawString(DirectX::SpriteBatch* spriteBatch, const std::stri
                               TextAlignment alignment, float scale)
 {
     // デバイスやスプライトバッチが初期化されていない場合は描画しない
-    if (utf8Text.empty())
+    if (!m_font || !spriteBatch || utf8Text.empty())
         return;
 
     // stringからwstringへの変換に必要なバッファサイズを計算
-    int size_needed = MultiByteToWideChar(CP_UTF8, 0, &utf8Text[0], (int)utf8Text.size(), NULL, 0);
+    int size_needed = MultiByteToWideChar(CP_UTF8, 0, utf8Text.data(), static_cast<int>(utf8Text.size()), nullptr, 0);
     if (size_needed <= 0)
         return;
 
     // wstringに変換
     std::wstring utf16Text(size_needed, 0);
-    MultiByteToWideChar(CP_UTF8, 0, &utf8Text[0], (int)utf8Text.size(), &utf16Text[0], size_needed);
+    MultiByteToWideChar(CP_UTF8, 0, utf8Text.data(), static_cast<int>(utf8Text.size()), utf16Text.data(), size_needed);
 
     // 既存の wchar_t 版 DrawString を呼び出して実際の描画を行う
     DrawString(spriteBatch, utf16Text.c_str(), position, color, alignment, scale);
@@ -138,28 +139,24 @@ void TextRenderer::DrawString(DirectX::SpriteBatch* spriteBatch, const std::stri
  * @param alignment 整列方向
  * @param scale スケール
  */
-void TextRenderer::DrawStringInRect(DirectX::SpriteBatch* spriteBatch, const wchar_t* text, const RECT& rect, DirectX::SimpleMath::Color color,
-                                    TextAlignment alignment, float scale)
+void TextRenderer::DrawStringInRect(DirectX::SpriteBatch* spriteBatch, const wchar_t* text, const RECT& rect,
+                                    DirectX::SimpleMath::Color color, TextAlignment alignment, float scale)
 {
     // デバイスやスプライトバッチが初期化されていない場合は描画しない
-    if (!m_font || !spriteBatch)
+    if (!m_font || !spriteBatch || !text || text[0] == L'\0')
         return;
 
-    // 矩形の左上座標と幅を取得
-    float x = static_cast<float>(rect.left);
-    float y = static_cast<float>(rect.top);
-    float width = static_cast<float>(rect.right - rect.left);
     // 矩形の左上座標を基準に描画位置を設定
-    DirectX::SimpleMath::Vector2 position(x, y);
+    DirectX::SimpleMath::Vector2 position(static_cast<float>(rect.left), static_cast<float>(rect.top));
 
     // 整列方向に応じて描画位置を調整する
     if (alignment == TextAlignment::Center)
     {
-        position.x = x + width / 2.0f;
+        position.x += static_cast<float>(rect.right - rect.left) * 0.5f;
     }
     else if (alignment == TextAlignment::Right)
     {
-        position.x = x + width;
+        position.x = static_cast<float>(rect.right);
     }
     // 左揃えの場合は position.x はそのまま
     DrawString(spriteBatch, text, position, color, alignment, scale);
@@ -175,9 +172,13 @@ void TextRenderer::DrawStringInRect(DirectX::SpriteBatch* spriteBatch, const wch
  * @param scale スケール
  * @param format 書式指定文字列
  */
-void TextRenderer::DrawFormatString(DirectX::SpriteBatch* spriteBatch, DirectX::SimpleMath::Vector2 position, DirectX::SimpleMath::Color color, TextAlignment alignment,
-                                    float scale, const wchar_t* format, ...)
+void TextRenderer::DrawFormatString(DirectX::SpriteBatch* spriteBatch, DirectX::SimpleMath::Vector2 position,
+                                    DirectX::SimpleMath::Color color, TextAlignment alignment, float scale,
+                                    const wchar_t* format, ...)
 {
+    if (!m_font || !spriteBatch || !format)
+        return;
+
     // 可変引数を使って書式付き文字列を作成する
     wchar_t buffer[TEXT_BUFFER_SIZE];
     va_list args;

@@ -54,13 +54,12 @@ public:
             changed |= ImGui::DragFloat3("Offset", &offset.x, 0.05f, -10.0f, 10.0f);
 
             // スポットライト等の照射方向
-            changed |= ImGui::DragFloat3("Direction", &direction.x, 0.05f, -1.0f, 1.0f);
-
-            // 方向ベクトルは計算のために常に正規化を保つ
-            if (changed)
+            if (ImGui::DragFloat3("Direction", &direction.x, 0.05f, -1.0f, 1.0f))
             {
+                changed = true;
+                // 方向ベクトルは計算のために常に正規化を保つ
                 DirectX::XMVECTOR dir = DirectX::XMLoadFloat3(&direction);
-                if (DirectX::XMVector3LengthSq(dir).m128_f32[0] > 0.0001f)
+                if (DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(dir)) > 0.0001f)
                 {
                     dir = DirectX::XMVector3Normalize(dir);
                     DirectX::XMStoreFloat3(&direction, dir);
@@ -127,7 +126,15 @@ public:
             offset = DirectX::XMFLOAT3(j["offset"][0], j["offset"][1], j["offset"][2]);
 
         if (j.contains("direction") && j["direction"].is_array() && j["direction"].size() == 3)
+        {
             direction = DirectX::XMFLOAT3(j["direction"][0], j["direction"][1], j["direction"][2]);
+            DirectX::XMVECTOR dir = DirectX::XMLoadFloat3(&direction);
+            if (DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(dir)) > 0.0001f)
+            {
+                dir = DirectX::XMVector3Normalize(dir);
+                DirectX::XMStoreFloat3(&direction, dir);
+            }
+        }
 
         innerAngle = j.value("innerAngle", 0.5f);
         outerAngle = j.value("outerAngle", 0.8f);

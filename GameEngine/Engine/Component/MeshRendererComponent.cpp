@@ -44,11 +44,11 @@ static inline std::wstring ToWString(const std::string& str)
         return std::wstring();
 
     // 変換後のワイド文字列の長さを取得する
-    int size_needed = MultiByteToWideChar(CP_UTF8, 0, &str[0], (int)str.size(), NULL, 0);
+    int size_needed = MultiByteToWideChar(CP_UTF8, 0, str.data(), static_cast<int>(str.size()), nullptr, 0);
     // 必要な長さでバッファを確保
     std::wstring wstrTo(size_needed, 0);
     // 実際に変換してバッファに書き込む
-    MultiByteToWideChar(CP_UTF8, 0, &str[0], (int)str.size(), &wstrTo[0], size_needed);
+    MultiByteToWideChar(CP_UTF8, 0, str.data(), static_cast<int>(str.size()), wstrTo.data(), size_needed);
 
     return wstrTo;
 }
@@ -159,59 +159,92 @@ void MeshRendererComponent::LoadModel(GameContext& context, const std::string& m
         }
     }
 
-    // カスタムシェーダーの読み込み用オブジェクト
-    Microsoft::WRL::ComPtr<ID3DBlob> vsBlob, psBlob;
+    // カスタムシェーダーを使用するか判定（テクスチャなしCMO以外はカスタムシェーダー使用）
+    m_useCustomShader = (!isCMO || !texturePath.empty());
 
-    // 頂点シェーダーの読み込みと作成
-    HRESULT hrVS = D3DReadFileToBlob(VS_SHADER_PATH, vsBlob.GetAddressOf());
-    if (SUCCEEDED(hrVS))
+    if (m_useCustomShader)
     {
-        device->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr,
-                                   m_vertexShader.ReleaseAndGetAddressOf());
+        // カスタムシェーダーの読み込み用オブジェクト（バイトコードはキャッシュして再利用）
+        static Microsoft::WRL::ComPtr<ID3DBlob> s_vsBlob, s_psBlob;
+
+        if (!s_vsBlob)
+        {
+            D3DReadFileToBlob(VS_SHADER_PATH, s_vsBlob.GetAddressOf());
+        }
+        if (!s_psBlob)
+        {
+            D3DReadFileToBlob(PS_SHADER_PATH, s_psBlob.GetAddressOf());
+        }
+
+        // 頂点シェーダーの作成
+        if (s_vsBlob && !m_vertexShader)
+        {
+            device->CreateVertexShader(s_vsBlob->GetBufferPointer(), s_vsBlob->GetBufferSize(), nullptr,
+                                       m_vertexShader.GetAddressOf());
+        }
+
+        // ピクセルシェーダーの作成
+        if (s_psBlob && !m_pixelShader)
+        {
+            device->CreatePixelShader(s_psBlob->GetBufferPointer(), s_psBlob->GetBufferSize(), nullptr,
+                                      m_pixelShader.GetAddressOf());
+        }
+
+        // シェーダーとモデルが正常に存在する場合、頂点のレイアウトを作成する
+        if (s_vsBlob && m_model && !m_inputLayout)
+        {
+            // シェーダーが期待する頂点データの配列構成を定義
+            const D3D11_INPUT_ELEMENT_DESC manualLayout[] = {
+                {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
+                 D3D11_INPUT_PER_VERTEX_DATA, 0},
+                {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
+                 0},
+                {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
+                 D3D11_INPUT_PER_VERTEX_DATA, 0},
+                {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
+                 0},
+                {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
+                 0}};
+
+            // デバイスにインプットレイアウトを作成
+            device->CreateInputLayout(manualLayout, 5, s_vsBlob->GetBufferPointer(), s_vsBlob->GetBufferSize(),
+                                      m_inputLayout.GetAddressOf());
+        }
+
+        // シェーダーに値を送るための定数バッファを作成
+        D3D11_BUFFER_DESC desc = {};
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+
+        // トランスフォーム用バッファ
+        if (!m_transformBuffer)
+        {
+            desc.ByteWidth = sizeof(TransformBufferData);
+            device->CreateBuffer(&desc, nullptr, m_transformBuffer.GetAddressOf());
+        }
+
+        // ライト用バッファ
+        if (!m_lightBuffer)
+        {
+            desc.ByteWidth = sizeof(LightBufferData);
+            device->CreateBuffer(&desc, nullptr, m_lightBuffer.GetAddressOf());
+        }
+
+        // マテリアル用バッファ（固定値のため生成時に初期データを転送）
+        if (!m_materialBuffer)
+        {
+            MaterialBuffer mat = {};
+            mat.metallic = DEFAULT_METALLIC;
+            mat.smoothness = DEFAULT_SMOOTHNESS;
+            mat.lightIntensity = DEFAULT_LIGHT_INTENSITY;
+
+            D3D11_SUBRESOURCE_DATA initData = {};
+            initData.pSysMem = &mat;
+
+            desc.ByteWidth = sizeof(MaterialBuffer);
+            device->CreateBuffer(&desc, &initData, m_materialBuffer.GetAddressOf());
+        }
     }
-
-    // ピクセルシェーダーの読み込みと作成
-    HRESULT hrPS = D3DReadFileToBlob(PS_SHADER_PATH, psBlob.GetAddressOf());
-    if (SUCCEEDED(hrPS))
-    {
-        device->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr,
-                                  m_pixelShader.ReleaseAndGetAddressOf());
-    }
-
-    // シェーダーとモデルが正常に存在する場合、頂点のレイアウトを作成する
-    if (SUCCEEDED(hrVS) && m_model)
-    {
-        // シェーダーが期待する頂点データの配列構成を定義
-        const D3D11_INPUT_ELEMENT_DESC manualLayout[] = {
-            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
-             0},
-            {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-            {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
-             0},
-            {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-            {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0}};
-
-        // デバイスにインプットレイアウトを作成
-        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
-                                  m_inputLayout.ReleaseAndGetAddressOf());
-    }
-
-    // シェーダーに値を送るための定数バッファを作成
-    D3D11_BUFFER_DESC desc = {};
-    desc.Usage = D3D11_USAGE_DEFAULT;
-    desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-
-    // トランスフォーム用バッファ
-    desc.ByteWidth = sizeof(TransformBufferData);
-    device->CreateBuffer(&desc, nullptr, m_transformBuffer.ReleaseAndGetAddressOf());
-
-    // ライト用バッファ
-    desc.ByteWidth = sizeof(LightBufferData);
-    device->CreateBuffer(&desc, nullptr, m_lightBuffer.ReleaseAndGetAddressOf());
-
-    // マテリアル用バッファ
-    desc.ByteWidth = sizeof(MaterialBuffer);
-    device->CreateBuffer(&desc, nullptr, m_materialBuffer.ReleaseAndGetAddressOf());
 
     // ロード完了フラグを立てる
     m_isLoaded = true;
@@ -260,12 +293,8 @@ void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3
     auto posMat = DirectX::SimpleMath::Matrix::CreateTranslation(pos);
     DirectX::SimpleMath::Matrix world = scaleMat * rotMat * posMat;
 
-    // ファイルフォーマットやテクスチャの有無を判定
-    bool isCMO = (modelPath.find(".cmo") != std::string::npos);
-    bool hasTexture = !texturePath.empty();
-
     // CMOモデルで、テクスチャが指定されていない場合
-    if (isCMO && !hasTexture)
+    if (!m_useCustomShader)
     {
         // Fog設定をモデルのエフェクトへ反映
         m_model->UpdateEffects(
@@ -298,15 +327,7 @@ void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3
         deviceContext->UpdateSubresource(m_transformBuffer.Get(), 0, nullptr, &tb, 0, 0);
 
         // ライト情報をバッファへ更新
-        LightBufferData lb = context.currentLightData;
-        deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &lb, 0, 0);
-
-        // マテリアルパラメータをバッファへ更新
-        MaterialBuffer mat = {};
-        mat.metallic = DEFAULT_METALLIC;
-        mat.smoothness = DEFAULT_SMOOTHNESS;
-        mat.lightIntensity = DEFAULT_LIGHT_INTENSITY;
-        deviceContext->UpdateSubresource(m_materialBuffer.Get(), 0, nullptr, &mat, 0, 0);
+        deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &context.currentLightData, 0, 0);
 
         // カスタム描画パイプラインを使用してモデルを描画
         m_model->Draw(

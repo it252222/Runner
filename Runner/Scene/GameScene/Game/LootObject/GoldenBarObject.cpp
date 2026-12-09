@@ -8,7 +8,7 @@
 
 /**
  * @brief 金塊オブジェクトを初期化し、テクスチャやモデル、コライダーを設定する
- * 
+ *
  * @param context ゲームコンテキスト
  * @param position 配置するワールド座標
  * @param rotation 初期状態の回転角
@@ -56,21 +56,29 @@ void GoldenBarObject::Initialize(GameContext& context, DirectX::SimpleMath::Vect
              0},
             {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0}};
-        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
-                                  m_inputLayout.ReleaseAndGetAddressOf());
+        device->CreateInputLayout(manualLayout, static_cast<UINT>(ARRAYSIZE(manualLayout)), vsBlob->GetBufferPointer(),
+                                  vsBlob->GetBufferSize(), m_inputLayout.ReleaseAndGetAddressOf());
     }
 
     D3D11_BUFFER_DESC desc = {};
     desc.Usage = D3D11_USAGE_DEFAULT;
     desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+
     desc.ByteWidth = sizeof(TransformBufferData);
     device->CreateBuffer(&desc, nullptr, m_transformBuffer.ReleaseAndGetAddressOf());
+
     desc.ByteWidth = sizeof(LightBufferData);
     device->CreateBuffer(&desc, nullptr, m_lightBuffer.ReleaseAndGetAddressOf());
-    desc.ByteWidth = sizeof(MaterialBuffer);
-    device->CreateBuffer(&desc, nullptr, m_materialBuffer.ReleaseAndGetAddressOf());
 
-    m_debugSphere = DirectX::GeometricPrimitive::CreateSphere(context.deviceResources.GetD3DDeviceContext(), 1.0f);
+    // 金塊用の高光沢・高金属質マテリアル設定（初期データとして転送）
+    MaterialBuffer mat = {};
+    mat.metallic = 0.4f;
+    mat.smoothness = 0.3f;
+    mat.lightIntensity = 10.0f;
+    D3D11_SUBRESOURCE_DATA matInitData = {};
+    matInitData.pSysMem = &mat;
+    desc.ByteWidth = sizeof(MaterialBuffer);
+    device->CreateBuffer(&desc, &matInitData, m_materialBuffer.ReleaseAndGetAddressOf());
 }
 
 /**
@@ -84,12 +92,13 @@ void GoldenBarObject::Initialize(GameContext& context, DirectX::SimpleMath::Vect
  *
  * @return なし
  */
-void GoldenBarObject::Render(GameContext& context, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
+void GoldenBarObject::Render(GameContext& context, const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX view,
                              DirectX::CXMMATRIX proj, bool showHitboxes)
 {
+    auto deviceContext = context.deviceResources.GetD3DDeviceContext();
+
     if (m_model)
     {
-        auto deviceContext = context.deviceResources.GetD3DDeviceContext();
         auto scale = DirectX::SimpleMath::Matrix::CreateScale(0.5f, 0.5f, 0.5f);
         auto rot = DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(m_rotation.y, m_rotation.x, m_rotation.z);
         auto pos = DirectX::SimpleMath::Matrix::CreateTranslation(m_position);
@@ -101,15 +110,7 @@ void GoldenBarObject::Render(GameContext& context, const DirectX::XMFLOAT3& came
         tb.projection = DirectX::XMMatrixTranspose(proj);
         deviceContext->UpdateSubresource(m_transformBuffer.Get(), 0, nullptr, &tb, 0, 0);
 
-        LightBufferData lb = context.currentLightData;
-        deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &lb, 0, 0);
-
-        // 金塊用の高光沢・高金属質マテリアル設定
-        MaterialBuffer mat = {};
-        mat.metallic = 0.4f;
-        mat.smoothness = 0.3f;
-        mat.lightIntensity = 10.0f;
-        deviceContext->UpdateSubresource(m_materialBuffer.Get(), 0, nullptr, &mat, 0, 0);
+        deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &context.currentLightData, 0, 0);
 
         m_model->Draw(deviceContext, context.commonStates, world, view, proj, false,
                       [&]()
@@ -135,10 +136,15 @@ void GoldenBarObject::Render(GameContext& context, const DirectX::XMFLOAT3& came
                       });
     }
 
-    if (showHitboxes && m_debugSphere)
+    if (showHitboxes)
     {
+        if (!m_debugSphere)
+        {
+            m_debugSphere = DirectX::GeometricPrimitive::CreateSphere(deviceContext, 1.0f);
+        }
+
         auto* collider = GetComponent<SphereColliderComponent>();
-        if (collider && collider->enabled)
+        if (m_debugSphere && collider && collider->enabled)
         {
             DirectX::BoundingSphere sphere = collider->GetWorldSphere(m_position);
             auto debugWorld = DirectX::SimpleMath::Matrix::CreateScale(sphere.Radius * 2.0f) *

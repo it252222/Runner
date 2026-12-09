@@ -70,6 +70,8 @@ private:
         float padding;        // アライメント用のパディング
     };
 
+    // カスタムシェーダーパイプラインを使用するかどうか
+    bool m_useCustomShader = false;
     // リソースのロードが必要かどうかを示すフラグ
     bool m_needsLoad = false;
     // リソースのロードが完了しているかを示すフラグ

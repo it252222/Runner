@@ -43,7 +43,7 @@ public:
     DirectX::SimpleMath::Vector3 GetButtonWorldPosition() const;
 
 private:
-    // --- レイアウト・アニメーション定数 ---
+    // レイアウト・アニメーション定数
     static constexpr float WALL_SIZE = 4.0f;      // エレベーターの壁の幅・高さ
     static constexpr float WALL_THICKNESS = 0.2f; // 当たり判定として設定する壁の厚み
     static constexpr float DOOR_WIDTH = 2.0f;     // ドア1枚あたりの幅
@@ -64,9 +64,10 @@ private:
     static constexpr float INTERACT_DOT_THRESHOLD = 0.92f; // ボタンを視認していると判定する内積の閾値
 
     // エレベーターの状態
-    DirectX::SimpleMath::Vector3 m_position; // エレベーターが配置されているワールド座標の中心位置
-    float m_rotationY;                       // エレベーターのY軸回転角度
-    State m_state;                           // エレベーターの現在の状態
+    DirectX::SimpleMath::Vector3 m_position;       // エレベーターが配置されているワールド座標の中心位置
+    DirectX::SimpleMath::Vector3 m_buttonWorldPos; // 事前計算済みのボタンのワールド座標
+    float m_rotationY;                             // エレベーターのY軸回転角度
+    State m_state;                                 // エレベーターの現在の状態
 
     float m_doorCloseProgress; // ドアの閉まり具合を示す進行度
     float m_fadeAlpha;         // 脱出時の画面暗転のアルファ値
@@ -75,6 +76,13 @@ private:
     std::shared_ptr<DirectX::Model> m_elevatorModel;     // エレベーター本体の3Dモデル
     std::shared_ptr<DirectX::Model> m_elevatorLeftDoor;  // 左ドアの3Dモデル
     std::shared_ptr<DirectX::Model> m_elevatorRightDoor; // 右ドアの3Dモデル
+
+    // フォグ設定のキャッシュ
+    bool m_hasFogCache = false;
+    bool m_cachedFogEnabled = false;
+    DirectX::SimpleMath::Color m_cachedFogColor;
+    float m_cachedFogStart = 0.0f;
+    float m_cachedFogEnd = 0.0f;
 
     // 当たり判定・視線遮蔽用のコライダー
     DirectX::BoundingOrientedBox m_backWallBox;  // エレベーター奥の壁の当たり判定

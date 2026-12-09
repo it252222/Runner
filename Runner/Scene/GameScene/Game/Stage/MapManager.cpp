@@ -5,7 +5,7 @@
 
 /**
  * @brief 指定されたJSONファイルからマップ設定データを読み込む
- * 
+ *
  * @param jsonPath 読み込むJSONファイルのパス
  */
 void MapManager::LoadMapConfig(const std::string& jsonPath)
@@ -16,46 +16,76 @@ void MapManager::LoadMapConfig(const std::string& jsonPath)
         return;
 
     nlohmann::json j;
-    file >> j;
+    try
+    {
+        file >> j;
+    }
+    catch (...)
+    {
+        return;
+    }
+
+    if (!j.contains("maps") || !j["maps"].is_array())
+        return;
+
+    m_mapDataList.reserve(j["maps"].size());
 
     // JSON内のマップ配列を走査してパース
     for (const auto& mapObj : j["maps"])
     {
         MapData data;
-        data.name = mapObj["name"];
+        data.name = mapObj.value("name", "");
 
         // ステージ構造を構築するためのCSVファイルパス群を取得
-        for (const auto& path : mapObj["csvPaths"])
-            data.csvPaths.push_back(path);
+        if (mapObj.contains("csvPaths") && mapObj["csvPaths"].is_array())
+        {
+            data.csvPaths.reserve(mapObj["csvPaths"].size());
+            for (const auto& path : mapObj["csvPaths"])
+                data.csvPaths.push_back(path);
+        }
 
         // プレイヤーの初期位置と向きを取得
-        data.playerStart = {mapObj["playerStart"]["x"], mapObj["playerStart"]["y"], mapObj["playerStart"]["z"]};
+        if (mapObj.contains("playerStart"))
+        {
+            data.playerStart = {mapObj["playerStart"].value("x", 0.0f), mapObj["playerStart"].value("y", 0.0f),
+                                mapObj["playerStart"].value("z", 0.0f)};
+        }
         data.playerStartYaw = mapObj.value("playerStartYaw", 0.0f);
 
         // 敵の初期配置と巡回チェックポイント情報の取得
-        if (mapObj.contains("enemies"))
+        if (mapObj.contains("enemies") && mapObj["enemies"].is_array())
         {
+            data.enemies.reserve(mapObj["enemies"].size());
             for (const auto& eObj : mapObj["enemies"])
             {
                 EnemyData eData;
                 eData.startPos = {eObj["start"]["x"], eObj["start"]["y"], eObj["start"]["z"]};
-                for (const auto& cp : eObj["checkpoints"])
-                    eData.checkpoints.push_back({cp["x"], cp["y"], cp["z"]});
-                data.enemies.push_back(eData);
+                if (eObj.contains("checkpoints") && eObj["checkpoints"].is_array())
+                {
+                    eData.checkpoints.reserve(eObj["checkpoints"].size());
+                    for (const auto& cp : eObj["checkpoints"])
+                        eData.checkpoints.push_back({cp["x"], cp["y"], cp["z"]});
+                }
+                data.enemies.push_back(std::move(eData));
             }
         }
         else if (mapObj.contains("enemyStart"))
         {
             EnemyData eData;
             eData.startPos = {mapObj["enemyStart"]["x"], mapObj["enemyStart"]["y"], mapObj["enemyStart"]["z"]};
-            for (const auto& cp : mapObj["enemyCheckpoints"])
-                eData.checkpoints.push_back({cp["x"], cp["y"], cp["z"]});
-            data.enemies.push_back(eData);
+            if (mapObj.contains("enemyCheckpoints") && mapObj["enemyCheckpoints"].is_array())
+            {
+                eData.checkpoints.reserve(mapObj["enemyCheckpoints"].size());
+                for (const auto& cp : mapObj["enemyCheckpoints"])
+                    eData.checkpoints.push_back({cp["x"], cp["y"], cp["z"]});
+            }
+            data.enemies.push_back(std::move(eData));
         }
 
         // 配置予定のプレハブ情報の取得
-        if (mapObj.contains("prefabs"))
+        if (mapObj.contains("prefabs") && mapObj["prefabs"].is_array())
         {
+            data.prefabs.reserve(mapObj["prefabs"].size());
             for (const auto& pObj : mapObj["prefabs"])
             {
                 MapData::PrefabSpawnInfo pData;
@@ -77,16 +107,16 @@ void MapManager::LoadMapConfig(const std::string& jsonPath)
                     pData.componentOverrides = pObj["componentOverrides"];
                 }
 
-                data.prefabs.push_back(pData);
+                data.prefabs.push_back(std::move(pData));
             }
         }
-        m_mapDataList.push_back(data);
+        m_mapDataList.push_back(std::move(data));
     }
 }
 
 /**
  * @brief 現在のマップデータを元のJSONファイルへ上書き保存する
- * 
+ *
  * @param jsonPath 保存先のJSONファイルパス
  */
 void MapManager::SaveMapConfig(const std::string& jsonPath)
@@ -96,11 +126,20 @@ void MapManager::SaveMapConfig(const std::string& jsonPath)
         return;
 
     nlohmann::json j;
-    inFile >> j;
+    try
+    {
+        inFile >> j;
+    }
+    catch (...)
+    {
+        return;
+    }
     inFile.close();
 
     // 現在のマップインデックスが有効範囲内かチェック
-    if (m_currentMapIndex < 0 || static_cast<size_t>(m_currentMapIndex) >= j["maps"].size())
+    if (!j.contains("maps") || !j["maps"].is_array() || m_currentMapIndex < 0 ||
+        static_cast<size_t>(m_currentMapIndex) >= j["maps"].size() ||
+        static_cast<size_t>(m_currentMapIndex) >= m_mapDataList.size())
         return;
 
     auto& mapObj = j["maps"][m_currentMapIndex];
@@ -142,9 +181,9 @@ void MapManager::SaveMapConfig(const std::string& jsonPath)
             pObj["componentOverrides"] = pInfo.componentOverrides;
         }
 
-        prefabsJson.push_back(pObj);
+        prefabsJson.push_back(std::move(pObj));
     }
-    mapObj["prefabs"] = prefabsJson;
+    mapObj["prefabs"] = std::move(prefabsJson);
 
     // ファイルへインデント付きで書き出し
     std::ofstream outFile(jsonPath);
@@ -156,18 +195,21 @@ void MapManager::SaveMapConfig(const std::string& jsonPath)
 
 /**
  * @brief 現在選択されているマップのデータを取得する
- * 
+ *
  * @return MapDataの参照
  */
 const MapData& MapManager::GetCurrentMapData() const
 {
+    static const MapData s_emptyMapData{};
+    if (m_currentMapIndex < 0 || static_cast<size_t>(m_currentMapIndex) >= m_mapDataList.size())
+        return s_emptyMapData;
     return m_mapDataList[m_currentMapIndex];
 }
 
 /**
  * @brief マップデータが正常に読み込まれているかを判定する
- * 
- * @data 読み込まれていれば true
+ *
+ * @return 読み込まれていれば true
  */
 bool MapManager::HasMapData() const
 {
@@ -176,24 +218,24 @@ bool MapManager::HasMapData() const
 
 /**
  * @brief プレイヤーのスタート位置データを更新する
- * 
+ *
  * @param pos 更新する新しいワールド座標
  */
 void MapManager::UpdatePlayerStart(const DirectX::XMFLOAT3& pos)
 {
-    if (m_currentMapIndex >= 0 && m_currentMapIndex < m_mapDataList.size())
+    if (m_currentMapIndex >= 0 && static_cast<size_t>(m_currentMapIndex) < m_mapDataList.size())
         m_mapDataList[m_currentMapIndex].playerStart = pos;
 }
 
 /**
  * @brief 指定したインデックスの敵のスタート位置データを更新する
- * 
+ *
  * @param index 敵のインデックス
  * @param pos 更新する新しいワールド座標
  */
 void MapManager::UpdateEnemyStart(size_t index, const DirectX::XMFLOAT3& pos)
 {
-    if (m_currentMapIndex >= 0 && m_currentMapIndex < m_mapDataList.size())
+    if (m_currentMapIndex >= 0 && static_cast<size_t>(m_currentMapIndex) < m_mapDataList.size())
     {
         if (index < m_mapDataList[m_currentMapIndex].enemies.size())
             m_mapDataList[m_currentMapIndex].enemies[index].startPos = pos;
@@ -202,11 +244,11 @@ void MapManager::UpdateEnemyStart(size_t index, const DirectX::XMFLOAT3& pos)
 
 /**
  * @brief プレハブの配置データリストを更新する
- * 
+ *
  * @param prefabs 新しいプレハブ配置情報のリスト
  */
 void MapManager::UpdatePrefabs(const std::vector<MapData::PrefabSpawnInfo>& prefabs)
 {
-    if (m_currentMapIndex >= 0 && m_currentMapIndex < m_mapDataList.size())
+    if (m_currentMapIndex >= 0 && static_cast<size_t>(m_currentMapIndex) < m_mapDataList.size())
         m_mapDataList[m_currentMapIndex].prefabs = prefabs;
 }

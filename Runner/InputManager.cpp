@@ -1,14 +1,16 @@
 ﻿#include "pch.h"
 #include "InputManager.h"
+#include <algorithm>
+#include <cmath>
 
 /*
-* 入力方法　マウス
-* 0 : 左クリック
-* 1 : ホイールクリック
-* 2 : 右クリック
-* 3 : マウスサイドボタン１
-* 以下続く
-*/
+ * 入力方法 マウス
+ * 0 : 左クリック
+ * 1 : ホイールクリック
+ * 2 : 右クリック
+ * 3 : マウスサイドボタン１
+ * 以下続く
+ */
 
 /**
  * @brief InputManagerクラスのコンストラクタ。デバイスの初期化およびデフォルトのアクションを行う
@@ -92,10 +94,8 @@ DirectX::Mouse::State InputManager::GetMouseState() const
     // 論理サイズに合わせたスケーリング計算
     if (m_viewW > 0.0f && m_viewH > 0.0f)
     {
-        float relX = state.x - m_viewX;
-        float relY = state.y - m_viewY;
-        state.x = static_cast<int>(relX * (m_logicalW / m_viewW));
-        state.y = static_cast<int>(relY * (m_logicalH / m_viewH));
+        state.x = static_cast<int>((state.x - m_viewX) * m_scaleX);
+        state.y = static_cast<int>((state.y - m_viewY) * m_scaleY);
     }
     return state;
 }
@@ -334,14 +334,11 @@ bool InputManager::IsGamePadButtonUp(GamepadButton button) const
  * @param padBtn ゲームパッドのボタン
  * @param mouseBtn マウスボタンのインデックス
  */
-void InputManager::BindAction(const std::string& actionName, DirectX::Keyboard::Keys key, GamepadButton padBtn, int mouseBtn)
+void InputManager::BindAction(const std::string& actionName, DirectX::Keyboard::Keys key, GamepadButton padBtn,
+                              int mouseBtn)
 {
     // アクションバインディングを作成してマップに追加
-    ActionBinding binding;
-    binding.key = key;
-    binding.padButton = padBtn;
-    binding.mouseButton = mouseBtn;
-    m_actions[actionName] = binding;
+    m_actions[actionName] = ActionBinding{key, padBtn, mouseBtn};
 }
 
 /**
@@ -356,11 +353,7 @@ void InputManager::BindAxis(const std::string& axisName, DirectX::Keyboard::Keys
                             GamepadAxis padAxis)
 {
     // 軸バインディングを作成してマップに追加
-    AxisBinding binding;
-    binding.positiveKey = posKey;
-    binding.negativeKey = negKey;
-    binding.padAxis = padAxis;
-    m_axes[axisName] = binding;
+    m_axes[axisName] = AxisBinding{posKey, negKey, padAxis};
 }
 
 /**
@@ -379,21 +372,20 @@ bool InputManager::GetAction(const std::string& actionName) const
 
     // アクションにバインドされたキー、マウスボタン、ゲームパッドボタンの状態を確認
     const auto& b = it->second;
-    bool isPressed = false;
-    if (b.key != DirectX::Keyboard::None)
+    if (b.key != DirectX::Keyboard::None && m_keyboardState.IsKeyDown(b.key))
     {
-        isPressed |= m_keyboardState.IsKeyDown(b.key);
+        return true;
     }
-    if (b.mouseButton != -1)
+    if (b.mouseButton != -1 && IsMouseButtonHeld(static_cast<MouseButton>(b.mouseButton)))
     {
-        isPressed |= IsMouseButtonHeld(static_cast<MouseButton>(b.mouseButton));
+        return true;
     }
-    if (b.padButton != GamepadButton::None)
+    if (b.padButton != GamepadButton::None && IsGamePadButtonHeld(b.padButton))
     {
-        isPressed |= IsGamePadButtonHeld(b.padButton);
+        return true;
     }
 
-    return isPressed;
+    return false;
 }
 
 /**
@@ -412,21 +404,20 @@ bool InputManager::GetActionDown(const std::string& actionName) const
 
     // アクションにバインドされたキー、マウスボタン、ゲームパッドボタンの状態を確認
     const auto& b = it->second;
-    bool isDown = false;
-    if (b.key != DirectX::Keyboard::None)
+    if (b.key != DirectX::Keyboard::None && m_keyboardTracker.IsKeyPressed(b.key))
     {
-        isDown |= m_keyboardTracker.IsKeyPressed(b.key);
+        return true;
     }
-    if (b.mouseButton != -1)
+    if (b.mouseButton != -1 && IsMouseButtonDown(static_cast<MouseButton>(b.mouseButton)))
     {
-        isDown |= IsMouseButtonDown(static_cast<MouseButton>(b.mouseButton));
+        return true;
     }
-    if (b.padButton != GamepadButton::None)
+    if (b.padButton != GamepadButton::None && IsGamePadButtonDown(b.padButton))
     {
-        isDown |= IsGamePadButtonDown(b.padButton);
+        return true;
     }
 
-    return isDown;
+    return false;
 }
 
 /**
@@ -445,21 +436,20 @@ bool InputManager::GetActionUp(const std::string& actionName) const
 
     // アクションにバインドされたキー、マウスボタン、ゲームパッドボタンの状態を確認
     const auto& b = it->second;
-    bool isUp = false;
-    if (b.key != DirectX::Keyboard::None)
+    if (b.key != DirectX::Keyboard::None && m_keyboardTracker.IsKeyReleased(b.key))
     {
-        isUp |= m_keyboardTracker.IsKeyReleased(b.key);
+        return true;
     }
-    if (b.mouseButton != -1)
+    if (b.mouseButton != -1 && IsMouseButtonUp(static_cast<MouseButton>(b.mouseButton)))
     {
-        isUp |= IsMouseButtonUp(static_cast<MouseButton>(b.mouseButton));
+        return true;
     }
-    if (b.padButton != GamepadButton::None)
+    if (b.padButton != GamepadButton::None && IsGamePadButtonUp(b.padButton))
     {
-        isUp |= IsGamePadButtonUp(b.padButton);
+        return true;
     }
 
-    return isUp;
+    return false;
 }
 
 /**
@@ -491,7 +481,7 @@ float InputManager::GetAxis(const std::string& axisName) const
     }
 
     // ゲームパッド入力
-    if (m_gamePadState.IsConnected())
+    if (m_gamePadState.IsConnected() && b.padAxis != GamepadAxis::None)
     {
         // ゲームパッドの軸値を取得
         float padValue = 0.0f;
@@ -525,11 +515,6 @@ float InputManager::GetAxis(const std::string& axisName) const
         }
     }
 
-    // -1.0 ~ 1.0にクランプ
-    if (value > AXIS_MAX_VALUE)
-        value = AXIS_MAX_VALUE;
-    if (value < AXIS_MIN_VALUE)
-        value = AXIS_MIN_VALUE;
-
-    return value;
+    // -1.0から1.0にクランプ
+    return std::clamp(value, AXIS_MIN_VALUE, AXIS_MAX_VALUE);
 }

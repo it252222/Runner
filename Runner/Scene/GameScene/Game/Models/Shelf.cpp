@@ -9,7 +9,7 @@
 
 /**
  * @brief 棚を初期化し、当たり判定の設定、シェーダーの読み込み、モデルの取得を行う
- * 
+ *
  * @param context ゲーム全体の共有データ
  * @param position 配置するワールド座標
  * @param rotation 回転角度
@@ -57,8 +57,8 @@ void Shelf::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 positi
              0},
             {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0}};
-        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
-                                  m_inputLayout.ReleaseAndGetAddressOf());
+        device->CreateInputLayout(manualLayout, static_cast<UINT>(ARRAYSIZE(manualLayout)), vsBlob->GetBufferPointer(),
+                                  vsBlob->GetBufferSize(), m_inputLayout.ReleaseAndGetAddressOf());
     }
 
     // 各種定数バッファの生成
@@ -72,47 +72,42 @@ void Shelf::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 positi
     desc.ByteWidth = sizeof(LightBufferData);
     device->CreateBuffer(&desc, nullptr, m_lightBuffer.ReleaseAndGetAddressOf());
 
+    // マテリアル定数バッファを初期データ付きで生成
+    MaterialBuffer mat = {};
+    mat.metallic = 0.0f;
+    mat.smoothness = 0.1f;
+    mat.lightIntensity = 2.0f;
+    D3D11_SUBRESOURCE_DATA matInitData = {};
+    matInitData.pSysMem = &mat;
     desc.ByteWidth = sizeof(MaterialBuffer);
-    device->CreateBuffer(&desc, nullptr, m_materialBuffer.ReleaseAndGetAddressOf());
-
-    // 当たり判定確認用のデバッグボックスを生成
-    m_debugBox = DirectX::GeometricPrimitive::CreateBox(context.deviceResources.GetD3DDeviceContext(),
-                                                        DirectX::XMFLOAT3(1.0f, 1.0f, 1.0f));
+    device->CreateBuffer(&desc, &matInitData, m_materialBuffer.ReleaseAndGetAddressOf());
 }
 
 /**
  * @brief 棚の3Dモデルを描画し、ヒットボックス表示が有効な場合は当たり判定の枠を描画します。
  */
-void Shelf::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
-                   float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
+void Shelf::Render(GameContext& context, const DirectX::XMFLOAT3& /*torchPos*/, const DirectX::XMFLOAT3& /*torchColor*/,
+                   float /*torchRange*/, const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX view,
                    DirectX::CXMMATRIX proj, bool showHitboxes)
 {
+    auto deviceContext = context.deviceResources.GetD3DDeviceContext();
+
     if (m_model)
     {
-        auto deviceContext = context.deviceResources.GetD3DDeviceContext();
-
         // ワールド変換行列の構築（回転・平行移動の合成）
         DirectX::SimpleMath::Matrix world =
             DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(m_rotation.y, m_rotation.x, m_rotation.z) *
             DirectX::SimpleMath::Matrix::CreateTranslation(m_position);
 
         // 座標変換定数バッファの更新
-        TransformBufferData tb;
+        TransformBufferData tb = {};
         tb.world = DirectX::XMMatrixTranspose(world);
         tb.view = DirectX::XMMatrixTranspose(view);
         tb.projection = DirectX::XMMatrixTranspose(proj);
         deviceContext->UpdateSubresource(m_transformBuffer.Get(), 0, nullptr, &tb, 0, 0);
 
         // ライティング定数バッファの更新
-        LightBufferData lb = context.currentLightData;
-        deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &lb, 0, 0);
-
-        // マテリアル定数バッファの更新
-        MaterialBuffer mat;
-        mat.metallic = 0.0f;
-        mat.smoothness = 0.1f;
-        mat.lightIntensity = 2.0f;
-        deviceContext->UpdateSubresource(m_materialBuffer.Get(), 0, nullptr, &mat, 0, 0);
+        deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &context.currentLightData, 0, 0);
 
         // モデルの描画実行
         m_model->Draw(deviceContext, context.commonStates, world, view, proj, false,
@@ -133,10 +128,16 @@ void Shelf::Render(GameContext& context, const DirectX::XMFLOAT3& torchPos, cons
     }
 
     // 当たり判定のデバッグ描画
-    if (showHitboxes && m_debugBox)
+    if (showHitboxes)
     {
+        if (!m_debugBox)
+        {
+            // 当たり判定確認用のデバッグボックスを遅延生成
+            m_debugBox = DirectX::GeometricPrimitive::CreateBox(deviceContext, DirectX::XMFLOAT3(1.0f, 1.0f, 1.0f));
+        }
+
         auto* collider = GetComponent<BoxColliderComponent>();
-        if (collider && collider->enabled)
+        if (m_debugBox && collider && collider->enabled)
         {
             DirectX::BoundingBox box = collider->GetWorldBox(m_position);
 

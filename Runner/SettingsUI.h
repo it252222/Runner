@@ -39,6 +39,24 @@ public:
     void Draw(GameContext& context, TextRenderer* textRenderer, bool inGame);
 
 private:
+    // スケール計算済みの画面レイアウト情報
+    struct LayoutMetrics
+    {
+        float screenW;
+        float screenH;
+        float cx;
+        float cy;
+        float uiScale;
+        float scaledSliderW;
+        float scaledSliderHalfW;
+        float scaledSliderH;
+        float scaledBtnW;
+        float scaledBtnHalfW;
+        float scaledBtnH;
+    };
+
+    LayoutMetrics CalculateLayout(GameContext& context) const;
+
     // レイアウト
     static constexpr float SLIDER_WIDTH = 400.0f;               // スライダー幅
     static constexpr float SLIDER_HALF_W = SLIDER_WIDTH / 2.0f; // スライダー半幅
@@ -71,21 +89,19 @@ private:
     static constexpr float CONFIRM_YES_X = -120.0f;    // はいボタンX座標
     static constexpr float CONFIRM_NO_X = 20.0f;       // いいえボタンX座標
 
-    static constexpr int WHITE_TEXTURE_DIMENSION = 1;               // 白テクスチャ寸法
-    static constexpr uint32_t WHITE_TEXTURE_COLOR_VAL = 0xFFFFFFFF; // 白テクスチャ色値
-    static constexpr float BACKGROUND_ALPHA = 0.85f;                // 背景アルファ値
+    static constexpr float BACKGROUND_ALPHA = 0.85f; // 背景アルファ値
 
-    static constexpr float TITLE_HEIGHT_OFFSET = 50.0f;             // タイトル高さオフセット
-    static constexpr float TITLE_TEXT_SCALE = 2.0f;                 // タイトル文字スケール
-    static constexpr float LABEL_TEXT_SCALE = 1.1f;                 // ラベル文字スケール
-    static constexpr float BTN_TEXT_SCALE = 1.1f;                   // ボタン文字スケール
-    static constexpr float CONFIRM_MSG_BOX_HALF_W = 300.0f;         // 確認メッセージボックス半幅
-    static constexpr float CONFIRM_BTN_TEXT_SCALE = 1.0f;           // 確認ボタン文字スケール
+    static constexpr float TITLE_HEIGHT_OFFSET = 50.0f;     // タイトル高さオフセット
+    static constexpr float TITLE_TEXT_SCALE = 2.0f;         // タイトル文字スケール
+    static constexpr float LABEL_TEXT_SCALE = 1.1f;         // ラベル文字スケール
+    static constexpr float BTN_TEXT_SCALE = 1.1f;           // ボタン文字スケール
+    static constexpr float CONFIRM_MSG_BOX_HALF_W = 300.0f; // 確認メッセージボックス半幅
+    static constexpr float CONFIRM_BTN_TEXT_SCALE = 1.0f;   // 確認ボタン文字スケール
 
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_whiteTexture; // 白テクスチャ
     std::unique_ptr<DirectX::SpriteBatch> m_spriteBatch;             // スプライトバッチ
 
-    State m_state = State::Main; // 現在の状態
+    State m_state = State::Main;      // 現在の状態
     bool m_ignoreNextRelease = false; // 開いた瞬間のリリース無視フラグ
 
     void DrawRect(float x, float y, float w, float h, DirectX::SimpleMath::Color color);

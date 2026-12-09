@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "GameContext.h"
+#include <d3d11.h>
 #include <SimpleMath.h>
 #include <SpriteFont.h>
 #include <SpriteBatch.h>
@@ -35,13 +35,15 @@ public:
                     TextAlignment alignment = TextAlignment::Left, float scale = 1.0f);
 
     // 座標指定での描画
-    void DrawString(DirectX::SpriteBatch* spriteBatch, const std::string& utf8Text, DirectX::SimpleMath::Vector2 position,
+    void DrawString(DirectX::SpriteBatch* spriteBatch, const std::string& utf8Text,
+                    DirectX::SimpleMath::Vector2 position,
                     DirectX::SimpleMath::Color color = DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f),
                     TextAlignment alignment = TextAlignment::Left, float scale = 1.0f);
 
     // フォーマット指定子を利用した描画
     void DrawFormatString(DirectX::SpriteBatch* spriteBatch, DirectX::SimpleMath::Vector2 position,
-                          DirectX::SimpleMath::Color color, TextAlignment alignment, float scale, const wchar_t* format, ...);
+                          DirectX::SimpleMath::Color color, TextAlignment alignment, float scale, const wchar_t* format,
+                          ...);
 
     // 矩形を指定し描画
     void DrawStringInRect(DirectX::SpriteBatch* spriteBatch, const wchar_t* text, const RECT& rect,
@@ -54,9 +56,7 @@ private:
     static float s_uiScale; // 画面サイズに応じた文字の拡大率
 
     // --- マジックナンバー定数化 ---
-    static constexpr wchar_t FONT_DEFAULT_CHAR = L'?'; // 代替文字
-    static constexpr size_t TEXT_BUFFER_SIZE = 512;    // フォーマット用バッファサイズ
-    static constexpr float RECT_PADDING_X = 10.0f;     // 矩形描画時の左右パディング
+    static constexpr size_t TEXT_BUFFER_SIZE = 512; // フォーマット用バッファサイズ
 
     // --- 画面サイズ連動 ---
     static constexpr float REFERENCE_WIDTH = 1280.0f; // 文字サイズを設計した基準解像度

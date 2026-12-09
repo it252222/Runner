@@ -4,6 +4,7 @@
 #include <Effects.h>
 #include <d3dcompiler.h>
 #include <DirectXColors.h>
+#include <cmath>
 #pragma comment(lib, "d3dcompiler.lib")
 
 namespace
@@ -103,8 +104,14 @@ void InteractUI::Initialize(GameContext& context)
     desc.ByteWidth = sizeof(LightBufferData);
     device->CreateBuffer(&desc, nullptr, m_lightBuffer.ReleaseAndGetAddressOf());
 
-    desc.ByteWidth = sizeof(MaterialBuffer);
-    device->CreateBuffer(&desc, nullptr, m_materialBuffer.ReleaseAndGetAddressOf());
+    // マテリアル定数バッファは不変値のためIMMUTABLEとして初期化時に格納
+    MaterialBuffer initialMat = {DEFAULT_METALLIC, DEFAULT_SMOOTHNESS, DEFAULT_LIGHT_INTENSITY, 0.0f};
+    D3D11_BUFFER_DESC matDesc = {};
+    matDesc.Usage = D3D11_USAGE_IMMUTABLE;
+    matDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    matDesc.ByteWidth = sizeof(MaterialBuffer);
+    D3D11_SUBRESOURCE_DATA matInit = {&initialMat, 0, 0};
+    device->CreateBuffer(&matDesc, &matInit, m_materialBuffer.ReleaseAndGetAddressOf());
 }
 
 /**
@@ -118,12 +125,12 @@ void InteractUI::Initialize(GameContext& context)
 void InteractUI::Render(GameContext& context, const DirectX::XMFLOAT3& position, DirectX::CXMMATRIX view,
                         DirectX::CXMMATRIX proj)
 {
-    if (!m_model)
+    if (!m_model || !m_transformBuffer || !m_lightBuffer || !m_materialBuffer)
         return;
 
     // アニメーションの計算
-    m_angle += HOVER_ROTATION_SPEED;
-    float hover = sin(m_angle) * HOVER_AMPLITUDE;
+    m_angle = std::fmod(m_angle + HOVER_ROTATION_SPEED, DirectX::XM_2PI);
+    float hover = std::sin(m_angle) * HOVER_AMPLITUDE;
 
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
 
@@ -139,14 +146,7 @@ void InteractUI::Render(GameContext& context, const DirectX::XMFLOAT3& position,
     tb.projection = DirectX::XMMatrixTranspose(proj);
     deviceContext->UpdateSubresource(m_transformBuffer.Get(), 0, nullptr, &tb, 0, 0);
 
-    LightBufferData lb = context.currentLightData;
-    deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &lb, 0, 0);
-
-    MaterialBuffer mat;
-    mat.metallic = DEFAULT_METALLIC;
-    mat.smoothness = DEFAULT_SMOOTHNESS;
-    mat.lightIntensity = DEFAULT_LIGHT_INTENSITY;
-    deviceContext->UpdateSubresource(m_materialBuffer.Get(), 0, nullptr, &mat, 0, 0);
+    deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &context.currentLightData, 0, 0);
 
     // 描画実行
     m_model->Draw(deviceContext, context.commonStates, world, view, proj, false,

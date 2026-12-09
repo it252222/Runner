@@ -1,6 +1,5 @@
 ﻿#include "pch.h"
 #include "EnemyAnimator.h"
-#include "../GameEngine/Engine/System/ResourceManager.h"
 #include <algorithm>
 #include <cmath>
 
@@ -20,24 +19,24 @@ void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
     fx.SetDirectory(L"Resources/Models");
 
     // リソースマネージャーまたはモデルローダーから歩行モデルを読み込み
-    auto& rm = ResourceManager::GetInstance();
-    m_model = DirectX::Model::CreateFromSDKMESH(device, L"Resources/Models/Walking.sdkmesh", fx,
-                                       DirectX::ModelLoader_CounterClockwise | DirectX::ModelLoader_IncludeBones);
+    m_model =
+        DirectX::Model::CreateFromSDKMESH(device, L"Resources/Models/Walking.sdkmesh", fx,
+                                          DirectX::ModelLoader_CounterClockwise | DirectX::ModelLoader_IncludeBones);
 
     if (!m_model)
         return;
 
     // ボーン配列の初期化とバインドポーズのコピー
     size_t nbones = m_model->bones.size();
-    m_animBone = DirectX::ModelBone::MakeArray(nbones);
-    m_model->CopyBoneTransformsTo(nbones, m_animBone.get());
+    auto animBone = DirectX::ModelBone::MakeArray(nbones);
+    m_model->CopyBoneTransformsTo(nbones, animBone.get());
 
     m_bone = DirectX::ModelBone::MakeArray(nbones);
-    m_model->CopyAbsoluteBoneTransforms(nbones, m_animBone.get(), m_bone.get());
+    m_model->CopyAbsoluteBoneTransforms(nbones, animBone.get(), m_bone.get());
 
     for (size_t j = 0; j < nbones; ++j)
     {
-        m_bone[j] = XMMatrixMultiply(m_model->invBindPoseMatrices[j], m_bone[j]);
+        m_bone[j] = DirectX::XMMatrixMultiply(m_model->invBindPoseMatrices[j], m_bone[j]);
     }
 
     // アニメーションファイルのロードとバインド
@@ -60,8 +59,9 @@ void EnemyAnimator::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
 
     // 視界範囲を可視化するためのコーンのプリミティブを生成
     float halfAngle = DirectX::XMConvertToRadians(m_sightAngle * 0.5f);
-    float correctedHeight = m_sightRange * cosf(halfAngle);   // 実際のコーンの高さ
-    float diameter = (m_sightRange * sinf(halfAngle)) * 2.0f; // 実際のコーンの底面の直径
+    float correctedHeight = m_sightRange * std::cos(halfAngle);   // 実際のコーンの高さ
+    float diameter = (m_sightRange * std::sin(halfAngle)) * 2.0f; // 実際のコーンの底面の直径
+    m_coneOffset = correctedHeight * 0.5f;
 
     m_cone = DirectX::GeometricPrimitive::CreateCone(context, diameter, correctedHeight, 32);
 
@@ -98,8 +98,9 @@ void EnemyAnimator::Update(float dt, bool forceTPose)
 /**
  * @brief 敵のスキンドメッシュモデルと、視界を表す赤いコーンを描画します。
  */
-void EnemyAnimator::Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, DirectX::XMFLOAT3 position, float yaw,
-                           DirectX::XMFLOAT3 torchPos, DirectX::XMFLOAT3 torchColor, float torchRange)
+void EnemyAnimator::Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
+                           DirectX::XMFLOAT3 position, float yaw, DirectX::XMFLOAT3 torchPos,
+                           DirectX::XMFLOAT3 torchColor, float torchRange)
 {
     if (!m_model)
         return;
@@ -108,25 +109,32 @@ void EnemyAnimator::Render(GameContext& gameContext, DirectX::CXMMATRIX view, Di
     auto& states = gameContext.commonStates;
 
     // ワールド変換行列の構築
-    DirectX::XMMATRIX world = DirectX::XMMatrixScaling(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE) * DirectX::XMMatrixRotationY(yaw + DirectX::XM_PI) *
-                     DirectX::XMMatrixTranslation(position.x, position.y, position.z);
+    DirectX::XMMATRIX world = DirectX::XMMatrixScaling(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE) *
+                              DirectX::XMMatrixRotationY(yaw + DirectX::XM_PI) *
+                              DirectX::XMMatrixTranslation(position.x, position.y, position.z);
 
     // 周囲の光源からの影響度を計算
-    DirectX::XMVECTOR lightPos = DirectX::XMLoadFloat3(&torchPos);
-    DirectX::XMVECTOR enemyPos = DirectX::XMLoadFloat3(&position);
-    DirectX::XMVECTOR lightDir = DirectX::XMVectorSubtract(enemyPos, lightPos);
-    float dist = DirectX::XMVectorGetX(DirectX::XMVector3Length(lightDir));
     float attenuation = 0.0f;
-
-    if (torchRange > 0.0f && dist < torchRange)
+    if (torchRange > 0.0f)
     {
-        attenuation = (torchRange - dist) / torchRange;
-        attenuation = attenuation * attenuation * (3.0f - 2.0f * attenuation);
+        float dx = position.x - torchPos.x;
+        float dy = position.y - torchPos.y;
+        float dz = position.z - torchPos.z;
+        float distSq = dx * dx + dy * dy + dz * dz;
+        if (distSq < torchRange * torchRange)
+        {
+            float dist = std::sqrt(distSq);
+            attenuation = (torchRange - dist) / torchRange;
+            attenuation = attenuation * attenuation * (3.0f - 2.0f * attenuation);
+        }
     }
 
     float r = std::min(torchColor.x * attenuation + 0.05f, 1.0f);
     float g = std::min(torchColor.y * attenuation + 0.05f, 1.0f);
     float b = std::min(torchColor.z * attenuation + 0.05f, 1.0f);
+    DirectX::XMVECTOR diffuseColor = DirectX::XMVectorSet(r, g, b, 1.0f);
+    DirectX::XMVECTOR ambientColor = DirectX::XMVectorReplicate(1.0f);
+    DirectX::XMVECTOR zeroVec = DirectX::XMVectorZero();
 
     // 各メッシュパーツのマテリアルパラメータを更新
     for (const auto& mesh : m_model->meshes)
@@ -136,33 +144,31 @@ void EnemyAnimator::Render(GameContext& gameContext, DirectX::CXMMATRIX view, Di
             if (auto* fog = dynamic_cast<DirectX::IEffectFog*>(part->effect.get()))
             {
                 fog->SetFogEnabled(gameContext.fogEnabled);
-                fog->SetFogColor(gameContext.fogColor);
-                fog->SetFogStart(gameContext.fogStart);
-                fog->SetFogEnd(gameContext.fogEnd);
+                if (gameContext.fogEnabled)
+                {
+                    fog->SetFogColor(gameContext.fogColor);
+                    fog->SetFogStart(gameContext.fogStart);
+                    fog->SetFogEnd(gameContext.fogEnd);
+                }
             }
 
-            auto skinned = dynamic_cast<DirectX::SkinnedEffect*>(part->effect.get());
-            if (skinned)
+            if (auto* skinned = dynamic_cast<DirectX::SkinnedEffect*>(part->effect.get()))
             {
-                skinned->SetDiffuseColor(DirectX::XMVectorSet(r, g, b, 1));
+                skinned->SetDiffuseColor(diffuseColor);
                 skinned->SetAlpha(1.0f);
-                skinned->SetAmbientLightColor(DirectX::XMVectorReplicate(1.0f));
-                skinned->SetEmissiveColor(DirectX::XMVectorZero());
-                skinned->SetLightDiffuseColor(0, DirectX::XMVectorZero());
-                skinned->SetLightDiffuseColor(1, DirectX::XMVectorZero());
-                skinned->SetLightDiffuseColor(2, DirectX::XMVectorZero());
+                skinned->SetAmbientLightColor(ambientColor);
+                skinned->SetEmissiveColor(zeroVec);
+                skinned->SetLightDiffuseColor(0, zeroVec);
+                skinned->SetLightDiffuseColor(1, zeroVec);
+                skinned->SetLightDiffuseColor(2, zeroVec);
             }
-            else
+            else if (auto* basic = dynamic_cast<DirectX::BasicEffect*>(part->effect.get()))
             {
-                auto basic = dynamic_cast<DirectX::BasicEffect*>(part->effect.get());
-                if (basic)
-                {
-                    basic->SetLightingEnabled(false);
-                    basic->SetDiffuseColor(DirectX::XMVectorSet(r, g, b, 1.0f));
-                    basic->SetAlpha(1.0f);
-                    basic->SetAmbientLightColor(DirectX::XMVectorReplicate(1.0f));
-                    basic->SetEmissiveColor(DirectX::XMVectorZero());
-                }
+                basic->SetLightingEnabled(false);
+                basic->SetDiffuseColor(diffuseColor);
+                basic->SetAlpha(1.0f);
+                basic->SetAmbientLightColor(ambientColor);
+                basic->SetEmissiveColor(zeroVec);
             }
         }
     }
@@ -172,22 +178,22 @@ void EnemyAnimator::Render(GameContext& gameContext, DirectX::CXMMATRIX view, Di
     m_model->DrawSkinned(context, states, nbones, m_bone.get(), world, view, proj);
 
     // 視界範囲コーンの描画
-    if (m_cone)
+    if (m_cone && m_coneEffect)
     {
         m_coneEffect->SetView(view);
         m_coneEffect->SetProjection(proj);
         m_coneEffect->SetFogEnabled(gameContext.fogEnabled);
-        m_coneEffect->SetFogColor(gameContext.fogColor);
-        m_coneEffect->SetFogStart(gameContext.fogStart);
-        m_coneEffect->SetFogEnd(gameContext.fogEnd);
+        if (gameContext.fogEnabled)
+        {
+            m_coneEffect->SetFogColor(gameContext.fogColor);
+            m_coneEffect->SetFogStart(gameContext.fogStart);
+            m_coneEffect->SetFogEnd(gameContext.fogEnd);
+        }
 
-        float halfAngle = DirectX::XMConvertToRadians(m_sightAngle * 0.5f);
-        float correctedHeight = m_sightRange * cosf(halfAngle);
-        float offset = correctedHeight * 0.5f;
-
-        DirectX::XMMATRIX coneWorld = DirectX::XMMatrixScaling(1.0f, 1.0f, 0.01f) * DirectX::XMMatrixTranslation(0.0f, -offset, 0.0f) *
-                                      DirectX::XMMatrixRotationX(-DirectX::XM_PIDIV2) * DirectX::XMMatrixRotationY(yaw) *
-                                      DirectX::XMMatrixTranslation(position.x, position.y + 0.5f, position.z);
+        DirectX::XMMATRIX coneWorld =
+            DirectX::XMMatrixScaling(1.0f, 1.0f, 0.01f) * DirectX::XMMatrixTranslation(0.0f, -m_coneOffset, 0.0f) *
+            DirectX::XMMatrixRotationX(-DirectX::XM_PIDIV2) * DirectX::XMMatrixRotationY(yaw) *
+            DirectX::XMMatrixTranslation(position.x, position.y + 0.5f, position.z);
 
         m_coneEffect->SetWorld(coneWorld);
 
@@ -196,7 +202,7 @@ void EnemyAnimator::Render(GameContext& gameContext, DirectX::CXMMATRIX view, Di
 
         m_cone->Draw(m_coneEffect.get(), m_inputLayout.Get(), true, false);
 
-        context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
-        context->RSSetState(nullptr);
+        context->OMSetBlendState(states.Opaque(), nullptr, 0xffffffff);
+        context->RSSetState(states.CullCounterClockwise());
     }
 }

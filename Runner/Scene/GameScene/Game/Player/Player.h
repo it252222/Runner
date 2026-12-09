@@ -96,7 +96,7 @@ public:
     bool GetIsDashing() const
     {
         return m_isDashing;
-    } 
+    }
 
     void SetPosition(const DirectX::SimpleMath::Vector3& pos) override
     {
@@ -137,8 +137,14 @@ private:
     DirectX::XMFLOAT3 m_enemyFacePos; // 敵の顔の位置
 
     // スタミナ・移動状態
-    float m_stamina;              // 現在のスタミナ残量
-    bool m_isDashing;             // ダッシュ中かどうか
-    float m_footstepTimer = 0.0f; // 足音再生用のタイマー
-    bool m_isExhausted;           // スタミナ切れ状態かどうか
+    float m_stamina;                  // 現在のスタミナ残量
+    bool m_isDashing;                 // ダッシュ中かどうか
+    float m_footstepTimer = 0.0f;     // 足音再生用のタイマー
+    bool m_wasFootstepActive = false; // 前フレームで足音再生状態だったかどうか
+    bool m_isExhausted;               // スタミナ切れ状態かどうか
+
+    // 入力追跡用
+    int m_prevMouseX = 0;
+    int m_prevMouseY = 0;
+    bool m_hasPrevMouse = false;
 };

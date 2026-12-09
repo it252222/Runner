@@ -2,6 +2,7 @@
 #include "Player.h"
 #include <cmath>
 #include <cstdlib>
+#include <cfloat>
 #include <algorithm>
 #include "InputManager.h"
 #include "../../../../AudioManager.h"
@@ -74,8 +75,7 @@ void Player::Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos, fl
     m_animator.Initialize(gameContext.deviceResources.GetD3DDevice(),
                           gameContext.deviceResources.GetD3DDeviceContext());
 
-    m_debugSphere =
-        DirectX::GeometricPrimitive::CreateSphere(gameContext.deviceResources.GetD3DDeviceContext(), 1.0f, 8);
+    m_hasPrevMouse = false;
 }
 
 /**
@@ -86,7 +86,7 @@ void Player::Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos, fl
  */
 void Player::Update(GameContext& gameContext, const Stage* stage)
 {
-    float dt = float(gameContext.timer.GetElapsedSeconds());
+    float dt = static_cast<float>(gameContext.timer.GetElapsedSeconds());
     DirectX::SimpleMath::Vector3 currentPos = GetPosition();
 
     // 死亡中の処理
@@ -98,7 +98,8 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         if (m_effectManager)
             m_effectManager->Update(gameContext);
 
-        m_animator.Update(dt);
+        if (m_camera->GetIsThirdPerson())
+            m_animator.Update(dt);
 
         if (m_deathTimer > JUMP_SCARE_DURATION)
         {
@@ -110,6 +111,13 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     auto& input = InputManager::GetInstance();
     auto mouseState = input.GetMouseState();
     HWND hwnd = gameContext.deviceResources.GetWindow();
+
+    if (!m_hasPrevMouse)
+    {
+        m_prevMouseX = mouseState.x;
+        m_prevMouseY = mouseState.y;
+        m_hasPrevMouse = true;
+    }
 
     // インベントリの開閉トグル処理
     bool justClosed = false;
@@ -123,9 +131,6 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     float mouseDx = 0.0f;
     float mouseDy = 0.0f;
 
-    static int prevMouseX = mouseState.x;
-    static int prevMouseY = mouseState.y;
-
 #ifdef _DEBUG
     // デバッグビルド時のマウスカーソル制御
     if (GetForegroundWindow() == hwnd)
@@ -136,6 +141,8 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
                 ;
             if (m_isInventoryOpen)
                 m_inventory.Update(gameContext);
+            m_prevMouseX = mouseState.x;
+            m_prevMouseY = mouseState.y;
             return;
         }
 
@@ -146,16 +153,16 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         // マウスカーソルをウィンドウ中央に固定する
         if (justClosed)
         {
-            prevMouseX = mouseState.x;
-            prevMouseY = mouseState.y;
+            m_prevMouseX = mouseState.x;
+            m_prevMouseY = mouseState.y;
         }
         // マウスカーソルの移動量を計算
         else
         {
             if (mouseState.rightButton)
             {
-                mouseDx = float(mouseState.x - prevMouseX);
-                mouseDy = float(mouseState.y - prevMouseY);
+                mouseDx = static_cast<float>(mouseState.x - m_prevMouseX);
+                mouseDy = static_cast<float>(mouseState.y - m_prevMouseY);
             }
         }
     }
@@ -176,6 +183,8 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
                 ;
             if (m_isInventoryOpen)
                 m_inventory.Update(gameContext);
+            m_prevMouseX = mouseState.x;
+            m_prevMouseY = mouseState.y;
             return;
         }
 
@@ -214,12 +223,13 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     }
 #endif
 
-    prevMouseX = mouseState.x;
-    prevMouseY = mouseState.y;
+    m_prevMouseX = mouseState.x;
+    m_prevMouseY = mouseState.y;
 
     // ゲームパッドの右スティック入力による視点移動の加算
-    float padRightX = input.GetGamePadState().thumbSticks.rightX;
-    float padRightY = -input.GetGamePadState().thumbSticks.rightY;
+    const auto& padState = input.GetGamePadState();
+    float padRightX = padState.thumbSticks.rightX;
+    float padRightY = -padState.thumbSticks.rightY;
     if (std::abs(padRightX) > 0.1f)
         mouseDx += padRightX * 5.0f;
     if (std::abs(padRightY) > 0.1f)
@@ -265,8 +275,9 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
 
     // 移動速度と変位量の算出
     float currentSpeed = m_isDashing ? DASH_SPEED : WALK_SPEED;
-    float s = sin(m_camera->GetYaw());
-    float c = cos(m_camera->GetYaw());
+    float yaw = m_camera->GetYaw();
+    float s = std::sin(yaw);
+    float c = std::cos(yaw);
     float localMoveX = (inputDir.x * c) + (inputDir.y * s);
     float localMoveZ = (inputDir.x * -s) + (inputDir.y * c);
 
@@ -292,7 +303,11 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     }
 
     // 動的オブジェクトとの押し出し判定
-    PhysicsSystem::ResolveDynamicCollisions<BoxColliderComponent, ItemComponent>(currentPos, m_radius, m_height, stage->m_dynamicObjects);
+    if (stage)
+    {
+        PhysicsSystem::ResolveDynamicCollisions<BoxColliderComponent, ItemComponent>(currentPos, m_radius, m_height,
+                                                                                     stage->m_dynamicObjects);
+    }
 
     // カメラ視点切り替えキーの入力処理
     if (input.GetActionDown("CameraToggle"))
@@ -315,7 +330,11 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         lightComp->direction = m_camera->GetForward();
     }
 
-    m_animator.Update(dt);
+    // 3人称視点時のみアニメーターを更新
+    if (m_camera->GetIsThirdPerson())
+    {
+        m_animator.Update(dt);
+    }
 
     if (m_effectManager)
     {
@@ -325,6 +344,7 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     // 足音の再生管理
     if (isMoving && isGrounded)
     {
+        m_wasFootstepActive = true;
         m_footstepTimer += dt;
         float currentInterval = m_isDashing ? RUN_INTERVAL : WALK_INTERVAL;
 
@@ -338,8 +358,9 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
             AudioManager::GetInstance().PlaySE(soundPath, 0.3f);
         }
     }
-    else
+    else if (m_wasFootstepActive)
     {
+        m_wasFootstepActive = false;
         m_footstepTimer = 0.0f;
         AudioManager::GetInstance().StopSE(L"Resources/Sounds/Walk.wav");
         AudioManager::GetInstance().StopSE(L"Resources/Sounds/Run.wav");
@@ -347,6 +368,9 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
 
     // インタラクト・アイテム検出処理
     m_canInteract = false;
+    if (!stage)
+        return;
+
     DirectX::XMFLOAT3 camPos = m_camera->GetPosition();
     DirectX::XMVECTOR camPosVec = DirectX::XMLoadFloat3(&camPos);
     DirectX::XMFLOAT3 fwd = m_camera->GetForward();
@@ -451,6 +475,13 @@ void Player::Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::
                           currentPos, m_camera->GetYaw(), {0, 0, 0}, {0, 0, 0}, 0.0f);
     }
 
+    // デバッグ用球体の遅延生成
+    if ((gameContext.hasOverrideCamera || showHitboxes) && !m_debugSphere)
+    {
+        m_debugSphere =
+            DirectX::GeometricPrimitive::CreateSphere(gameContext.deviceResources.GetD3DDeviceContext(), 1.0f, 8);
+    }
+
     // デバッグ用の位置マーカー描画
     if (gameContext.hasOverrideCamera && m_debugSphere)
     {
@@ -462,9 +493,12 @@ void Player::Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::
     }
 
     bool isSelected = false;
-    const auto& sel = EditorSelection::GetInstance().GetSelectedObject();
-    if (sel.has_value() && sel->name == "Player")
-        isSelected = true;
+    if (gameContext.hasOverrideCamera)
+    {
+        const auto& sel = EditorSelection::GetInstance().GetSelectedObject();
+        if (sel.has_value() && sel->name == "Player")
+            isSelected = true;
+    }
 
     // エディタ選択時のコライダー表示
     if (gameContext.hasOverrideCamera && isSelected && m_debugSphere)

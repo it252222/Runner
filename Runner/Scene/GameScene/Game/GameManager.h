@@ -19,6 +19,7 @@
 
 // GameObjectの前方宣言
 class GameObject;
+class TutorialTextComponent;
 
 class GameManager
 {
@@ -137,8 +138,10 @@ private:
     std::unique_ptr<Player> m_player;               // プレイヤー管理
     std::unique_ptr<ReflectionMap> m_reflectionMap; // 反射マップ管理
 
-    std::vector<std::unique_ptr<Enemy>> m_enemies; // 敵リスト
-    std::unique_ptr<UIManager> m_uiManager;        // UIマネージャー
+    std::vector<std::unique_ptr<Enemy>> m_enemies;              // 敵リスト
+    std::vector<DirectX::SimpleMath::Vector3> m_enemyPositions; // UI連携用の敵座標バッファ
+    std::vector<TutorialTextComponent*> m_activeTutorialTexts;  // アクティブなチュートリアルテキストバッファ
+    std::unique_ptr<UIManager> m_uiManager;                     // UIマネージャー
 
     bool m_isPlayerEscaped; // プレイヤー脱出フラグ
 
@@ -151,7 +154,6 @@ private:
 
     std::unique_ptr<SettingsUI> m_settingsUI; // 設定画面UI
     bool m_isSettingsOpen = false;            // 設定画面オープン中フラグ
-    bool m_prevEsc = false;                   // 前フレームESCキー状態
     bool m_returnToTitle = false;             // タイトル復帰フラグ
 
     static GameManager* s_instance;                                 // シングルトンインスタンス

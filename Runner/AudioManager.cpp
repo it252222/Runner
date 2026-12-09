@@ -1,11 +1,12 @@
 ﻿#include "pch.h"
 #include "AudioManager.h"
 #include "GameSettings.h"
+#include <utility>
 
-AudioManager::AudioManager() : m_isInitialized(false)
+AudioManager::AudioManager()
 {
+    Initialize();
 }
-
 
 AudioManager::~AudioManager()
 {
@@ -25,7 +26,6 @@ void AudioManager::Initialize()
 #endif
     // オーディオエンジンを初期化
     m_audioEngine = std::make_unique<DirectX::AudioEngine>(eflags);
-    m_isInitialized = true;
 }
 
 /**
@@ -125,12 +125,12 @@ void AudioManager::StopBGM()
     }
     // BGMのリソースを解放
     m_currentBGM.reset();
-    m_currentBGMPath = L"";
+    m_currentBGMPath.clear();
 }
 
 /**
  * @brief SEを単発再生します
- * 
+ *
  * @param filePath 音声ファイルのパス
  * @param volume ベースとなる音量
  */
@@ -144,21 +144,32 @@ void AudioManager::PlaySE(const std::wstring& filePath, float volume)
     try
     {
         // SEがまだロードされていない場合はロードする
-        if (m_soundEffects.find(filePath) == m_soundEffects.end())
+        auto seIt = m_soundEffects.find(filePath);
+        if (seIt == m_soundEffects.end())
         {
-            m_soundEffects[filePath] = std::make_shared<DirectX::SoundEffect>(m_audioEngine.get(), filePath.c_str());
+            auto soundEffect = std::make_shared<DirectX::SoundEffect>(m_audioEngine.get(), filePath.c_str());
+            seIt = m_soundEffects.emplace(filePath, std::move(soundEffect)).first;
         }
 
-        // すでに同じSEが再生中であれば停止する
-        StopSE(filePath);
-
         // 新しいSEインスタンスを作成して再生する
-        auto instance = m_soundEffects[filePath]->CreateInstance();
+        auto instance = seIt->second->CreateInstance();
         if (instance)
         {
             instance->SetVolume(volume * GameSettings::GetInstance().masterVolume);
             instance->Play();
-            m_seInstances[filePath] = std::move(instance);
+
+            // すでに同じSEが再生中であれば停止して差し替える
+            auto instIt = m_seInstances.find(filePath);
+            if (instIt != m_seInstances.end())
+            {
+                if (instIt->second)
+                    instIt->second->Stop();
+                instIt->second = std::move(instance);
+            }
+            else
+            {
+                m_seInstances.emplace(filePath, std::move(instance));
+            }
         }
     }
     catch (...)
@@ -168,7 +179,7 @@ void AudioManager::PlaySE(const std::wstring& filePath, float volume)
 
 /**
  * @brief 指定した効果音の再生を停止します
- * 
+ *
  * @param filePath 音声ファイルのパス
  */
 void AudioManager::StopSE(const std::wstring& filePath)

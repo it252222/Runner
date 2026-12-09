@@ -40,36 +40,44 @@ public:
         rigidBody->Integrate(dt);
 
         // 現在のX速度に基づいてX座標を移動させる
-        position.x += rigidBody->velocity.x * dt;
-        if (hasCollider)
+        float moveX = rigidBody->velocity.x * dt;
+        if (moveX != 0.0f)
         {
-            // 移動後の位置でコライダーの球体をワールド空間に計算
-            auto sphereX = collider->GetWorldSphere(position);
-
-            // X軸方向に移動した結果、壁にめり込んでいるかどうかを判定
-            if (collisionSource->CheckWallCollision(sphereX))
+            position.x += moveX;
+            if (hasCollider)
             {
-                // めり込んでいる場合はX軸の移動をキャンセルして元の位置に戻す
-                position.x -= rigidBody->velocity.x * dt;
-                // 壁にぶつかったのでX方向の速度をゼロにする
-                rigidBody->velocity.x = 0.0f;
+                // 移動後の位置でコライダーの球体をワールド空間に計算
+                auto sphereX = collider->GetWorldSphere(position);
+
+                // X軸方向に移動した結果、壁にめり込んでいるかどうかを判定
+                if (collisionSource->CheckWallCollision(sphereX))
+                {
+                    // めり込んでいる場合はX軸の移動をキャンセルして元の位置に戻す
+                    position.x -= moveX;
+                    // 壁にぶつかったのでX方向の速度をゼロにする
+                    rigidBody->velocity.x = 0.0f;
+                }
             }
         }
 
         // 次に現在のZ速度に基づいてZ座標を移動させる
-        position.z += rigidBody->velocity.z * dt;
-        if (hasCollider)
+        float moveZ = rigidBody->velocity.z * dt;
+        if (moveZ != 0.0f)
         {
-            // 移動後の位置でコライダーの球体をワールド空間に計算
-            auto sphereZ = collider->GetWorldSphere(position);
-
-            // Z軸方向に移動した結果、壁にめり込んでいるかどうかを判定
-            if (collisionSource->CheckWallCollision(sphereZ))
+            position.z += moveZ;
+            if (hasCollider)
             {
-                // めり込んでいる場合はZ軸の移動をキャンセルして元の位置に戻す
-                position.z -= rigidBody->velocity.z * dt;
-                // 壁にぶつかったのでZ方向の速度をゼロにする
-                rigidBody->velocity.z = 0.0f;
+                // 移動後の位置でコライダーの球体をワールド空間に計算
+                auto sphereZ = collider->GetWorldSphere(position);
+
+                // Z軸方向に移動した結果、壁にめり込んでいるかどうかを判定
+                if (collisionSource->CheckWallCollision(sphereZ))
+                {
+                    // めり込んでいる場合はZ軸の移動をキャンセルして元の位置に戻す
+                    position.z -= moveZ;
+                    // 壁にぶつかったのでZ方向の速度をゼロにする
+                    rigidBody->velocity.z = 0.0f;
+                }
             }
         }
 
@@ -94,8 +102,9 @@ public:
                     rigidBody->velocity.y = 0.0f;
 
                     // 接地中は床との摩擦で横方向の速度を減衰させる
-                    rigidBody->velocity.x *= (1.0f - rigidBody->drag * dt);
-                    rigidBody->velocity.z *= (1.0f - rigidBody->drag * dt);
+                    float damping = std::max(0.0f, 1.0f - rigidBody->drag * dt);
+                    rigidBody->velocity.x *= damping;
+                    rigidBody->velocity.z *= damping;
 
                     // 呼び出し元が接地フラグを求めている場合は、接地状態としてtrueを返す
                     if (outIsGrounded)
@@ -116,7 +125,8 @@ public:
      * @return なし
      */
     template <typename TBoxCollider, typename TItemComponent, typename TObjectList>
-    static void ResolveDynamicCollisions(DirectX::XMFLOAT3& position, float radius, float height, const TObjectList& objects)
+    static void ResolveDynamicCollisions(DirectX::XMFLOAT3& position, float radius, float height,
+                                         const TObjectList& objects)
     {
         for (const auto& obj : objects)
         {
@@ -154,8 +164,6 @@ private:
     static void ResolveBoxPushOut(DirectX::XMFLOAT3& position, float radius, float height,
                                   const DirectX::BoundingOrientedBox& obb)
     {
-        float playerRadius = radius;
-
         // プレイヤーの位置をワールド座標で取得
         DirectX::XMVECTOR playerPosVec = DirectX::XMLoadFloat3(&position);
         DirectX::XMVECTOR boxCenter = DirectX::XMLoadFloat3(&obb.Center);
@@ -169,8 +177,7 @@ private:
         DirectX::XMStoreFloat3(&localPosF, localPos);
 
         // プレイヤーのY座標をボックスの高さに制限
-        float closestLocalY = std::max(localPosF.y, std::min(0.0f, localPosF.y + height));
-        localPosF.y = closestLocalY;
+        localPosF.y = std::max(localPosF.y, std::min(0.0f, localPosF.y + height));
 
         // ボックスのローカル座標系での最近接点を計算
         float closestX = std::max(-obb.Extents.x, std::min(localPosF.x, obb.Extents.x));
@@ -184,14 +191,13 @@ private:
         float distanceSq = DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(localToClosest));
 
         // プレイヤーの半径と比較して押し出し判定
-        if (distanceSq >= playerRadius * playerRadius)
+        if (distanceSq >= radius * radius)
             return;
 
         float distance = std::sqrt(distanceSq);
-        float pushDist = playerRadius - distance;
+        float pushDist = radius - distance;
 
-        // 距離がほぼゼロの場合は、押し出し方向をデフォルトの方向に設定
-        DirectX::XMVECTOR pushDirLocal = DirectX::XMVectorSet(0.0f, 0.0f, -1.0f, 0.0f);
+        DirectX::XMVECTOR pushDirLocal;
 
         // 距離がほぼゼロの場合は、押し出し方向をデフォルトの方向に設定
         if (distance > 0.0001f)
@@ -203,12 +209,21 @@ private:
             {
                 pushDirLocal = DirectX::XMVector3Normalize(pushDirLocal);
             }
+            else
+            {
+                pushDirLocal = DirectX::XMVectorSet(0.0f, 0.0f, -1.0f, 0.0f);
+            }
+        }
+        else
+        {
+            // 距離がほぼゼロの場合は、押し出し方向をデフォルトの方向に設定
+            pushDirLocal = DirectX::XMVectorSet(0.0f, 0.0f, -1.0f, 0.0f);
         }
 
         // ローカル座標系での押し出し方向をワールド座標系に変換して、プレイヤーの位置を更新
         DirectX::XMVECTOR pushDirWorld = DirectX::XMVector3Rotate(pushDirLocal, quat);
-        DirectX::XMVECTOR actualPos = DirectX::XMLoadFloat3(&position);
-        actualPos = DirectX::XMVectorAdd(actualPos, DirectX::XMVectorScale(pushDirWorld, pushDist));
+        DirectX::XMVECTOR actualPos =
+            DirectX::XMVectorAdd(playerPosVec, DirectX::XMVectorScale(pushDirWorld, pushDist));
         DirectX::XMStoreFloat3(&position, actualPos);
     }
 
@@ -218,14 +233,12 @@ private:
     static void ResolveSpherePushOut(DirectX::XMFLOAT3& position, float radius,
                                      const DirectX::BoundingSphere& objSphere)
     {
-        float playerRadius = radius;
-
         DirectX::XMVECTOR objCenterVec = DirectX::XMLoadFloat3(&objSphere.Center);
         DirectX::XMVECTOR playerVec = DirectX::XMLoadFloat3(&position);
 
         DirectX::XMVECTOR diff = DirectX::XMVectorSubtract(playerVec, objCenterVec);
         float distanceSq = DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(diff));
-        float totalRadius = playerRadius + objSphere.Radius;
+        float totalRadius = radius + objSphere.Radius;
 
         if (distanceSq >= totalRadius * totalRadius)
             return;
@@ -233,7 +246,7 @@ private:
         float distance = std::sqrt(distanceSq);
         float pushDist = totalRadius - distance;
 
-        DirectX::XMVECTOR pushDir = DirectX::XMVectorSet(0.0f, 0.0f, -1.0f, 0.0f);
+        DirectX::XMVECTOR pushDir;
         if (distance > 0.0001f)
         {
             pushDir = DirectX::XMVectorScale(diff, 1.0f / distance);
@@ -242,6 +255,14 @@ private:
             {
                 pushDir = DirectX::XMVector3Normalize(pushDir);
             }
+            else
+            {
+                pushDir = DirectX::XMVectorSet(0.0f, 0.0f, -1.0f, 0.0f);
+            }
+        }
+        else
+        {
+            pushDir = DirectX::XMVectorSet(0.0f, 0.0f, -1.0f, 0.0f);
         }
 
         playerVec = DirectX::XMVectorAdd(playerVec, DirectX::XMVectorScale(pushDir, pushDist));

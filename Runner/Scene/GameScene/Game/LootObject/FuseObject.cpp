@@ -8,7 +8,7 @@
 
 /**
  * @brief ヒューズオブジェクトを初期化し、当たり判定の設定とモデルの読み込みを行う
- * 
+ *
  * @param context ゲームコンテキスト
  * @param position 配置するワールド座標
  * @param rotation 初期状態の回転角（オイラー角）
@@ -59,8 +59,8 @@ void FuseObject::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 p
              0},
             {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0}};
-        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
-                                  m_inputLayout.ReleaseAndGetAddressOf());
+        device->CreateInputLayout(manualLayout, static_cast<UINT>(ARRAYSIZE(manualLayout)), vsBlob->GetBufferPointer(),
+                                  vsBlob->GetBufferSize(), m_inputLayout.ReleaseAndGetAddressOf());
     }
 
     // 各種定数バッファを生成
@@ -74,16 +74,20 @@ void FuseObject::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 p
     desc.ByteWidth = sizeof(LightBufferData);
     device->CreateBuffer(&desc, nullptr, m_lightBuffer.ReleaseAndGetAddressOf());
 
+    // 材質の定数バッファを初期データ付きで生成
+    MaterialBuffer mat = {};
+    mat.metallic = 0.4f;        // わずかに金属的な質感を付与
+    mat.smoothness = 0.3f;      // 適度な光沢を持たせる
+    mat.lightIntensity = 10.0f; // 光の反射強調度
+    D3D11_SUBRESOURCE_DATA matInitData = {};
+    matInitData.pSysMem = &mat;
     desc.ByteWidth = sizeof(MaterialBuffer);
-    device->CreateBuffer(&desc, nullptr, m_materialBuffer.ReleaseAndGetAddressOf());
-
-    // ヒットボックス視覚化用のデバッグ用スフィアを生成
-    m_debugSphere = DirectX::GeometricPrimitive::CreateSphere(context.deviceResources.GetD3DDeviceContext(), 1.0f);
+    device->CreateBuffer(&desc, &matInitData, m_materialBuffer.ReleaseAndGetAddressOf());
 }
 
 /**
  * @brief ヒューズオブジェクトを3D空間に描画し、必要に応じてヒットボックスを表示する
- * 
+ *
  * @param context ゲームコンテキスト
  * @param cameraPos カメラのワールド座標
  * @param view ビュー行列
@@ -92,13 +96,13 @@ void FuseObject::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 p
  *
  * @return なし
  */
-void FuseObject::Render(GameContext& context, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
+void FuseObject::Render(GameContext& context, const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX view,
                         DirectX::CXMMATRIX proj, bool showHitboxes)
 {
+    auto deviceContext = context.deviceResources.GetD3DDeviceContext();
+
     if (m_model)
     {
-        auto deviceContext = context.deviceResources.GetD3DDeviceContext();
-
         // オブジェクトのワールド変換行列を計算
         auto scale = DirectX::SimpleMath::Matrix::CreateScale(0.5f, 0.5f, 0.5f);
         auto rot = DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(m_rotation.y, m_rotation.x, m_rotation.z);
@@ -113,15 +117,7 @@ void FuseObject::Render(GameContext& context, const DirectX::XMFLOAT3& cameraPos
         deviceContext->UpdateSubresource(m_transformBuffer.Get(), 0, nullptr, &tb, 0, 0);
 
         // ライティング情報の定数バッファを更新
-        LightBufferData lb = context.currentLightData;
-        deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &lb, 0, 0);
-
-        // 材質の定数バッファを更新
-        MaterialBuffer mat = {};
-        mat.metallic = 0.4f;        // わずかに金属的な質感を付与
-        mat.smoothness = 0.3f;      // 適度な光沢を持たせる
-        mat.lightIntensity = 10.0f; // 光の反射強調度
-        deviceContext->UpdateSubresource(m_materialBuffer.Get(), 0, nullptr, &mat, 0, 0);
+        deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &context.currentLightData, 0, 0);
 
         // 3Dモデルの描画実行
         m_model->Draw(deviceContext, context.commonStates, world, view, proj, false,
@@ -144,10 +140,16 @@ void FuseObject::Render(GameContext& context, const DirectX::XMFLOAT3& cameraPos
     }
 
     // デバッグ用ヒットボックス表示フラグが有効な場合、コライダーの範囲を黄色い球体で描画
-    if (showHitboxes && m_debugSphere)
+    if (showHitboxes)
     {
+        if (!m_debugSphere)
+        {
+            // ヒットボックス視覚化用のデバッグ用スフィアを遅延生成
+            m_debugSphere = DirectX::GeometricPrimitive::CreateSphere(deviceContext, 1.0f);
+        }
+
         auto* collider = GetComponent<SphereColliderComponent>();
-        if (collider && collider->enabled)
+        if (m_debugSphere && collider && collider->enabled)
         {
             DirectX::BoundingSphere sphere = collider->GetWorldSphere(m_position);
             auto debugWorld = DirectX::SimpleMath::Matrix::CreateScale(sphere.Radius * 2.0f) *

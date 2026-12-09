@@ -2,6 +2,7 @@
 #include "Floor.h"
 #include "../GameEngine/Engine/System/ResourceManager.h"
 #include <d3dcompiler.h>
+#include <cstring>
 
 #pragma comment(lib, "d3dcompiler.lib")
 
@@ -26,50 +27,73 @@ Floor::Floor() : m_parallaxScale(DEFAULT_PARALLAX), m_isCeiling(false)
 
 /**
  * @brief 床のモデルデータ、シェーダー、テクスチャを初期化する
- * 
+ *
  * @param device リソースを生成するためのDirect3Dデバイス
  * @param context 描画命令を発行するためのデバイスコンテキスト
  * @param isCeiling 天井として配置するかどうかのフラグ
  */
-void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool isCeiling)
+void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* /*context*/, bool isCeiling)
 {
-    (void)context;
     m_isCeiling = isCeiling;
+    m_hasCachedLightCB = false;
     float h = TILE_THICKNESS;
     float s = TILE_HALF_SIZE;
 
-// 床の上面、底面、側面の各面を構成する頂点データ
+    // 床の上面、底面、側面の各面を構成する頂点データ
     Vertex vertices[] = {
         // 上面
-        {DirectX::SimpleMath::Vector3(-s, 0.0f, s), DirectX::SimpleMath::Vector2(0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(s, 0.0f, s), DirectX::SimpleMath::Vector2(1.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(-s, 0.0f, -s), DirectX::SimpleMath::Vector2(0.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(-s, 0.0f, -s), DirectX::SimpleMath::Vector2(0.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(s, 0.0f, s), DirectX::SimpleMath::Vector2(1.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(s, 0.0f, -s), DirectX::SimpleMath::Vector2(1.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, 0.0f, s), DirectX::SimpleMath::Vector2(0.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, 0.0f, s), DirectX::SimpleMath::Vector2(1.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, 0.0f, -s), DirectX::SimpleMath::Vector2(0.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, 0.0f, -s), DirectX::SimpleMath::Vector2(0.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, 0.0f, s), DirectX::SimpleMath::Vector2(1.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, 0.0f, -s), DirectX::SimpleMath::Vector2(1.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
 
         // 底面
-        {DirectX::SimpleMath::Vector3(-s, -h, -s), DirectX::SimpleMath::Vector2(0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(s, -h, -s), DirectX::SimpleMath::Vector2(1.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(-s, -h, s), DirectX::SimpleMath::Vector2(0.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(-s, -h, s), DirectX::SimpleMath::Vector2(0.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(s, -h, -s), DirectX::SimpleMath::Vector2(1.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(s, -h, s), DirectX::SimpleMath::Vector2(1.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, -h, -s), DirectX::SimpleMath::Vector2(0.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, -h, -s), DirectX::SimpleMath::Vector2(1.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, -h, s), DirectX::SimpleMath::Vector2(0.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, -h, s), DirectX::SimpleMath::Vector2(0.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, -h, -s), DirectX::SimpleMath::Vector2(1.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, -h, s), DirectX::SimpleMath::Vector2(1.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
 
         // 手前側面
-        {DirectX::SimpleMath::Vector3(-s, 0.0f, -s), DirectX::SimpleMath::Vector2(0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(s, 0.0f, -s), DirectX::SimpleMath::Vector2(1.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(-s, -h, -s), DirectX::SimpleMath::Vector2(0.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(-s, -h, -s), DirectX::SimpleMath::Vector2(0.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(s, 0.0f, -s), DirectX::SimpleMath::Vector2(1.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(s, -h, -s), DirectX::SimpleMath::Vector2(1.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, 0.0f, -s), DirectX::SimpleMath::Vector2(0.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, 0.0f, -s), DirectX::SimpleMath::Vector2(1.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, -h, -s), DirectX::SimpleMath::Vector2(0.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, -h, -s), DirectX::SimpleMath::Vector2(0.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, 0.0f, -s), DirectX::SimpleMath::Vector2(1.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, -h, -s), DirectX::SimpleMath::Vector2(1.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 0.0f, -1.0f), DirectX::SimpleMath::Vector3(1.0f, 0.0f, 0.0f)},
 
         // 奥側面
-        {DirectX::SimpleMath::Vector3(s, 0.0f, s), DirectX::SimpleMath::Vector2(0.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f), DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(-s, 0.0f, s), DirectX::SimpleMath::Vector2(1.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f), DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(s, -h, s), DirectX::SimpleMath::Vector2(0.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f), DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(s, -h, s), DirectX::SimpleMath::Vector2(0.0f, 1.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f), DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f)},
-        {DirectX::SimpleMath::Vector3(-s, 0.0f, s), DirectX::SimpleMath::Vector2(1.0f, 0.0f), DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f), DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, 0.0f, s), DirectX::SimpleMath::Vector2(0.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f), DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, 0.0f, s), DirectX::SimpleMath::Vector2(1.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f), DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, -h, s), DirectX::SimpleMath::Vector2(0.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f), DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(s, -h, s), DirectX::SimpleMath::Vector2(0.0f, 1.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f), DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f)},
+        {DirectX::SimpleMath::Vector3(-s, 0.0f, s), DirectX::SimpleMath::Vector2(1.0f, 0.0f),
+         DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f), DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f)},
         {DirectX::SimpleMath::Vector3(-s, -h, s), DirectX::SimpleMath::Vector2(1.0f, 1.0f),
          DirectX::SimpleMath::Vector3(0.0f, 0.0f, 1.0f), DirectX::SimpleMath::Vector3(-1.0f, 0.0f, 0.0f)},
 
@@ -108,7 +132,7 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
     vbd.ByteWidth = sizeof(vertices);
     vbd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
     D3D11_SUBRESOURCE_DATA vinit = {vertices};
-    device->CreateBuffer(&vbd, &vinit, m_vertexBuffer.GetAddressOf());
+    device->CreateBuffer(&vbd, &vinit, m_vertexBuffer.ReleaseAndGetAddressOf());
 
     // 定数バッファの生成
     D3D11_BUFFER_DESC cbd = {};
@@ -117,22 +141,22 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
     cbd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 
     cbd.ByteWidth = sizeof(TransformConstantBuffer);
-    device->CreateBuffer(&cbd, nullptr, m_transformCB.GetAddressOf());
+    device->CreateBuffer(&cbd, nullptr, m_transformCB.ReleaseAndGetAddressOf());
 
     cbd.ByteWidth = sizeof(LightConstantBuffer);
-    device->CreateBuffer(&cbd, nullptr, m_lightCB.GetAddressOf());
+    device->CreateBuffer(&cbd, nullptr, m_lightCB.ReleaseAndGetAddressOf());
 
     // シェーダーの読み込み
     Microsoft::WRL::ComPtr<ID3DBlob> vsBlob, psBlob;
     if (FAILED(D3DReadFileToBlob(VS_PATH, vsBlob.GetAddressOf())))
         return;
     device->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr,
-                               m_vertexShader.GetAddressOf());
+                               m_vertexShader.ReleaseAndGetAddressOf());
 
     if (FAILED(D3DReadFileToBlob(PS_PATH, psBlob.GetAddressOf())))
         return;
     device->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr,
-                              m_pixelShader.GetAddressOf());
+                              m_pixelShader.ReleaseAndGetAddressOf());
 
     // 頂点レイアウトの定義
     D3D11_INPUT_ELEMENT_DESC layout[] = {
@@ -142,7 +166,7 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
         {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 32, D3D11_INPUT_PER_VERTEX_DATA, 0},
     };
     device->CreateInputLayout(layout, ARRAYSIZE(layout), vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
-                              m_inputLayout.GetAddressOf());
+                              m_inputLayout.ReleaseAndGetAddressOf());
 
     // テクスチャの取得
     auto& rm = ResourceManager::GetInstance();
@@ -154,7 +178,7 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
 
 /**
  * @brief 床を3D空間に描画する
- * 
+ *
  * @param gameContext ゲーム全体の共有データ
  * @param torchPos 松明のワールド座標
  * @param torchColor 松明の光の色
@@ -164,9 +188,9 @@ void Floor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, bool 
  * @param proj プロジェクション行列
  * @param world ワールド行列
  */
-void Floor::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, const DirectX::XMFLOAT3& torchColor,
-                   float torchRange, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
-                   DirectX::CXMMATRIX proj, DirectX::CXMMATRIX world)
+void Floor::Render(GameContext& gameContext, const DirectX::XMFLOAT3& /*torchPos*/,
+                   const DirectX::XMFLOAT3& /*torchColor*/, float /*torchRange*/, const DirectX::XMFLOAT3& cameraPos,
+                   DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, DirectX::CXMMATRIX world)
 {
     if (!m_vertexBuffer || !m_transformCB || !m_lightCB || !m_colorSRV || !m_normalSRV || !m_heightSRV || !m_aoSRV)
         return;
@@ -184,33 +208,37 @@ void Floor::Render(GameContext& gameContext, const DirectX::XMFLOAT3& torchPos, 
         context->Unmap(m_transformCB.Get(), 0);
     }
 
-    // Light用定数バッファの更新
-    if (SUCCEEDED(context->Map(m_lightCB.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource)))
+    // Light用定数バッファの構築と変化時のみのGPU転送
+    LightConstantBuffer newLightCB = {};
+    newLightCB.cameraPos = cameraPos;
+    newLightCB.parallaxScale = m_parallaxScale;
+
+    // グローバルライトの適用
+    newLightCB.globalLightDir = gameContext.currentLightData.globalLightDir;
+    newLightCB.globalLightIntensity = gameContext.currentLightData.globalLightIntensity;
+    newLightCB.globalLightColor = gameContext.currentLightData.globalLightColor;
+    newLightCB.ambientIntensity = gameContext.currentLightData.ambientIntensity;
+
+    // 動的ライト情報のコピー
+    newLightCB.activeLightCount = gameContext.currentLightData.activeLightCount;
+    newLightCB.padding = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
+    std::memcpy(newLightCB.localLights, gameContext.currentLightData.localLights, sizeof(newLightCB.localLights));
+
+    newLightCB.fogColor = gameContext.currentLightData.fogColor;
+    newLightCB.fogStart = gameContext.currentLightData.fogStart;
+    newLightCB.fogEnd = gameContext.currentLightData.fogEnd;
+    newLightCB.fogEnabled = gameContext.currentLightData.fogEnabled;
+    newLightCB.fogPadding = DirectX::XMFLOAT2(0.0f, 0.0f);
+
+    if (!m_hasCachedLightCB || std::memcmp(&m_cachedLightCB, &newLightCB, sizeof(LightConstantBuffer)) != 0)
     {
-        auto cb = static_cast<LightConstantBuffer*>(mappedResource.pData);
-        cb->cameraPos = cameraPos;
-        cb->parallaxScale = m_parallaxScale;
-
-        // グローバルライトの適用
-        cb->globalLightDir = gameContext.currentLightData.globalLightDir;
-        cb->globalLightIntensity = gameContext.currentLightData.globalLightIntensity;
-        cb->globalLightColor = gameContext.currentLightData.globalLightColor;
-        cb->ambientIntensity = gameContext.currentLightData.ambientIntensity;
-
-        // 動的ライト情報のコピー
-        cb->activeLightCount = gameContext.currentLightData.activeLightCount;
-        cb->padding = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
-        for (int i = 0; i < MAX_LIGHTS; ++i)
+        if (SUCCEEDED(context->Map(m_lightCB.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource)))
         {
-            cb->localLights[i] = gameContext.currentLightData.localLights[i];
+            std::memcpy(mappedResource.pData, &newLightCB, sizeof(LightConstantBuffer));
+            context->Unmap(m_lightCB.Get(), 0);
+            m_cachedLightCB = newLightCB;
+            m_hasCachedLightCB = true;
         }
-
-        cb->fogColor = gameContext.currentLightData.fogColor;
-        cb->fogStart = gameContext.currentLightData.fogStart;
-        cb->fogEnd = gameContext.currentLightData.fogEnd;
-        cb->fogEnabled = gameContext.currentLightData.fogEnabled;
-
-        context->Unmap(m_lightCB.Get(), 0);
     }
 
     // 頂点バッファとレイアウトのセット

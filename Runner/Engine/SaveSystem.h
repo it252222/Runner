@@ -9,9 +9,9 @@ class Stage;
 class SaveSystem
 {
 public:
-    void LoadMapConfig(const std::string& jsonPath, std::vector<MapData>& outMapDataList);
+    void LoadMapConfig(const std::string& jsonPath, std::vector<MapData>& outMapDataList) const;
 
     // mapDataListは呼び出し側で最新の状態(playerStart/enemies等)に更新済みである前提。
     void SaveMapConfig(const std::string& jsonPath, const std::vector<MapData>& mapDataList, int currentMapIndex,
-                       Stage* stage);
+                       Stage* stage) const;
 };

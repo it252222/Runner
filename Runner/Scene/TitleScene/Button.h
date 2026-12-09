@@ -14,19 +14,23 @@ private:
     static constexpr int TEXT_PADDING_LEFT = 30;    // 左側パディング
 
     // 色定義
-    const DirectX::SimpleMath::Color BASE_COLOR = DirectX::SimpleMath::Color(0.6f, 0.6f, 0.6f, 1.0f); // ベース背景色
-    const DirectX::SimpleMath::Color HIGHLIGHT_COLOR = DirectX::SimpleMath::Color(0.0f, 0.85f, 1.0f, 1.0f); // ハイライト色
-    const DirectX::SimpleMath::Color SELECTED_TEXT_COLOR = DirectX::SimpleMath::Color(0.1f, 0.1f, 0.1f, 1.0f); // 選択時文字色
-    const DirectX::SimpleMath::Color NORMAL_TEXT_COLOR = DirectX::SimpleMath::Color(0.9f, 0.9f, 0.9f, 1.0f); // 通常時文字色
+    static inline const DirectX::SimpleMath::Color BASE_COLOR =
+        DirectX::SimpleMath::Color(0.6f, 0.6f, 0.6f, 1.0f); // ベース背景色
+    static inline const DirectX::SimpleMath::Color HIGHLIGHT_COLOR =
+        DirectX::SimpleMath::Color(0.0f, 0.85f, 1.0f, 1.0f); // ハイライト色
+    static inline const DirectX::SimpleMath::Color SELECTED_TEXT_COLOR =
+        DirectX::SimpleMath::Color(0.1f, 0.1f, 0.1f, 1.0f); // 選択時文字色
+    static inline const DirectX::SimpleMath::Color NORMAL_TEXT_COLOR =
+        DirectX::SimpleMath::Color(0.9f, 0.9f, 0.9f, 1.0f); // 通常時文字色
 
 public:
     Button();
 
     void Initialize(const RECT& rect, const std::wstring& text);
     void Update(GameContext& context);
-    void RenderBase(DirectX::SpriteBatch* spriteBatch, ID3D11ShaderResourceView* blankTexture);
-    void RenderHighlight(DirectX::SpriteBatch* spriteBatch, ID3D11ShaderResourceView* blankTexture);
-    void RenderText(DirectX::SpriteBatch* spriteBatch, TextRenderer* textRenderer);
+    void RenderBase(DirectX::SpriteBatch* spriteBatch, ID3D11ShaderResourceView* blankTexture) const;
+    void RenderHighlight(DirectX::SpriteBatch* spriteBatch, ID3D11ShaderResourceView* blankTexture) const;
+    void RenderText(DirectX::SpriteBatch* spriteBatch, TextRenderer* textRenderer) const;
 
     void SetSelected(bool selected)
     {
@@ -65,13 +69,11 @@ public:
         return m_scale;
     }
 
-    // Button.h の private セクションに以下を追加
-    float m_scale = 1.0f; // ボタンの描画スケール
-
 private:
     RECT m_rect;         // ボタン矩形領域
     std::wstring m_text; // ボタン文字列
 
     bool m_isSelected;    // 選択状態フラグ
     float m_animProgress; // アニメーション進行度
+    float m_scale = 1.0f; // ボタンの描画スケール
 };

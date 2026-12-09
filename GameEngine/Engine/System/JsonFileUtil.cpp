@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "JsonFileUtil.h"
 #include <fstream>
+#include <iomanip>
 
 namespace JsonFileUtil
 {
@@ -18,10 +19,15 @@ namespace JsonFileUtil
         std::ifstream file(path);
 
         // ファイルが開けなかった場合False
-        if (!file.is_open()) return false;
+        if (!file.is_open())
+            return false;
 
         // ファイルストリームからJSONオブジェクトに直接読み込み
-        file >> out;
+        nlohmann::json parsed = nlohmann::json::parse(file, nullptr, false);
+        if (parsed.is_discarded())
+            return false;
+
+        out = std::move(parsed);
 
         // 読み込み成功
         return true;
@@ -46,7 +52,7 @@ namespace JsonFileUtil
             return false;
 
         // JSONデータを見やすくし、ファイルに書き出す
-        file << j.dump(indent);
+        file << std::setw(indent) << j;
 
         // 保存成功
         return true;

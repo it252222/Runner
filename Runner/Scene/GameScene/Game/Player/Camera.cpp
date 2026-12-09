@@ -1,6 +1,8 @@
 ﻿#include "pch.h"
 #include "Camera.h"
 #include "../../../../GameSettings.h"
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 Camera::Camera()
@@ -23,6 +25,8 @@ void Camera::Initialize(DirectX::XMFLOAT3 startPos, float startYaw)
     m_targetYaw = startYaw;
     m_pitch = 0.0f;
     m_targetPitch = 0.0f;
+    m_headBobTimer = 0.0f;
+    m_headBobOffsetY = 0.0f;
 }
 
 /**
@@ -34,17 +38,7 @@ void Camera::Update(float dt, DirectX::XMFLOAT3 playerPos, float playerHeight, f
     // マウス感度をゲーム設定から取得して適用
     float sensitivity = BASE_SENSITIVITY * GameSettings::GetInstance().cameraSensitivity;
     m_targetYaw += mouseDx * sensitivity;
-    m_targetPitch -= mouseDy * sensitivity;
-
-    // 上下の視点制限
-    if (m_targetPitch > PITCH_LIMIT)
-    {
-        m_targetPitch = PITCH_LIMIT;
-    }
-    if (m_targetPitch < -PITCH_LIMIT)
-    {
-        m_targetPitch = -PITCH_LIMIT;
-    }
+    m_targetPitch = std::clamp(m_targetPitch - mouseDy * sensitivity, -PITCH_LIMIT, PITCH_LIMIT);
 
     // スムージング処理
     float smoothing = 1.0f - std::exp(-CAMERA_SMOOTHING_SPEED * dt);
@@ -57,14 +51,21 @@ void Camera::Update(float dt, DirectX::XMFLOAT3 playerPos, float playerHeight, f
         float freq = isDashing ? HEADBOB_DASH_FREQ : HEADBOB_WALK_FREQ;
         float amp = isDashing ? HEADBOB_DASH_AMP : HEADBOB_WALK_AMP;
         m_headBobTimer += dt * freq;
-        m_headBobOffsetY = std::abs(std::sin(m_headBobTimer)) * amp * -1.0f;
+        m_headBobOffsetY = -std::abs(std::sin(m_headBobTimer)) * amp;
     }
     else
     {
         // 停止中または空中では揺れをリセットし、元の高さへ滑らかに戻す
         m_headBobTimer = 0.0f;
-        float bobSmoothing = 1.0f - std::exp(-10.0f * dt);
-        m_headBobOffsetY += (0.0f - m_headBobOffsetY) * bobSmoothing;
+        if (std::abs(m_headBobOffsetY) > 1e-5f)
+        {
+            float bobSmoothing = 1.0f - std::exp(-10.0f * dt);
+            m_headBobOffsetY += (0.0f - m_headBobOffsetY) * bobSmoothing;
+        }
+        else
+        {
+            m_headBobOffsetY = 0.0f;
+        }
     }
 
     // カメラのワールド座標をプレイヤーの位置＋目の高さ＋揺れオフセットに設定
@@ -74,8 +75,8 @@ void Camera::Update(float dt, DirectX::XMFLOAT3 playerPos, float playerHeight, f
 /**
  * @brief 敵に捕まった際の強制的なカメラ演出を更新する
  */
-void Camera::UpdateJumpScare(float dt, DirectX::XMFLOAT3 playerPos, float playerHeight, DirectX::XMFLOAT3 enemyFacePos,
-                             float timer, float duration)
+void Camera::UpdateJumpScare(float /*dt*/, DirectX::XMFLOAT3 playerPos, float playerHeight,
+                             DirectX::XMFLOAT3 enemyFacePos, float timer, float duration)
 {
     // プレイヤーから敵の顔へ向けたベクトルを計算
     float dx = enemyFacePos.x - playerPos.x;
@@ -86,7 +87,8 @@ void Camera::UpdateJumpScare(float dt, DirectX::XMFLOAT3 playerPos, float player
     float targetPitch = std::atan2(dy, distXZ);
 
     // 演出中のランダムなカメラシェイク量を計算
-    float shakeIntensity = JUMP_SCARE_SHAKE_MAX * (timer / duration);
+    float progress = (duration > 0.0f) ? (timer / duration) : 1.0f;
+    float shakeIntensity = JUMP_SCARE_SHAKE_MAX * progress;
     float randYaw = ((std::rand() % 100) / 100.0f - 0.5f) * shakeIntensity;
     float randPitch = ((std::rand() % 100) / 100.0f - 0.5f) * shakeIntensity;
 
@@ -109,9 +111,10 @@ DirectX::XMFLOAT3 Camera::GetPosition() const
  */
 DirectX::XMFLOAT3 Camera::GetForward() const
 {
-    float fwdX = std::sin(m_yaw) * std::cos(m_pitch);
+    float cosPitch = std::cos(m_pitch);
+    float fwdX = std::sin(m_yaw) * cosPitch;
     float fwdY = std::sin(m_pitch);
-    float fwdZ = std::cos(m_yaw) * std::cos(m_pitch);
+    float fwdZ = std::cos(m_yaw) * cosPitch;
     return DirectX::XMFLOAT3(fwdX, fwdY, fwdZ);
 }
 

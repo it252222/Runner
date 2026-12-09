@@ -31,10 +31,59 @@ namespace
     constexpr float STAIRS_TOLERANCE_WIDTH = 2.5f; // 階段を登れる横幅の許容範囲
     constexpr float STAIRS_STEP_UP_MAX = 0.8f;     // スムーズに登れる段差の最大高さ
     constexpr float STAIRS_STEP_DOWN_MAX = -1.5f;  // スムーズに降りれる段差の最大深さ
+
+    // ビュー行列のZ列成分から指定座標のビュー空間Z値のみを高速計算するヘルパー
+    inline float ComputeViewZ(float x, float y, float z, float m02, float m12, float m22, float m32)
+    {
+        return x * m02 + y * m12 + z * m22 + m32;
+    }
 }
 
 Stage::Stage()
 {
+}
+
+/**
+ * @brief 動的オブジェクトのコライダー・ドア情報キャッシュを必要に応じて再構築する
+ */
+void Stage::EnsureDynamicCaches() const
+{
+    const size_t count = m_dynamicObjects.size();
+    const GameObject* firstPtr = (count > 0) ? m_dynamicObjects.front().get() : nullptr;
+    const GameObject* lastPtr = (count > 0) ? m_dynamicObjects.back().get() : nullptr;
+
+    if (m_cachedDynamicObjectCount == count && m_cachedFirstDynamicObj == firstPtr && m_cachedLastDynamicObj == lastPtr)
+        return;
+
+    m_cachedDynamicColliders.clear();
+    m_cachedDynamicDoors.clear();
+
+    for (const auto& obj : m_dynamicObjects)
+    {
+        GameObject* rawObj = obj.get();
+        DoorComponent* doorComp = rawObj->GetComponent<DoorComponent>();
+
+        if (doorComp)
+        {
+            const DirectX::XMFLOAT3 doorPos = rawObj->GetPosition();
+            int doorGridX = 0, doorGridY = 0;
+            WorldToGrid(doorPos, doorGridX, doorGridY);
+            int doorFloor = GetFloorIndex(doorPos.y);
+            m_cachedDynamicDoors.push_back({doorComp, doorFloor, doorGridX, doorGridY});
+        }
+
+        for (auto& comp : rawObj->GetAllComponents())
+        {
+            if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
+            {
+                m_cachedDynamicColliders.push_back({rawObj, doorComp, boxCol});
+            }
+        }
+    }
+
+    m_cachedDynamicObjectCount = count;
+    m_cachedFirstDynamicObj = firstPtr;
+    m_cachedLastDynamicObj = lastPtr;
 }
 
 /**
@@ -53,6 +102,13 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
     m_wallResource->Initialize(device, deviceContext);
 
     m_grid3D.clear();
+    m_wallTransforms.clear();
+    m_floorTransforms.clear();
+    m_ceilingTransforms.clear();
+    m_stairTransforms.clear();
+    m_wallColliders.clear();
+    m_floorColliders.clear();
+    m_elevator.reset();
 
     // CSVファイルのパース処理
     for (const auto& path : csvPaths)
@@ -73,10 +129,10 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                         row.push_back(std::stoi(cell));
                 }
                 if (!row.empty())
-                    grid2D.push_back(row);
+                    grid2D.push_back(std::move(row));
             }
         }
-        m_grid3D.push_back(grid2D);
+        m_grid3D.push_back(std::move(grid2D));
     }
 
     if (m_grid3D.empty())
@@ -135,7 +191,8 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                     DirectX::XMMATRIX scale = DirectX::XMMatrixScaling(1.0f, 1.0f, 1.414f);
                     DirectX::XMMATRIX rotX = DirectX::XMMatrixRotationX(DirectX::XMConvertToRadians(-45.0f));
                     DirectX::XMMATRIX rotYMat = DirectX::XMMatrixRotationY(DirectX::XMConvertToRadians(rotY));
-                    DirectX::XMMATRIX trans = DirectX::XMMatrixTranslation(cx, FLOOR_HEIGHT + yOffset + (FLOOR_SPACING / 2.0f), cz);
+                    DirectX::XMMATRIX trans =
+                        DirectX::XMMatrixTranslation(cx, FLOOR_HEIGHT + yOffset + (FLOOR_SPACING / 2.0f), cz);
 
                     XMStoreFloat4x4(&stairMatrix, scale * rotX * rotYMat * trans);
                     m_stairTransforms.push_back(stairMatrix);
@@ -147,17 +204,21 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
 
                     if (tile == TILE_STAIRS_N || tile == TILE_STAIRS_S)
                     {
-                        m_wallColliders.push_back(DirectX::BoundingBox(DirectX::XMFLOAT3(cx - halfSize, wallY, cz),
-                                                              DirectX::XMFLOAT3(wallThickness, wallHeight, halfSize)));
-                        m_wallColliders.push_back(DirectX::BoundingBox(DirectX::XMFLOAT3(cx + halfSize, wallY, cz),
-                                                              DirectX::XMFLOAT3(wallThickness, wallHeight, halfSize)));
+                        m_wallColliders.push_back(
+                            DirectX::BoundingBox(DirectX::XMFLOAT3(cx - halfSize, wallY, cz),
+                                                 DirectX::XMFLOAT3(wallThickness, wallHeight, halfSize)));
+                        m_wallColliders.push_back(
+                            DirectX::BoundingBox(DirectX::XMFLOAT3(cx + halfSize, wallY, cz),
+                                                 DirectX::XMFLOAT3(wallThickness, wallHeight, halfSize)));
                     }
                     else if (tile == TILE_STAIRS_E || tile == TILE_STAIRS_W)
                     {
-                        m_wallColliders.push_back(DirectX::BoundingBox(DirectX::XMFLOAT3(cx, wallY, cz - halfSize),
-                                                              DirectX::XMFLOAT3(halfSize, wallHeight, wallThickness)));
-                        m_wallColliders.push_back(DirectX::BoundingBox(DirectX::XMFLOAT3(cx, wallY, cz + halfSize),
-                                                              DirectX::XMFLOAT3(halfSize, wallHeight, wallThickness)));
+                        m_wallColliders.push_back(
+                            DirectX::BoundingBox(DirectX::XMFLOAT3(cx, wallY, cz - halfSize),
+                                                 DirectX::XMFLOAT3(halfSize, wallHeight, wallThickness)));
+                        m_wallColliders.push_back(
+                            DirectX::BoundingBox(DirectX::XMFLOAT3(cx, wallY, cz + halfSize),
+                                                 DirectX::XMFLOAT3(halfSize, wallHeight, wallThickness)));
                     }
                 }
 
@@ -174,11 +235,13 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                 if (tile != TILE_WALL && !(tile >= TILE_STAIRS_N && tile <= TILE_STAIRS_W) && !isStairsBelow)
                 {
                     DirectX::XMFLOAT4X4 floorMatrix;
-                    DirectX::XMStoreFloat4x4(&floorMatrix, DirectX::XMMatrixTranslation(cx, FLOOR_HEIGHT + yOffset, cz));
+                    DirectX::XMStoreFloat4x4(&floorMatrix,
+                                             DirectX::XMMatrixTranslation(cx, FLOOR_HEIGHT + yOffset, cz));
                     m_floorTransforms.push_back(floorMatrix);
 
-                    DirectX::BoundingBox floorBox(DirectX::XMFLOAT3(cx, FLOOR_HEIGHT + yOffset - FLOOR_COLLIDER_THICKNESS, cz),
-                                                 DirectX::XMFLOAT3(halfSize, FLOOR_COLLIDER_THICKNESS, halfSize));
+                    DirectX::BoundingBox floorBox(
+                        DirectX::XMFLOAT3(cx, FLOOR_HEIGHT + yOffset - FLOOR_COLLIDER_THICKNESS, cz),
+                        DirectX::XMFLOAT3(halfSize, FLOOR_COLLIDER_THICKNESS, halfSize));
                     m_floorColliders.push_back(floorBox);
 
                     // 出口の配置
@@ -206,14 +269,16 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                     DirectX::XMFLOAT4X4 ceilMatrix;
                     // X軸に180度回転させて裏返した床を天井として配置する
                     DirectX::XMStoreFloat4x4(&ceilMatrix,
-                                            DirectX::XMMatrixRotationX(DirectX::XM_PI) * DirectX::XMMatrixTranslation(cx, CEILING_HEIGHT + yOffset, cz));
+                                             DirectX::XMMatrixRotationX(DirectX::XM_PI) *
+                                                 DirectX::XMMatrixTranslation(cx, CEILING_HEIGHT + yOffset, cz));
                     m_ceilingTransforms.push_back(ceilMatrix);
                 }
 
                 // 壁の処理
                 if (tile == TILE_WALL)
                 {
-                    DirectX::BoundingBox wallBox(DirectX::XMFLOAT3(cx, yOffset, cz), DirectX::XMFLOAT3(halfSize, halfSize, halfSize));
+                    DirectX::BoundingBox wallBox(DirectX::XMFLOAT3(cx, yOffset, cz),
+                                                 DirectX::XMFLOAT3(halfSize, halfSize, halfSize));
                     m_wallColliders.push_back(wallBox);
 
                     auto IsWallL = [&](int fy, int fx)
@@ -227,8 +292,9 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                     if (!IsWallL(y - 1, x))
                     {
                         DirectX::XMFLOAT4X4 wall;
-                        DirectX::XMStoreFloat4x4(&wall, DirectX::XMMatrixRotationY(DirectX::XMConvertToRadians(180.0f)) *
-                                                   DirectX::XMMatrixTranslation(cx, yOffset, cz + halfSize));
+                        DirectX::XMStoreFloat4x4(&wall,
+                                                 DirectX::XMMatrixRotationY(DirectX::XMConvertToRadians(180.0f)) *
+                                                     DirectX::XMMatrixTranslation(cx, yOffset, cz + halfSize));
                         m_wallTransforms.push_back(wall);
                     }
                     if (!IsWallL(y + 1, x))
@@ -241,14 +307,15 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
                     {
                         DirectX::XMFLOAT4X4 wall;
                         DirectX::XMStoreFloat4x4(&wall, DirectX::XMMatrixRotationY(DirectX::XMConvertToRadians(90.0f)) *
-                                                   DirectX::XMMatrixTranslation(cx - halfSize, yOffset, cz));
+                                                            DirectX::XMMatrixTranslation(cx - halfSize, yOffset, cz));
                         m_wallTransforms.push_back(wall);
                     }
                     if (!IsWallL(y, x + 1))
                     {
                         DirectX::XMFLOAT4X4 wall;
-                        DirectX::XMStoreFloat4x4(&wall, DirectX::XMMatrixRotationY(DirectX::XMConvertToRadians(-90.0f)) *
-                                                   DirectX::XMMatrixTranslation(cx + halfSize, yOffset, cz));
+                        DirectX::XMStoreFloat4x4(&wall,
+                                                 DirectX::XMMatrixRotationY(DirectX::XMConvertToRadians(-90.0f)) *
+                                                     DirectX::XMMatrixTranslation(cx + halfSize, yOffset, cz));
                         m_wallTransforms.push_back(wall);
                     }
                 }
@@ -257,25 +324,29 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
     }
 
     m_dynamicObjects.clear();
+    m_cachedDynamicObjectCount = static_cast<size_t>(-1);
 
     // 自動生成が有効な場合のみ、扉や棚・アイテムを自動生成する
     if (enableProcedural)
     {
-        std::set<std::tuple<int, int, int>> occupiedCells;
+        const size_t totalCells = static_cast<size_t>(m_depth * m_height * m_width);
+        std::vector<uint8_t> occupiedCells(totalCells, 0);
 
         // 先に扉を生成し、位置を占有登録する
         GenerateDoors(context, occupiedCells);
         // その後、扉と被らないように棚とアイテムを生成する
         GenerateShelvesAndItems(context, occupiedCells);
     }
+
+    EnsureDynamicCaches();
 }
 
 /**
  * @brief 棚とアイテムの自動生成を行います。
  * @param context ゲーム全体の共有データ
- * @param occupiedCells 扉などですでに占有されているグリッド座標のセット（参照渡し）
+ * @param occupiedCells 扉などですでに占有されているグリッド座標の配列（参照渡し）
  */
-void Stage::GenerateShelvesAndItems(GameContext& context, std::set<std::tuple<int, int, int>>& occupiedCells)
+void Stage::GenerateShelvesAndItems(GameContext& context, std::vector<uint8_t>& occupiedCells)
 {
     struct Candidate
     {
@@ -285,6 +356,10 @@ void Stage::GenerateShelvesAndItems(GameContext& context, std::set<std::tuple<in
     };
     std::vector<Candidate> candidates;
 
+    const int floorStride = m_height * m_width;
+    auto cellIndex = [floorStride, width = m_width](int f, int x, int y) -> size_t
+    { return static_cast<size_t>(f * floorStride + y * width + x); };
+
     // 棚を配置できる候補地を走査してリストアップ
     for (int f = 0; f < m_depth; ++f)
     {
@@ -293,7 +368,7 @@ void Stage::GenerateShelvesAndItems(GameContext& context, std::set<std::tuple<in
             for (int x = 1; x < m_width - 1; ++x)
             {
                 // すでに扉などで占有されている場所は除外
-                if (occupiedCells.find({f, x, y}) != occupiedCells.end())
+                if (occupiedCells[cellIndex(f, x, y)] != 0)
                     continue;
 
                 int tile = m_grid3D[f][y][x];
@@ -328,12 +403,13 @@ void Stage::GenerateShelvesAndItems(GameContext& context, std::set<std::tuple<in
         if (candidates.empty())
             break;
 
-        int randomIndex = rand() % candidates.size();
+        size_t randomIndex = static_cast<size_t>(rand()) % candidates.size();
         Candidate chosen = candidates[randomIndex];
-        candidates.erase(candidates.begin() + randomIndex);
+        candidates[randomIndex] = candidates.back();
+        candidates.pop_back();
 
         // 配置した場所を占有リストに追加
-        occupiedCells.insert({chosen.floor, chosen.gridX, chosen.gridY});
+        occupiedCells[cellIndex(chosen.floor, chosen.gridX, chosen.gridY)] = 1;
 
         DirectX::XMFLOAT3 pos = GridToWorld(chosen.gridX, chosen.gridY);
         pos.y = FLOOR_HEIGHT + (chosen.floor * FLOOR_SPACING);
@@ -343,29 +419,18 @@ void Stage::GenerateShelvesAndItems(GameContext& context, std::set<std::tuple<in
         if (auto prefab = PrefabManager::GetInstance().Instantiate(context, "Shelf",
                                                                    DirectX::SimpleMath::Vector3(pos.x, pos.y, pos.z)))
         {
-            prefab->SetRotation(DirectX::SimpleMath::Vector3(0.0f, DirectX::XMConvertToRadians(chosen.rotationY), 0.0f));
+            prefab->SetRotation(
+                DirectX::SimpleMath::Vector3(0.0f, DirectX::XMConvertToRadians(chosen.rotationY), 0.0f));
             m_dynamicObjects.push_back(std::move(prefab));
         }
 
-        // 確率で棚の上にアイテムを配置する
+        // 確率で棚の上にアイテムを配置する（ItemGeneratorのリストから自動抽選）
         if (rand() % 100 < ITEM_SPAWN_CHANCE)
         {
-            std::vector<SpawnItemType> spawnList = {SpawnItemType::GoldenBar, SpawnItemType::UtahTeapot,
-                                                    SpawnItemType::Fuse};
-            SpawnItemType chosenItem = spawnList[rand() % spawnList.size()];
-
             DirectX::SimpleMath::Vector3 itemPos(pos.x, pos.y + ITEM_Y_OFFSET, pos.z);
             DirectX::SimpleMath::Vector3 itemRot(0.0f, DirectX::XMConvertToRadians(chosen.rotationY + 90.0f), 0.0f);
 
-            std::unique_ptr<GameObject> prefab = nullptr;
-            if (chosenItem == SpawnItemType::GoldenBar)
-                prefab = ItemGenerator::CreateGoldenBar(context, itemPos);
-            else if (chosenItem == SpawnItemType::UtahTeapot)
-                prefab = ItemGenerator::CreateTeapot(context, itemPos);
-            else if (chosenItem == SpawnItemType::Fuse)
-                prefab = ItemGenerator::CreateFuse(context, itemPos);
-
-            if (prefab)
+            if (auto prefab = ItemGenerator::CreateRandomItem(context, itemPos))
             {
                 prefab->SetRotation(itemRot);
                 tempItems.push_back(std::move(prefab));
@@ -381,11 +446,11 @@ void Stage::GenerateShelvesAndItems(GameContext& context, std::set<std::tuple<in
 
 /**
  * @brief マップ内の通路を検知し、扉を配置する
- * 
+ *
  * @param context ゲーム全体の共有データ
- * @param occupiedCells 占有されているグリッド座標のセット
+ * @param occupiedCells 占有されているグリッド座標の配列
  */
-void Stage::GenerateDoors(GameContext& context, std::set<std::tuple<int, int, int>>& occupiedCells)
+void Stage::GenerateDoors(GameContext& context, std::vector<uint8_t>& occupiedCells)
 {
     struct DoorCandidate
     {
@@ -395,6 +460,10 @@ void Stage::GenerateDoors(GameContext& context, std::set<std::tuple<int, int, in
     };
     std::vector<DoorCandidate> candidates;
 
+    const int floorStride = m_height * m_width;
+    auto cellIndex = [floorStride, width = m_width](int f, int x, int y) -> size_t
+    { return static_cast<size_t>(f * floorStride + y * width + x); };
+
     // 通路を探し出す
     for (int f = 0; f < m_depth; ++f)
     {
@@ -403,7 +472,7 @@ void Stage::GenerateDoors(GameContext& context, std::set<std::tuple<int, int, in
             for (int x = 1; x < m_width - 1; ++x)
             {
                 // すでに棚などで占有されている場所は除外
-                if (occupiedCells.find({f, x, y}) != occupiedCells.end())
+                if (occupiedCells[cellIndex(f, x, y)] != 0)
                     continue;
 
                 int tile = m_grid3D[f][y][x];
@@ -447,19 +516,21 @@ void Stage::GenerateDoors(GameContext& context, std::set<std::tuple<int, int, in
         if (candidates.empty())
             break;
 
-        int randomIndex = rand() % candidates.size();
+        size_t randomIndex = static_cast<size_t>(rand()) % candidates.size();
         DoorCandidate chosen = candidates[randomIndex];
-        candidates.erase(candidates.begin() + randomIndex);
+        candidates[randomIndex] = candidates.back();
+        candidates.pop_back();
 
         // 配置した場所を占有リストに追加
-        occupiedCells.insert({chosen.floor, chosen.gridX, chosen.gridY});
+        occupiedCells[cellIndex(chosen.floor, chosen.gridX, chosen.gridY)] = 1;
 
         DirectX::XMFLOAT3 pos = GridToWorld(chosen.gridX, chosen.gridY);
         pos.y = FLOOR_HEIGHT + (chosen.floor * FLOOR_SPACING);
 
         if (auto prefab = PrefabManager::GetInstance().Instantiate(context, "DoorOut", pos))
         {
-            prefab->SetRotation(DirectX::SimpleMath::Vector3(0.0f, DirectX::XMConvertToRadians(chosen.rotationY), 0.0f));
+            prefab->SetRotation(
+                DirectX::SimpleMath::Vector3(0.0f, DirectX::XMConvertToRadians(chosen.rotationY), 0.0f));
             if (auto* doorComp = prefab->GetComponent<DoorComponent>())
             {
                 bool randomOpen = (rand() % 2 == 0);
@@ -475,7 +546,7 @@ void Stage::GenerateDoors(GameContext& context, std::set<std::tuple<int, int, in
 
 /**
  * @brief 壁のモデルを描画する
- * 
+ *
  * @param gameContext ゲーム全体の共有データ
  * @param torchPos 光源のワールド座標
  * @param torchColor 光源のカラー
@@ -488,17 +559,20 @@ void Stage::RenderWalls(GameContext& gameContext, const DirectX::XMFLOAT3& torch
                         const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
                         DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
 {
-    int playerFloor = GetFloorIndex(cameraPos.y);
+    DirectX::XMFLOAT4X4 viewF;
+    DirectX::XMStoreFloat4x4(&viewF, view);
+    const float maxFloorDiffY = ACTIVE_FLOOR_RANGE * FLOOR_SPACING + 0.5f;
+
     for (const auto& transform : m_wallTransforms)
     {
         // 階層・距離・カメラ背面判定によるカリング
-        if (std::abs(GetFloorIndex(transform._42) - playerFloor) > ACTIVE_FLOOR_RANGE)
+        if (std::abs(transform._42 - cameraPos.y) > maxFloorDiffY)
             continue;
         float dx = transform._41 - cameraPos.x, dz = transform._43 - cameraPos.z;
         if (dx * dx + dz * dz > CULL_DISTANCE_SQ)
             continue;
-        DirectX::XMVECTOR posVec = DirectX::XMVectorSet(transform._41, transform._42, transform._43, 1.0f);
-        if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < CULL_Z_OFFSET)
+        if (ComputeViewZ(transform._41, transform._42, transform._43, viewF._13, viewF._23, viewF._33, viewF._43) <
+            CULL_Z_OFFSET)
             continue;
 
         m_wallResource->Render(gameContext, torchPos, torchColor, torchRange, cameraPos, view, proj,
@@ -513,29 +587,32 @@ void Stage::RenderFloors(Floor* floor, GameContext& gameContext, const DirectX::
                          const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
                          DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
 {
-    int playerFloor = GetFloorIndex(cameraPos.y);
+    DirectX::XMFLOAT4X4 viewF;
+    DirectX::XMStoreFloat4x4(&viewF, view);
+    const float maxFloorDiffY = ACTIVE_FLOOR_RANGE * FLOOR_SPACING + 0.5f;
+
     for (const auto& transform : m_floorTransforms)
     {
-        if (std::abs(GetFloorIndex(transform._42) - playerFloor) > ACTIVE_FLOOR_RANGE)
+        if (std::abs(transform._42 - cameraPos.y) > maxFloorDiffY)
             continue;
         float dx = transform._41 - cameraPos.x, dz = transform._43 - cameraPos.z;
         if (dx * dx + dz * dz > CULL_DISTANCE_SQ)
             continue;
-        DirectX::XMVECTOR posVec = DirectX::XMVectorSet(transform._41, transform._42, transform._43, 1.0f);
-        if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < CULL_Z_OFFSET)
+        if (ComputeViewZ(transform._41, transform._42, transform._43, viewF._13, viewF._23, viewF._33, viewF._43) <
+            CULL_Z_OFFSET)
             continue;
 
         floor->Render(gameContext, torchPos, torchColor, torchRange, cameraPos, view, proj, XMLoadFloat4x4(&transform));
     }
     for (const auto& transform : m_stairTransforms)
     {
-        if (std::abs(GetFloorIndex(transform._42) - playerFloor) > ACTIVE_FLOOR_RANGE)
+        if (std::abs(transform._42 - cameraPos.y) > maxFloorDiffY)
             continue;
         float dx = transform._41 - cameraPos.x, dz = transform._43 - cameraPos.z;
         if (dx * dx + dz * dz > CULL_DISTANCE_SQ)
             continue;
-        DirectX::XMVECTOR posVec = DirectX::XMVectorSet(transform._41, transform._42, transform._43, 1.0f);
-        if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < CULL_Z_OFFSET)
+        if (ComputeViewZ(transform._41, transform._42, transform._43, viewF._13, viewF._23, viewF._33, viewF._43) <
+            CULL_Z_OFFSET)
             continue;
 
         floor->Render(gameContext, torchPos, torchColor, torchRange, cameraPos, view, proj, XMLoadFloat4x4(&transform));
@@ -549,16 +626,20 @@ void Stage::RenderCeilings(Floor* ceiling, GameContext& gameContext, const Direc
                            const DirectX::XMFLOAT3& torchColor, float torchRange, const DirectX::XMFLOAT3& cameraPos,
                            DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj)
 {
-    int playerFloor = GetFloorIndex(cameraPos.y);
+    DirectX::XMFLOAT4X4 viewF;
+    DirectX::XMStoreFloat4x4(&viewF, view);
+    const float maxFloorDiffY = ACTIVE_FLOOR_RANGE * FLOOR_SPACING + 0.5f;
+    const float ceilingShiftY = -CEILING_HEIGHT + FLOOR_HEIGHT;
+
     for (const auto& transform : m_ceilingTransforms)
     {
-        if (std::abs(GetFloorIndex(transform._42 - CEILING_HEIGHT + FLOOR_HEIGHT) - playerFloor) > ACTIVE_FLOOR_RANGE)
+        if (std::abs((transform._42 + ceilingShiftY) - cameraPos.y) > maxFloorDiffY)
             continue;
         float dx = transform._41 - cameraPos.x, dz = transform._43 - cameraPos.z;
         if (dx * dx + dz * dz > CULL_DISTANCE_SQ)
             continue;
-        DirectX::XMVECTOR posVec = DirectX::XMVectorSet(transform._41, transform._42, transform._43, 1.0f);
-        if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < CULL_Z_OFFSET)
+        if (ComputeViewZ(transform._41, transform._42, transform._43, viewF._13, viewF._23, viewF._33, viewF._43) <
+            CULL_Z_OFFSET)
             continue;
 
         ceiling->Render(gameContext, torchPos, torchColor, torchRange, cameraPos, view, proj,
@@ -569,11 +650,14 @@ void Stage::RenderCeilings(Floor* ceiling, GameContext& gameContext, const Direc
 /**
  * @brief ステージ上のオブジェクトを描画する
  */
-void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& /*torchPos*/, const DirectX::XMFLOAT3& /*torchColor*/,
-                          float /*torchRange*/, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
-                          DirectX::CXMMATRIX proj, bool showHitboxes)
+void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& /*torchPos*/,
+                          const DirectX::XMFLOAT3& /*torchColor*/, float /*torchRange*/,
+                          const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
+                          bool showHitboxes)
 {
     int playerFloor = GetFloorIndex(cameraPos.y);
+    DirectX::XMFLOAT4X4 viewF;
+    DirectX::XMStoreFloat4x4(&viewF, view);
 
     for (auto& obj : m_dynamicObjects)
     {
@@ -583,8 +667,7 @@ void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& /*torch
         float dx = pos.x - cameraPos.x, dz = pos.z - cameraPos.z;
         if (dx * dx + dz * dz > CULL_DISTANCE_SQ)
             continue;
-        DirectX::XMVECTOR posVec = DirectX::XMVectorSet(pos.x, pos.y, pos.z, 1.0f);
-        if (DirectX::XMVectorGetZ(DirectX::XMVector4Transform(posVec, view)) < OBJ_CULL_Z_OFFSET)
+        if (ComputeViewZ(pos.x, pos.y, pos.z, viewF._13, viewF._23, viewF._33, viewF._43) < OBJ_CULL_Z_OFFSET)
             continue;
 
         obj->Render(context, cameraPos, view, proj, showHitboxes);
@@ -598,9 +681,9 @@ void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& /*torch
 
 /**
  * @brief プレイヤーや敵が壁または棚と衝突しているかを判定する
- * 
+ *
  * @param playerSphere 衝突判定を行う球体
- * 
+ *
  * @return 衝突している場合は true を返す
  */
 bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) const
@@ -626,39 +709,30 @@ bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) cons
         }
     }
 
-    // 動的オブジェクトとの判定
-    for (const auto& obj : m_dynamicObjects)
+    // 動的オブジェクトとの判定（キャッシュ済みコライダーを使用）
+    EnsureDynamicCaches();
+    for (const auto& entry : m_cachedDynamicColliders)
     {
-        // 扉に関する特別処理
-        if (auto* doorComp = obj->GetComponent<DoorComponent>())
+        // 開いている扉は通り抜け可能
+        if (entry.doorComp && entry.doorComp->IsOpen())
+            continue;
+
+        if (!entry.boxCol || !entry.boxCol->enabled)
+            continue;
+
+        DirectX::BoundingOrientedBox obb =
+            entry.boxCol->GetWorldOBB(entry.owner->GetPosition(), entry.owner->GetRotation());
+        if (obb.Intersects(playerSphere))
         {
-            if (doorComp->IsOpen())
-            {
+            float wallTopY = obb.Center.y + obb.Extents.y;
+            float wallBottomY = obb.Center.y - obb.Extents.y;
+
+            if (wallTopY <= footY + COLLISION_FOOT_MARGIN)
                 continue;
-            }
-        }
+            if (wallBottomY >= headY + COLLISION_HEAD_MARGIN)
+                continue;
 
-        for (const auto& comp : obj->GetAllComponents())
-        {
-            if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
-            {
-                if (boxCol->enabled)
-                {
-                    DirectX::BoundingOrientedBox obb = boxCol->GetWorldOBB(obj->GetPosition(), obj->GetRotation());
-                    if (obb.Intersects(playerSphere))
-                    {
-                        float wallTopY = obb.Center.y + obb.Extents.y;
-                        float wallBottomY = obb.Center.y - obb.Extents.y;
-
-                        if (wallTopY <= footY + COLLISION_FOOT_MARGIN)
-                            continue;
-                        if (wallBottomY >= headY + COLLISION_HEAD_MARGIN)
-                            continue;
-
-                        return true;
-                    }
-                }
-            }
+            return true;
         }
     }
 
@@ -672,10 +746,10 @@ bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) cons
 
 /**
  * @brief プレイヤーや敵が床、または階段のスロープと衝突しているかを判定する
- * 
+ *
  * @param playerSphere 衝突判定を行う球体
  * @param[out] outGroundY 衝突した床のY座標が格納されます
- * 
+ *
  * @return 床や階段と衝突している場合は true を返す
  */
 bool Stage::CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, float& outGroundY) const
@@ -696,28 +770,24 @@ bool Stage::CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, flo
     }
 
     // 動的オブジェクトの上面に乗れるかの判定
-    for (const auto& obj : m_dynamicObjects)
+    EnsureDynamicCaches();
+    for (const auto& entry : m_cachedDynamicColliders)
     {
-        for (const auto& comp : obj->GetAllComponents())
+        if (!entry.boxCol || !entry.boxCol->enabled)
+            continue;
+
+        DirectX::BoundingOrientedBox obb =
+            entry.boxCol->GetWorldOBB(entry.owner->GetPosition(), entry.owner->GetRotation());
+        if (obb.Intersects(playerSphere))
         {
-            if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
+            float topY = obb.Center.y + obb.Extents.y;
+            // 球の中心より下に上面があれば足場として扱う
+            if (topY <= playerSphere.Center.y + 0.1f)
             {
-                if (boxCol->enabled)
+                if (topY > maxY)
                 {
-                    DirectX::BoundingOrientedBox obb = boxCol->GetWorldOBB(obj->GetPosition(), obj->GetRotation());
-                    if (obb.Intersects(playerSphere))
-                    {
-                        float topY = obb.Center.y + obb.Extents.y;
-                        // 球の中心より下に上面があれば足場として扱う
-                        if (topY <= playerSphere.Center.y + 0.1f)
-                        {
-                            if (topY > maxY)
-                            {
-                                maxY = topY;
-                                hit = true;
-                            }
-                        }
-                    }
+                    maxY = topY;
+                    hit = true;
                 }
             }
         }
@@ -791,21 +861,23 @@ bool Stage::CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, flo
 
 /**
  * @brief 指定した2点間の線分が壁に遮られているか判定する
- * 
+ *
  * @param start レイの始点
  * @param end レイの終点
- * 
+ *
  * @return 間に壁が存在する場合は true を返す
  */
 bool Stage::RayCastWall(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3& end) const
 {
     DirectX::XMVECTOR vStart = DirectX::XMLoadFloat3(&start);
     DirectX::XMVECTOR vDir = DirectX::XMVectorSubtract(DirectX::XMLoadFloat3(&end), vStart);
-    float length = DirectX::XMVectorGetX(DirectX::XMVector3Length(vDir));
+    float lengthSq = DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(vDir));
 
-    if (length <= 0.0001f)
+    if (lengthSq <= 1e-8f)
         return false;
-    DirectX::XMVECTOR vDirNorm = DirectX::XMVectorDivide(vDir, DirectX::XMVectorReplicate(length));
+
+    float length = std::sqrt(lengthSq);
+    DirectX::XMVECTOR vDirNorm = DirectX::XMVectorScale(vDir, 1.0f / length);
 
     for (const auto& box : m_wallColliders)
     {
@@ -814,21 +886,17 @@ bool Stage::RayCastWall(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3&
             return true;
     }
 
-    for (const auto& obj : m_dynamicObjects)
+    EnsureDynamicCaches();
+    for (const auto& entry : m_cachedDynamicColliders)
     {
-        for (const auto& comp : obj->GetAllComponents())
-        {
-            if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
-            {
-                if (boxCol->enabled)
-                {
-                    DirectX::BoundingOrientedBox obb = boxCol->GetWorldOBB(obj->GetPosition(), obj->GetRotation());
-                    float dist = 0.0f;
-                    if (obb.Intersects(vStart, vDirNorm, dist) && dist < length)
-                        return true;
-                }
-            }
-        }
+        if (!entry.boxCol || !entry.boxCol->enabled)
+            continue;
+
+        DirectX::BoundingOrientedBox obb =
+            entry.boxCol->GetWorldOBB(entry.owner->GetPosition(), entry.owner->GetRotation());
+        float dist = 0.0f;
+        if (obb.Intersects(vStart, vDirNorm, dist) && dist < length)
+            return true;
     }
 
     if (m_elevator && m_elevator->RayCast(start, end))
@@ -839,9 +907,9 @@ bool Stage::RayCastWall(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3&
 
 /**
  * @brief ワールド空間のY座標から、現在いる階層のインデックスを取得する
- * 
+ *
  * @param worldY ワールド空間のY座標
- * 
+ *
  * @return 階層のインデックス
  */
 int Stage::GetFloorIndex(float worldY) const
@@ -856,11 +924,11 @@ int Stage::GetFloorIndex(float worldY) const
 
 /**
  * @brief 指定した階層・グリッド座標のタイル情報を取得する
- * 
+ *
  * @param floorIdx 階層インデックス
  * @param x グリッドのX座標
  * @param y グリッドのY座標
- * 
+ *
  * @return タイルの種類を表すID。範囲外の場合は -1 を返す
  */
 int Stage::GetTile(int floorIdx, int x, int y) const
@@ -872,11 +940,11 @@ int Stage::GetTile(int floorIdx, int x, int y) const
 
 /**
  * @brief 敵のAI経路探索用に、指定したグリッドが壁かどうかを判定する
- * 
+ *
  * @param floorIdx 階層インデックス
  * @param x グリッドのX座標
  * @param y グリッドのY座標
- * 
+ *
  * @return 壁、またはマップ範囲外の場合は true を返す
  */
 bool Stage::IsWallForEnemy(int floorIdx, int x, int y) const
@@ -885,25 +953,13 @@ bool Stage::IsWallForEnemy(int floorIdx, int x, int y) const
     if (tile == TILE_WALL || tile == TILE_EXIT || tile == -1)
         return true;
 
-    DirectX::XMFLOAT3 tileWorldPos = GridToWorld(x, y);
-    float targetY = FLOOR_HEIGHT + (floorIdx * FLOOR_SPACING);
-
-    // 閉まっているドアのマスは敵にとっても壁として扱う
-    for (const auto& obj : m_dynamicObjects)
+    // 閉まっているドアのマスは敵にとっても壁として扱う（キャッシュ済みドア情報を使用）
+    EnsureDynamicCaches();
+    for (const auto& door : m_cachedDynamicDoors)
     {
-        if (auto* doorComp = obj->GetComponent<DoorComponent>())
+        if (door.floor == floorIdx && door.gridX == x && door.gridY == y && !door.doorComp->IsOpen())
         {
-            if (!doorComp->IsOpen())
-            {
-                DirectX::XMFLOAT3 doorPos = obj->GetPosition();
-                if (std::abs(doorPos.y - targetY) < 1.0f)
-                {
-                    int doorGridX, doorGridY;
-                    WorldToGrid(doorPos, doorGridX, doorGridY);
-                    if (doorGridX == x && doorGridY == y)
-                        return true;
-                }
-            }
+            return true;
         }
     }
     return false;
@@ -911,7 +967,7 @@ bool Stage::IsWallForEnemy(int floorIdx, int x, int y) const
 
 /**
  * @brief ワールド座標から、対応するマスのグリッド座標へ変換する
- * 
+ *
  * @param worldPos 変換元のワールド座標
  * @param[out] gridX 変換後のグリッドX座標
  * @param[out] gridY 変換後のグリッドY座標
@@ -924,10 +980,10 @@ void Stage::WorldToGrid(const DirectX::XMFLOAT3& worldPos, int& gridX, int& grid
 
 /**
  * @brief グリッド座標から、ワールド空間の基準座標へ変換する
- * 
+ *
  * @param gridX グリッドのX座標
  * @param gridY グリッドのY座標
- * 
+ *
  * @return 対応するワールド座標
  */
 DirectX::XMFLOAT3 Stage::GridToWorld(int gridX, int gridY) const

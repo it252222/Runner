@@ -3,7 +3,8 @@
 #include <wrl/client.h>
 #include <SimpleMath.h>
 #include <SpriteBatch.h>
-#include <deque>
+#include <array>
+#include <cstddef>
 
 // 敵との距離に応じて変化する心電図風UI
 class HeartbeatUI
@@ -16,11 +17,8 @@ public:
 private:
     void CreateBlankTexture(ID3D11Device* device);
     void DrawLine(DirectX::SpriteBatch* spriteBatch, DirectX::SimpleMath::Vector2 start,
-                  DirectX::SimpleMath::Vector2 end, DirectX::SimpleMath::Color color, float thickness);
-    float GetWaveValue(float phase);
-
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_blankTexture;
-    std::deque<float> m_waveHistory; // 波形履歴
+                  DirectX::SimpleMath::Color color, DirectX::SimpleMath::Vector2 end, float thickness) const;
+    float GetWaveValue(float phase) const;
 
     // 定数パラメータ
     static constexpr int MAX_POINTS = 150;   // 画面に表示する波の解像度
@@ -35,6 +33,10 @@ private:
     static constexpr float UI_MARGIN_X = 50.0f;   // 画面右端からのマージン
     static constexpr float UI_MARGIN_Y = 50.0f;   // 画面下端からのマージン
     static constexpr float LINE_THICKNESS = 3.0f; // 波形線の太さ
+
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_blankTexture;
+    std::array<float, MAX_POINTS> m_waveHistory{}; // 波形履歴（リングバッファ）
+    size_t m_headIndex = 0;                        // リングバッファの最古要素インデックス
 
     // 内部タイマーと状態
     float m_scrollTimer = 0.0f;

@@ -189,6 +189,9 @@
     <ClInclude Include="Animation.h" />
     <ClInclude Include="AudioManager.h" />
     <ClInclude Include="DirectXTK_Utilities\DebugDraw.h" />
+    <ClInclude Include="Engine\EditorBridge.h" />
+    <ClInclude Include="Engine\HudRenderer.h" />
+    <ClInclude Include="Engine\SaveSystem.h" />
     <ClInclude Include="InputManager.h" />
     <ClInclude Include="GreedyEscape.h" />
     <ClInclude Include="GameContext.h" />
@@ -231,7 +234,6 @@
     <ClInclude Include="Scene\GameScene\Game\System\ItemGenerator.h" />
     <ClInclude Include="Scene\GameScene\Game\System\LightManager.h" />
     <ClInclude Include="Scene\GameScene\Game\UI\HeartbeatUI.h" />
-    <ClInclude Include="Scene\GameScene\Game\UI\HudRenderer.h" />
     <ClInclude Include="Scene\GameScene\Game\UI\InteractUI.h" />
     <ClInclude Include="Scene\GameScene\Game\UI\MinimapUI.h" />
     <ClInclude Include="Scene\GameScene\Game\UI\StaminaUI.h" />
@@ -257,6 +259,8 @@
     </ClCompile>
     <ClCompile Include="AudioManager.cpp" />
     <ClCompile Include="DirectXTK_Utilities\DebugDraw.cpp" />
+    <ClCompile Include="Engine\HudRenderer.cpp" />
+    <ClCompile Include="Engine\SaveSystem.cpp" />
     <ClCompile Include="InputManager.cpp" />
     <ClCompile Include="GreedyEscape.cpp" />
     <ClCompile Include="ImaseLib\DebugCamera.cpp" />

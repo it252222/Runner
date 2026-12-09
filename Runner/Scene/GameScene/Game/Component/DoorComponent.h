@@ -1,7 +1,6 @@
 ﻿#pragma once
 #include "../GameEngine/Engine/Component/IComponent.h"
 #include "../GameEngine/Engine/Component/GameObject.h"
-#include "../GameEngine/Engine/Component/SphereColliderComponent.h"
 #include "../GameEngine/Engine/Component/BoxColliderComponent.h"
 #include "../GameEngine/Engine/System/ResourceManager.h"
 #include "../Player/Player.h"
@@ -90,9 +89,10 @@ public:
         {
             StoreInitialBoxOffsets(owner);
             m_isInitialized = true;
+            UpdateBoxColliderOffsets(owner);
         }
 
-        // 開閉アニメーションの線形補間
+        // 開閉アニメーションの線形補間（変化したフレームのみコライダーを更新）
         float targetLerp = m_hasFuse ? 1.0f : 0.0f;
         if (m_openLerp != targetLerp)
         {
@@ -101,27 +101,8 @@ public:
                 m_openLerp = std::min(m_openLerp + speed, targetLerp);
             else
                 m_openLerp = std::max(m_openLerp - speed, targetLerp);
-        }
 
-        // コライダーの追従処理
-        if (m_isInitialized)
-        {
-            auto currentLocalOffset = doorOpenOffset * m_openLerp;
-
-            int boxIdx = 0;
-            // フラグがONになっている BoxCollider だけをドアと一緒に相対移動させる
-            for (auto& comp : owner->GetAllComponents())
-            {
-                if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
-                {
-                    if (boxCol->moveWithDoor && boxIdx < m_initialBoxOffsets.size())
-                    {
-                        // ローカルの初期オフセットに、アニメーションによるスライド量を足す
-                        boxCol->offset = m_initialBoxOffsets[boxIdx] + currentLocalOffset;
-                        boxIdx++;
-                    }
-                }
-            }
+            UpdateBoxColliderOffsets(owner);
         }
     }
 
@@ -131,8 +112,8 @@ public:
         if (!owner)
             return DirectX::SimpleMath::Vector3::Zero;
 
-        auto basePos = owner->GetPosition();
-        auto rot = owner->GetRotation();
+        const auto& basePos = owner->GetPosition();
+        const auto& rot = owner->GetRotation();
 
         auto scaleMat = DirectX::SimpleMath::Matrix::CreateScale(scale);
         auto offsetMat = DirectX::SimpleMath::Matrix::CreateTranslation(fuseOffset);
@@ -165,13 +146,8 @@ public:
         else
         {
             // インベントリから Fuse を探して消費する
-            auto& items = player->GetInventory().GetItems();
-            auto it = std::find_if(items.begin(), items.end(),
-                                   [](const std::shared_ptr<Item>& item) { return item->GetName() == "Fuse"; });
-
-            if (it != items.end())
+            if (player->GetInventory().RemoveItemByName("Fuse"))
             {
-                player->GetInventory().RemoveItemByName("Fuse");
                 m_hasFuse = true;
 
                 try
@@ -185,21 +161,22 @@ public:
         }
     }
 
-void Render(GameContext& context, const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX view,
+    void Render(GameContext& context, const DirectX::XMFLOAT3& /*cameraPos*/, DirectX::CXMMATRIX view,
                 DirectX::CXMMATRIX proj, GameObject* owner, bool /*showHitboxes*/) override
     {
         if (!m_isLoaded)
             LoadModels(context);
-        if (!owner)
+        if (!owner || (!m_doorModel && !(m_hasFuse && m_fuseModel)))
             return;
 
         auto deviceContext = context.deviceResources.GetD3DDeviceContext();
-        auto basePos = owner->GetPosition();
-        auto rot = owner->GetRotation();
+        const auto& basePos = owner->GetPosition();
+        const auto& rot = owner->GetRotation();
 
         auto scaleMat = DirectX::SimpleMath::Matrix::CreateScale(scale);
         auto rotMat = DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(rot.y, rot.x, rot.z);
         auto transMat = DirectX::SimpleMath::Matrix::CreateTranslation(basePos);
+        auto baseWorld = scaleMat * rotMat * transMat;
 
         auto drawSetup = [&]() { deviceContext->RSSetState(context.commonStates.CullNone()); };
 
@@ -217,6 +194,7 @@ void Render(GameContext& context, const DirectX::XMFLOAT3& /*cameraPos*/, Direct
             auto fuseWorld = scaleMat * offsetMat * rotMat * transMat;
             m_fuseModel->Draw(deviceContext, context.commonStates, fuseWorld, view, proj, false, drawSetup);
         }
+        (void)baseWorld;
     }
 
     nlohmann::json SaveToJson() const override
@@ -233,22 +211,22 @@ void Render(GameContext& context, const DirectX::XMFLOAT3& /*cameraPos*/, Direct
 
     void LoadFromJson(const nlohmann::json& j) override
     {
-        if (j.contains("scale"))
+        if (j.contains("scale") && j["scale"].is_array() && j["scale"].size() == 3)
             scale = DirectX::XMFLOAT3(j["scale"][0], j["scale"][1], j["scale"][2]);
-        if (j.contains("fuseOffset"))
+        if (j.contains("fuseOffset") && j["fuseOffset"].is_array() && j["fuseOffset"].size() == 3)
             fuseOffset = DirectX::XMFLOAT3(j["fuseOffset"][0], j["fuseOffset"][1], j["fuseOffset"][2]);
-        if (j.contains("doorOpenOffset"))
+        if (j.contains("doorOpenOffset") && j["doorOpenOffset"].is_array() && j["doorOpenOffset"].size() == 3)
             doorOpenOffset = DirectX::XMFLOAT3(j["doorOpenOffset"][0], j["doorOpenOffset"][1], j["doorOpenOffset"][2]);
 
-        if (j.contains("doorPrefab"))
+        if (j.contains("doorPrefab") && j["doorPrefab"].is_string())
         {
             std::string p = j["doorPrefab"];
-            strcpy_s(m_doorPrefabName, p.c_str());
+            strncpy_s(m_doorPrefabName, sizeof(m_doorPrefabName), p.c_str(), _TRUNCATE);
         }
-        if (j.contains("fusePrefab"))
+        if (j.contains("fusePrefab") && j["fusePrefab"].is_string())
         {
             std::string p = j["fusePrefab"];
-            strcpy_s(m_fusePrefabName, p.c_str());
+            strncpy_s(m_fusePrefabName, sizeof(m_fusePrefabName), p.c_str(), _TRUNCATE);
         }
     }
 
@@ -278,7 +256,28 @@ private:
         }
     }
 
-    std::string ExtractModelPathFromPrefab(const std::string& prefabName)
+    // コライダーの追従処理
+    void UpdateBoxColliderOffsets(GameObject* owner)
+    {
+        auto currentLocalOffset = doorOpenOffset * m_openLerp;
+
+        size_t boxIdx = 0;
+        // フラグがONになっている BoxCollider だけをドアと一緒に相対移動させる
+        for (auto& comp : owner->GetAllComponents())
+        {
+            if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
+            {
+                if (boxCol->moveWithDoor && boxIdx < m_initialBoxOffsets.size())
+                {
+                    // ローカルの初期オフセットに、アニメーションによるスライド量を足す
+                    boxCol->offset = m_initialBoxOffsets[boxIdx] + currentLocalOffset;
+                    boxIdx++;
+                }
+            }
+        }
+    }
+
+    std::string ExtractModelPathFromPrefab(const std::string& prefabName) const
     {
         if (prefabName.empty())
             return "";
@@ -296,7 +295,7 @@ private:
                 try
                 {
                     file >> j;
-                    if (j.contains("components"))
+                    if (j.contains("components") && j["components"].is_array())
                     {
                         for (const auto& comp : j["components"])
                         {
@@ -307,7 +306,7 @@ private:
                                     if (it.value().is_string())
                                     {
                                         std::string val = it.value();
-                                        if (val.length() >= 4 && val.substr(val.length() - 4) == ".cmo")
+                                        if (val.size() >= 4 && val.compare(val.size() - 4, 4, ".cmo") == 0)
                                             return val;
                                     }
                                 }
@@ -337,18 +336,18 @@ private:
         std::string doorPath = ExtractModelPathFromPrefab(m_doorPrefabName);
         if (!doorPath.empty())
         {
-            size_t outSize;
+            size_t outSize = 0;
             wchar_t wPath[PREFAB_NAME_MAX_LEN];
-            mbstowcs_s(&outSize, wPath, doorPath.c_str(), PREFAB_NAME_MAX_LEN);
+            mbstowcs_s(&outSize, wPath, PREFAB_NAME_MAX_LEN, doorPath.c_str(), _TRUNCATE);
             m_doorModel = rm.GetModelCMO(device, wPath, fx);
         }
 
         std::string fusePath = ExtractModelPathFromPrefab(m_fusePrefabName);
         if (!fusePath.empty())
         {
-            size_t outSize;
+            size_t outSize = 0;
             wchar_t wPath[PREFAB_NAME_MAX_LEN];
-            mbstowcs_s(&outSize, wPath, fusePath.c_str(), PREFAB_NAME_MAX_LEN);
+            mbstowcs_s(&outSize, wPath, PREFAB_NAME_MAX_LEN, fusePath.c_str(), _TRUNCATE);
             m_fuseModel = rm.GetModelCMO(device, wPath, fx);
         }
 

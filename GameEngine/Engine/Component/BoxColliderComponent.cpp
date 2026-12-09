@@ -72,7 +72,7 @@ void BoxColliderComponent::LoadFromJson(const nlohmann::json& j)
 {
     // フラグを読み込む
     enabled = j.value("enabled", true);
-    moveWithDoor = j.value("moveWithDoor", true);
+    moveWithDoor = j.value("moveWithDoor", false);
 
     // offsetが配列として保存されているかを安全にチェックして読み込む
     if (j.contains("offset") && j["offset"].is_array() && j["offset"].size() == 3)

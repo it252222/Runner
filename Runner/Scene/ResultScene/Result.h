@@ -22,8 +22,7 @@ public:
     }
 
 private:
-    void CreateBlankTexture(ID3D11Device* device);
-    std::wstring ToWString(const std::string& str);
+    static std::wstring ToWString(const std::string& str);
 
     // メンバ変数
     bool m_isActive = false;     // リザルト画面がアクティブかどうか
@@ -52,21 +51,18 @@ private:
     // DirectX関連リソース
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_blankTexture; // 背景用の白テクスチャ
     std::unique_ptr<DirectX::SpriteBatch> m_spriteBatch;             // 2Dスプライト描画用バッチ
-    std::unique_ptr<DirectX::CommonStates> m_states;                 // スプライト描画のステート管理
     std::unique_ptr<TextRenderer> m_textRenderer;                    // フォント描画用レンダラー
 
     // 定数パラメータ
-    static constexpr float START_DELAY = 2.0f;                  // 全て表示した後に売り始めるまでの待機時間
-    static constexpr float SELL_INTERVAL = 0.4f;                // 1つのアイテムが売却される間隔
-    static constexpr float BG_ALPHA = 0.85f;                    // 背景の黒の透明度
-    static constexpr float TITLE_POS_X = 50.0f;                 // 画面左上のタイトルの基準X座標
-    static constexpr float TITLE_POS_Y = 50.0f;                 // 画面左上のタイトルの基準Y座標
-    static constexpr float LIST_START_Y = 150.0f;               // レシート表示の開始Y座標
-    static constexpr float LIST_ROW_SPACING = 40.0f;            // リストの行ごとの間隔
-    static constexpr float ITEM_ROW_HEIGHT = 35.0f;             // アイテム行あたりの高さ
-    static constexpr float SCORE_BOTTOM_OFFSET = 100.0f;        // 画面下部からスコア表示までのオフセット
-    static constexpr float SCORE_LABEL_OFFSET_Y = 30.0f;        // スコアラベルのY方向オフセット
-    static constexpr float RIGHT_MARGIN = 50.0f;                // 画面右端からのマージン
-    static constexpr int WHITE_TEXTURE_DIM = 1;                 // テクスチャの解像度
-    static constexpr uint32_t WHITE_TEXTURE_COLOR = 0xFFFFFFFF; // テクスチャの色データ
+    static constexpr float START_DELAY = 2.0f;           // 全て表示した後に売り始めるまでの待機時間
+    static constexpr float SELL_INTERVAL = 0.4f;         // 1つのアイテムが売却される間隔
+    static constexpr float BG_ALPHA = 0.85f;             // 背景の黒の透明度
+    static constexpr float TITLE_POS_X = 50.0f;          // 画面左上のタイトルの基準X座標
+    static constexpr float TITLE_POS_Y = 50.0f;          // 画面左上のタイトルの基準Y座標
+    static constexpr float LIST_START_Y = 150.0f;        // レシート表示の開始Y座標
+    static constexpr float LIST_ROW_SPACING = 40.0f;     // リストの行ごとの間隔
+    static constexpr float ITEM_ROW_HEIGHT = 35.0f;      // アイテム行あたりの高さ
+    static constexpr float SCORE_BOTTOM_OFFSET = 100.0f; // 画面下部からスコア表示までのオフセット
+    static constexpr float SCORE_LABEL_OFFSET_Y = 30.0f; // スコアラベルのY方向オフセット
+    static constexpr float RIGHT_MARGIN = 50.0f;         // 画面右端からのマージン
 };

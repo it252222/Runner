@@ -1,15 +1,14 @@
 ﻿#include "pch.h"
 #include "Inventory.h"
 #include "InputManager.h"
-#include <Mouse.h>
+#include "../GameEngine/Engine/System/ResourceManager.h"
 #include <cmath>
+#include <utility>
+
 namespace
 {
     // リソース
     constexpr const wchar_t* FONT_PATH = L"Resources/font/Lubrifont_18.spritefont"; // UI用フォント
-
-    // UI矩形描画用の白テクスチャ
-    constexpr UINT WHITE_TEXTURE_SIZE = 1;            // 白テクスチャの縦横サイズ（ピクセル）
 
     // テキスト色
     const DirectX::SimpleMath::Color TEXT_COLOR_WHITE(1.f, 1.f, 1.f, 1.f);          // 通常の文字色
@@ -34,22 +33,8 @@ void Inventory::Initialize(GameContext& context)
 
     m_spriteBatch = std::make_unique<DirectX::SpriteBatch>(deviceContext);
 
-    // 矩形描画に使う1x1の白テクスチャを作成する
-    D3D11_TEXTURE2D_DESC desc = {};
-    desc.Width = WHITE_TEXTURE_SIZE;
-    desc.Height = WHITE_TEXTURE_SIZE;
-    desc.MipLevels = 1;
-    desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    desc.SampleDesc.Count = 1;
-    desc.Usage = D3D11_USAGE_IMMUTABLE;
-    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-    uint32_t color = 0xFFFFFFFF;
-    D3D11_SUBRESOURCE_DATA initData = {&color, sizeof(uint32_t), 0};
-
-    Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
-    device->CreateTexture2D(&desc, &initData, texture.GetAddressOf());
-    device->CreateShaderResourceView(texture.Get(), nullptr, m_whiteTexture.GetAddressOf());
+    // 矩形描画に使う共有の単色白テクスチャを取得する
+    m_whiteTexture = ResourceManager::GetInstance().GetWhiteTexture(device);
 
     m_textRenderer = std::make_unique<TextRenderer>();
     m_textRenderer->Initialize(device, FONT_PATH);
@@ -57,15 +42,16 @@ void Inventory::Initialize(GameContext& context)
 
 /**
  * @brief インベントリの更新
- * 
+ *
  * @param context ゲーム全体の共有データ
  */
 void Inventory::Update(GameContext& context)
 {
     float dt = static_cast<float>(context.timer.GetElapsedSeconds());
 
-    auto mouseState = InputManager::GetInstance().GetMouseState();
-    auto kbState = InputManager::GetInstance().GetKeyboardState();
+    auto& inputManager = InputManager::GetInstance();
+    auto mouseState = inputManager.GetMouseState();
+    auto kbState = inputManager.GetKeyboardState();
     bool isLeftPressed = mouseState.leftButton;
     bool isRightPressed = mouseState.rightButton;
 
@@ -117,7 +103,7 @@ void Inventory::Update(GameContext& context)
                     {
                         auto droppedItem = TakeItem(startX, startY, startX, startY);
                         if (droppedItem)
-                            m_droppedItems.push_back(droppedItem);
+                            m_droppedItems.push_back(std::move(droppedItem));
                     }
                     m_showContextMenu = false;
                 }
@@ -207,28 +193,38 @@ void Inventory::Update(GameContext& context)
 
 /**
  * @brief インベントリの描画処理。背景の暗転、マス目、3Dアイコン、UI要素の順でレイヤーを分けて描画する
- * 
+ *
  * @param context ゲーム全体の共有データ
  */
 void Inventory::Draw(GameContext& context)
 {
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
     auto size = context.deviceResources.GetOutputSize();
-    float screenW = float(size.right - size.left);
-    float screenH = float(size.bottom - size.top);
+    float screenW = static_cast<float>(size.right - size.left);
+    float screenH = static_cast<float>(size.bottom - size.top);
+    if (screenW <= 0.0f || screenH <= 0.0f)
+        return;
+
     const float cellStep = SLOT_SIZE + PADDING;
     const UiRect inspectRect = GetInspectRect(screenW, screenH);
 
-    // 背景を暗くする
+    // ドラッグ中アイテムのマウス座標を事前に1度だけ変換
+    float dragMouseX = 0.0f;
+    float dragMouseY = 0.0f;
+    if (m_draggingItem)
+    {
+        auto mouseState = InputManager::GetInstance().GetMouseState();
+        ConvertToScreenSpace(context, mouseState.x, mouseState.y, dragMouseX, dragMouseY);
+    }
+
+    // 背景の暗転および最背面のマス目・ドラッグプレビューを一括描画
     m_spriteBatch->Begin();
     DrawRect(0.0f, 0.0f, screenW, screenH, DirectX::SimpleMath::Color(0.0f, 0.0f, 0.0f, BG_DARKEN_ALPHA));
-    m_spriteBatch->End();
 
-    // 最背面の描画
-    m_spriteBatch->Begin();
     float bgWidth = INVENTORY_WIDTH * cellStep + PADDING;
     float bgHeight = INVENTORY_HEIGHT * cellStep + PADDING;
-    DrawRect(m_uiOrigin.x - PADDING, m_uiOrigin.y - PADDING, bgWidth, bgHeight, DirectX::SimpleMath::Color(0.5f, 0.5f, 0.5f, GRID_BG_ALPHA));
+    DrawRect(m_uiOrigin.x - PADDING, m_uiOrigin.y - PADDING, bgWidth, bgHeight,
+             DirectX::SimpleMath::Color(0.5f, 0.5f, 0.5f, GRID_BG_ALPHA));
 
     for (int y = 0; y < INVENTORY_HEIGHT; ++y)
     {
@@ -237,23 +233,20 @@ void Inventory::Draw(GameContext& context)
             float posX = m_uiOrigin.x + x * cellStep;
             float posY = m_uiOrigin.y + y * cellStep;
             if (GetItemAt(x, y))
-                DrawRect(posX, posY, SLOT_SIZE, SLOT_SIZE, DirectX::SimpleMath::Color(0.0f, 1.0f, 1.0f, SLOT_FILLED_ALPHA));
+                DrawRect(posX, posY, SLOT_SIZE, SLOT_SIZE,
+                         DirectX::SimpleMath::Color(0.0f, 1.0f, 1.0f, SLOT_FILLED_ALPHA));
             else
-                DrawRect(posX, posY, SLOT_SIZE, SLOT_SIZE, DirectX::SimpleMath::Color(0.8f, 0.8f, 0.8f, SLOT_EMPTY_ALPHA));
+                DrawRect(posX, posY, SLOT_SIZE, SLOT_SIZE,
+                         DirectX::SimpleMath::Color(0.8f, 0.8f, 0.8f, SLOT_EMPTY_ALPHA));
         }
     }
 
     // ドラッグ中アイテムのプレビュー
     if (m_draggingItem)
     {
-        auto mouseState = DirectX::Mouse::Get().GetState();
-        float mouseX = 0.0f;
-        float mouseY = 0.0f;
-        ConvertToScreenSpace(context, mouseState.x, mouseState.y, mouseX, mouseY);
-
         const auto& shape = m_draggingItem->GetShape();
-        float itemTopLeftX = mouseX - (m_dragOffsetGridX * cellStep) - (SLOT_SIZE / 2.0f);
-        float itemTopLeftY = mouseY - (m_dragOffsetGridY * cellStep) - (SLOT_SIZE / 2.0f);
+        float itemTopLeftX = dragMouseX - (m_dragOffsetGridX * cellStep) - (SLOT_SIZE / 2.0f);
+        float itemTopLeftY = dragMouseY - (m_dragOffsetGridY * cellStep) - (SLOT_SIZE / 2.0f);
 
         for (int y = 0; y < m_draggingItem->GetHeight(); ++y)
             for (int x = 0; x < m_draggingItem->GetWidth(); ++x)
@@ -263,64 +256,63 @@ void Inventory::Draw(GameContext& context)
     }
     m_spriteBatch->End();
 
-    // 3Dモデルがマス目の裏に隠れないよう、深度バッファをクリアする
-    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> dsv;
-    deviceContext->OMGetRenderTargets(0, nullptr, dsv.GetAddressOf());
-    if (dsv)
-        deviceContext->ClearDepthStencilView(dsv.Get(), D3D11_CLEAR_DEPTH, DEPTH_CLEAR_VALUE, 0);
-
-    deviceContext->OMSetDepthStencilState(context.commonStates.DepthDefault(), 0);
-    deviceContext->RSSetState(context.commonStates.CullCounterClockwise());
-
     // 画面ピクセル座標をそのまま使う正射影
-    DirectX::SimpleMath::Matrix proj =
-        DirectX::SimpleMath::Matrix::CreateOrthographicOffCenter(0.0f, screenW, screenH, 0.0f, ORTHO_NEAR_Z, ORTHO_FAR_Z);
+    DirectX::SimpleMath::Matrix proj = DirectX::SimpleMath::Matrix::CreateOrthographicOffCenter(
+        0.0f, screenW, screenH, 0.0f, ORTHO_NEAR_Z, ORTHO_FAR_Z);
     DirectX::SimpleMath::Matrix view = DirectX::SimpleMath::Matrix::Identity;
 
-    for (auto& placedItem : m_items)
+    // 3Dアイコンが存在する場合のみ深度クリアと3D描画を行う
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> dsv;
+    if (!m_items.empty() || m_draggingItem)
     {
-        int startX = INVALID_GRID_POS, startY = INVALID_GRID_POS;
-        if (FindItemPosition(placedItem, startX, startY))
+        // 3Dモデルがマス目の裏に隠れないよう、深度バッファをクリアする
+        deviceContext->OMGetRenderTargets(0, nullptr, dsv.GetAddressOf());
+        if (dsv)
+            deviceContext->ClearDepthStencilView(dsv.Get(), D3D11_CLEAR_DEPTH, DEPTH_CLEAR_VALUE, 0);
+
+        deviceContext->OMSetDepthStencilState(context.commonStates.DepthDefault(), 0);
+        deviceContext->RSSetState(context.commonStates.CullCounterClockwise());
+
+        for (auto& placedItem : m_items)
         {
-            float posX = m_uiOrigin.x + startX * cellStep + (placedItem->GetWidth() * SLOT_SIZE) / 2.0f;
-            float posY =
-                m_uiOrigin.y + startY * cellStep + (placedItem->GetHeight() * SLOT_SIZE) / ICON_Y_ANCHOR_DIVISOR;
-            placedItem->DrawIcon(deviceContext, context.commonStates, view, proj,
-                                 DirectX::SimpleMath::Vector3(posX, posY, 0.0f));
+            int startX = INVALID_GRID_POS, startY = INVALID_GRID_POS;
+            if (FindItemPosition(placedItem, startX, startY))
+            {
+                float posX = m_uiOrigin.x + startX * cellStep + (placedItem->GetWidth() * SLOT_SIZE) / 2.0f;
+                float posY =
+                    m_uiOrigin.y + startY * cellStep + (placedItem->GetHeight() * SLOT_SIZE) / ICON_Y_ANCHOR_DIVISOR;
+                placedItem->DrawIcon(deviceContext, context.commonStates, view, proj,
+                                     DirectX::SimpleMath::Vector3(posX, posY, 0.0f));
+            }
+        }
+
+        // ドラッグ中アイテムのアイコン
+        if (m_draggingItem)
+        {
+            float itemCenterX =
+                dragMouseX + ((m_draggingItem->GetWidth() / 2.0f) - m_dragOffsetGridX - 0.5f) * cellStep;
+            float itemCenterY =
+                dragMouseY + ((m_draggingItem->GetHeight() / 2.0f) - m_dragOffsetGridY - 0.5f) * cellStep;
+            m_draggingItem->DrawIcon(deviceContext, context.commonStates, view, proj,
+                                     DirectX::SimpleMath::Vector3(itemCenterX, itemCenterY, 0.0f));
         }
     }
 
-    // ドラッグ中アイテムのアイコン
-    if (m_draggingItem)
-    {
-        auto mouseState = DirectX::Mouse::Get().GetState();
-        float mouseX = 0.0f;
-        float mouseY = 0.0f;
-        ConvertToScreenSpace(context, mouseState.x, mouseState.y, mouseX, mouseY);
-
-        float itemCenterX = mouseX + ((m_draggingItem->GetWidth() / 2.0f) - m_dragOffsetGridX - 0.5f) * cellStep;
-        float itemCenterY = mouseY + ((m_draggingItem->GetHeight() / 2.0f) - m_dragOffsetGridY - 0.5f) * cellStep;
-        m_draggingItem->DrawIcon(deviceContext, context.commonStates, view, proj,
-                                 DirectX::SimpleMath::Vector3(itemCenterX, itemCenterY, 0.0f));
-    }
-
-    // 詳細画面の背景パネル
-    deviceContext->OMSetDepthStencilState(context.commonStates.DepthNone(), 0);
-    m_spriteBatch->Begin();
+    // 詳細画面の背景パネルと3Dモデル
     if (m_showInspectView && m_inspectItem)
     {
+        deviceContext->OMSetDepthStencilState(context.commonStates.DepthNone(), 0);
+        m_spriteBatch->Begin();
         DrawRect(inspectRect.x, inspectRect.y, inspectRect.w, inspectRect.h,
                  DirectX::SimpleMath::Color(0.2f, 0.3f, 0.3f, INSPECT_FRAME_ALPHA));
         DrawRect(inspectRect.x + INSPECT_PANEL_MARGIN, inspectRect.y + INSPECT_PANEL_MARGIN,
                  inspectRect.w - (INSPECT_PANEL_MARGIN * 2.0f), inspectRect.h - (INSPECT_PANEL_MARGIN * 2.0f),
                  DirectX::SimpleMath::Color(0.0f, 0.0f, 0.0f, INSPECT_BG_ALPHA));
-    }
-    m_spriteBatch->End();
+        m_spriteBatch->End();
 
-    // 詳細画面の3Dモデル
-    if (m_showInspectView && m_inspectItem)
-    {
         deviceContext->OMSetDepthStencilState(context.commonStates.DepthDefault(), 0);
+        if (!dsv)
+            deviceContext->OMGetRenderTargets(0, nullptr, dsv.GetAddressOf());
         if (dsv)
             deviceContext->ClearDepthStencilView(dsv.Get(), D3D11_CLEAR_DEPTH, DEPTH_CLEAR_VALUE, 0);
 
@@ -339,7 +331,7 @@ void Inventory::Draw(GameContext& context)
     if (m_showInspectView && m_inspectItem && m_textRenderer)
     {
         // アイテム名
-        std::string name = m_inspectItem->GetName();
+        const std::string& name = m_inspectItem->GetName();
         std::wstring wname(name.begin(), name.end());
         RECT nameRect = {(LONG)inspectRect.x, (LONG)(inspectRect.y + INSPECT_NAME_OFFSET_Y),
                          (LONG)(inspectRect.x + inspectRect.w),
@@ -357,15 +349,16 @@ void Inventory::Draw(GameContext& context)
 
         // 説明文
         std::wstring wdesc = m_inspectItem->GetDescription();
-        m_textRenderer->DrawString(
-            m_spriteBatch.get(), wdesc.c_str(),
-            DirectX::SimpleMath::Vector2(inspectRect.x + INSPECT_TEXT_MARGIN_X, inspectRect.y + inspectRect.h * INSPECT_DESC_Y_RATIO),
-            TEXT_COLOR_DESCRIPTION, TextAlignment::Left, TEXT_SCALE_INSPECT_DESC);
+        m_textRenderer->DrawString(m_spriteBatch.get(), wdesc.c_str(),
+                                   DirectX::SimpleMath::Vector2(inspectRect.x + INSPECT_TEXT_MARGIN_X,
+                                                                inspectRect.y + inspectRect.h * INSPECT_DESC_Y_RATIO),
+                                   TEXT_COLOR_DESCRIPTION, TextAlignment::Left, TEXT_SCALE_INSPECT_DESC);
 
         // 操作ヒント
         m_textRenderer->DrawString(
             m_spriteBatch.get(), L"Right Click to Close",
-            DirectX::SimpleMath::Vector2(inspectRect.x + INSPECT_TEXT_MARGIN_X, inspectRect.y + inspectRect.h - INSPECT_HINT_OFFSET_BOTTOM),
+            DirectX::SimpleMath::Vector2(inspectRect.x + INSPECT_TEXT_MARGIN_X,
+                                         inspectRect.y + inspectRect.h - INSPECT_HINT_OFFSET_BOTTOM),
             TEXT_COLOR_HINT, TextAlignment::Left, TEXT_SCALE_INSPECT_HINT);
     }
 
@@ -377,7 +370,7 @@ void Inventory::Draw(GameContext& context)
         DrawRect(tX, tY, TOOLTIP_WIDTH, TOOLTIP_HEIGHT, DirectX::SimpleMath::Color(0.0f, 0.0f, 0.0f, TOOLTIP_BG_ALPHA));
         if (m_textRenderer)
         {
-            std::string name = m_hoveredItem->GetName();
+            const std::string& name = m_hoveredItem->GetName();
             std::wstring wname(name.begin(), name.end());
             RECT textRect = {(LONG)(tX + TEXT_PADDING_X), (LONG)tY, (LONG)(tX + TOOLTIP_WIDTH),
                              (LONG)(tY + TOOLTIP_HEIGHT)};
@@ -395,7 +388,8 @@ void Inventory::Draw(GameContext& context)
         const float innerHeight = MENU_ITEM_HEIGHT - (MENU_INNER_OFFSET * 2.0f);
 
         // 外枠,Inspect,Drop Item項目の順に重ねて描画する
-        DrawRect(mX, mY, CONTEXT_MENU_WIDTH, CONTEXT_MENU_HEIGHT, DirectX::SimpleMath::Color(0.5f, 0.0f, 0.0f, CONTEXT_MENU_ALPHA));
+        DrawRect(mX, mY, CONTEXT_MENU_WIDTH, CONTEXT_MENU_HEIGHT,
+                 DirectX::SimpleMath::Color(0.5f, 0.0f, 0.0f, CONTEXT_MENU_ALPHA));
         DrawRect(mX + MENU_INNER_OFFSET, mY + MENU_INNER_OFFSET, innerWidth, innerHeight,
                  DirectX::SimpleMath::Color(0.0f, 0.5f, 0.5f, CONTEXT_MENU_ALPHA));
         DrawRect(mX + MENU_INNER_OFFSET, mY + MENU_ITEM_HEIGHT + MENU_INNER_OFFSET, innerWidth, innerHeight,
@@ -421,12 +415,12 @@ void Inventory::Draw(GameContext& context)
 
 /**
  * @brief 指定した座標に四角形を描画する
- * 
+ *
  * @param x 左上のX座標
  * @param y 左上のY座標
  * @param width 矩形の幅
  * @param height 矩形の高さ
- * 
+ *
  * @param color 描画色
  */
 void Inventory::DrawRect(float x, float y, float width, float height, DirectX::FXMVECTOR color)
@@ -441,7 +435,7 @@ void Inventory::DrawRect(float x, float y, float width, float height, DirectX::F
 
 /**
  * @brief ウィンドウ座標のマウス位置を、描画解像度の座標へ変換する
- * 
+ *
  * @param context ゲーム全体の共有データ
  * @param rawX ウィンドウ（クライアント領域）上のマウスX座標
  * @param rawY ウィンドウ（クライアント領域）上のマウスY座標
@@ -456,6 +450,13 @@ void Inventory::ConvertToScreenSpace(GameContext& context, int rawX, int rawY, f
 
     float clientW = static_cast<float>(clientRect.right - clientRect.left);
     float clientH = static_cast<float>(clientRect.bottom - clientRect.top);
+    if (clientW <= 0.0f || clientH <= 0.0f)
+    {
+        outX = static_cast<float>(rawX);
+        outY = static_cast<float>(rawY);
+        return;
+    }
+
     auto size = context.deviceResources.GetOutputSize();
     float screenW = static_cast<float>(size.right - size.left);
     float screenH = static_cast<float>(size.bottom - size.top);
@@ -466,10 +467,10 @@ void Inventory::ConvertToScreenSpace(GameContext& context, int rawX, int rawY, f
 
 /**
  * @brief 詳細画面のパネル矩形の算出
- * 
+ *
  * @param screenW 描画解像度の幅
  * @param screenH 描画解像度の高さ
- * 
+ *
  * @return 詳細パネルの矩形
  */
 Inventory::UiRect Inventory::GetInspectRect(float screenW, float screenH) const
@@ -484,8 +485,8 @@ Inventory::UiRect Inventory::GetInspectRect(float screenW, float screenH) const
  */
 std::vector<std::shared_ptr<Item>> Inventory::GetAndClearDroppedItems()
 {
-    std::vector<std::shared_ptr<Item>> dropped = m_droppedItems;
-    m_droppedItems.clear();
+    std::vector<std::shared_ptr<Item>> dropped;
+    dropped.swap(m_droppedItems);
     return dropped;
 }
 
@@ -515,11 +516,11 @@ int Inventory::GetTotalValue() const
 
 /**
  * @brief アイテムが指定した座標に配置可能かを判定する
- * 
+ *
  * @param item 配置するアイテム
  * @param startX 配置する左上のグリッドX座標
  * @param startY 配置する左上のグリッドY座標
- * 
+ *
  * @return 範囲内かつ他のアイテムと重ならない場合は true
  */
 bool Inventory::CanPlaceItem(const Item* item, int startX, int startY) const
@@ -547,11 +548,11 @@ bool Inventory::CanPlaceItem(const Item* item, int startX, int startY) const
 
 /**
  * @brief アイテムを指定した座標に配置する
- * 
+ *
  * @param item 配置するアイテム
  * @param startX 配置する左上のグリッドX座標
  * @param startY 配置する左上のグリッドY座標
- * 
+ *
  * @return 配置に成功したら true
  */
 bool Inventory::PlaceItem(std::shared_ptr<Item> item, int startX, int startY)
@@ -563,15 +564,15 @@ bool Inventory::PlaceItem(std::shared_ptr<Item> item, int startX, int startY)
         for (int x = 0; x < item->GetWidth(); ++x)
             if (shape[y][x])
                 m_grid[startY + y][startX + x] = item;
-    m_items.push_back(item);
+    m_items.push_back(std::move(item));
     return true;
 }
 
 /**
  * @brief アイテムを空いている場所に自動で配置する
- * 
+ *
  * @param item 配置するアイテム
- * 
+ *
  * @return 配置できる場所が見つかり、配置に成功したら true
  */
 bool Inventory::AutoAddItem(std::shared_ptr<Item> item)
@@ -585,9 +586,9 @@ bool Inventory::AutoAddItem(std::shared_ptr<Item> item)
 
 /**
  * @brief 指定した名前のアイテムをインベントリから1つ探して削除
- * 
+ *
  * @param name 削除するアイテムの名前
- * 
+ *
  * @return 該当アイテムが見つかり削除できたら true
  */
 bool Inventory::RemoveItemByName(const std::string& name)
@@ -617,12 +618,12 @@ bool Inventory::RemoveItemByName(const std::string& name)
 
 /**
  * @brief 指定した座標にあるアイテムを取り出す
- * 
+ *
  * @param gridX 取り出すマスのX座標
  * @param gridY 取り出すマスのY座標
  * @param outStartX 取り出したアイテムの左上X座標
  * @param outStartY 取り出したアイテムの左上Y座標
- * 
+ *
  * @return 取り出したアイテム。範囲外または空のマスなら nullptr
  */
 std::shared_ptr<Item> Inventory::TakeItem(int gridX, int gridY, int& outStartX, int& outStartY)
@@ -656,11 +657,11 @@ std::shared_ptr<Item> Inventory::TakeItem(int gridX, int gridY, int& outStartX, 
 
 /**
  * @brief アイテムの左上の座標を検索します。
- * 
+ *
  * @param item 検索するアイテム
  * @param outX 見つかった左上X座標
  * @param outY 見つかった左上Y座標
- * 
+ *
  * @return 見つかったら true
  */
 bool Inventory::FindItemPosition(std::shared_ptr<Item> item, int& outX, int& outY) const

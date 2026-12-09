@@ -26,9 +26,9 @@ StaminaUI::StaminaUI() : m_currentRatio(1.0f), m_isExhausted(false)
  * @param device リソース生成用のDirect3Dデバイス
  * @param context デバイスコンテキスト
  */
-void StaminaUI::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
+void StaminaUI::Initialize(ID3D11Device* device, ID3D11DeviceContext* /*context*/)
 {
-    context;
+    m_hasCachedCB = false;
 
     // 画面左下に配置する長方形ポリゴンの頂点座標
     UIVertex vertices[] = {
@@ -46,7 +46,7 @@ void StaminaUI::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
     vbd.ByteWidth = sizeof(vertices);
     vbd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
     D3D11_SUBRESOURCE_DATA vinit = {vertices};
-    device->CreateBuffer(&vbd, &vinit, m_vertexBuffer.GetAddressOf());
+    device->CreateBuffer(&vbd, &vinit, m_vertexBuffer.ReleaseAndGetAddressOf());
 
     // スタミナの残量と枯渇フラグをシェーダーに渡すための定数バッファを作成する
     D3D11_BUFFER_DESC cbd = {};
@@ -54,7 +54,7 @@ void StaminaUI::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
     cbd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     cbd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
     cbd.ByteWidth = sizeof(StaminaConstantBuffer);
-    device->CreateBuffer(&cbd, nullptr, m_constantBuffer.GetAddressOf());
+    device->CreateBuffer(&cbd, nullptr, m_constantBuffer.ReleaseAndGetAddressOf());
 
     // ゲージの色と枠線を計算するカスタムシェーダーを読み込む
     Microsoft::WRL::ComPtr<ID3DBlob> vsBlob, psBlob;
@@ -62,14 +62,14 @@ void StaminaUI::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
     if (SUCCEEDED(hr))
     {
         device->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr,
-                                   m_vertexShader.GetAddressOf());
+                                   m_vertexShader.ReleaseAndGetAddressOf());
     }
 
     hr = D3DReadFileToBlob(PS_PATH, psBlob.GetAddressOf());
     if (SUCCEEDED(hr))
     {
         device->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr,
-                                  m_pixelShader.GetAddressOf());
+                                  m_pixelShader.ReleaseAndGetAddressOf());
     }
 
     // 頂点レイアウト
@@ -80,7 +80,7 @@ void StaminaUI::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
             {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0},
         };
         device->CreateInputLayout(layout, ARRAYSIZE(layout), vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
-                                  m_inputLayout.GetAddressOf());
+                                  m_inputLayout.ReleaseAndGetAddressOf());
     }
 }
 
@@ -103,20 +103,27 @@ void StaminaUI::Update(float ratio, bool isExhausted)
  */
 void StaminaUI::Render(GameContext& context)
 {
-    if (!m_vertexBuffer || !m_vertexShader || !m_pixelShader)
+    if (!m_vertexBuffer || !m_vertexShader || !m_pixelShader || !m_inputLayout || !m_constantBuffer)
         return;
 
     auto d3dContext = context.deviceResources.GetD3DDeviceContext();
 
-    // 毎フレーム変動するスタミナ情報を定数バッファ経由でGPUへ転送する
-    D3D11_MAPPED_SUBRESOURCE mappedResource;
-    if (SUCCEEDED(d3dContext->Map(m_constantBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource)))
+    // スタミナ情報が変化したフレームのみ定数バッファ経由で転送する
+    if (!m_hasCachedCB || m_cachedRatio != m_currentRatio || m_cachedExhausted != m_isExhausted)
     {
-        auto cb = reinterpret_cast<StaminaConstantBuffer*>(mappedResource.pData);
-        cb->ratio = m_currentRatio;
-        cb->isExhausted = m_isExhausted ? 1 : 0;
-        cb->padding = DirectX::SimpleMath::Vector2(0.0f, 0.0f);
-        d3dContext->Unmap(m_constantBuffer.Get(), 0);
+        D3D11_MAPPED_SUBRESOURCE mappedResource;
+        if (SUCCEEDED(d3dContext->Map(m_constantBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource)))
+        {
+            auto cb = reinterpret_cast<StaminaConstantBuffer*>(mappedResource.pData);
+            cb->ratio = m_currentRatio;
+            cb->isExhausted = m_isExhausted ? 1 : 0;
+            cb->padding = DirectX::SimpleMath::Vector2(0.0f, 0.0f);
+            d3dContext->Unmap(m_constantBuffer.Get(), 0);
+
+            m_cachedRatio = m_currentRatio;
+            m_cachedExhausted = m_isExhausted;
+            m_hasCachedCB = true;
+        }
     }
 
     UINT stride = sizeof(UIVertex);

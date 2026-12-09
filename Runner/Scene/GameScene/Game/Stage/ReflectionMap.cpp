@@ -7,7 +7,7 @@ ReflectionMap::ReflectionMap() : m_width(1280), m_height(720)
 
 /**
  * @brief 反射を描画するためのテクスチャやレンダーターゲットを初期化する
- * 
+ *
  * @param device リソース生成用のDirect3Dデバイス
  * @param width 生成するテクスチャの横幅
  * @param height 生成するテクスチャの縦幅
@@ -28,9 +28,12 @@ void ReflectionMap::Initialize(ID3D11Device* device, UINT width, UINT height)
     texDesc.Usage = D3D11_USAGE_DEFAULT;
     texDesc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
 
-    device->CreateTexture2D(&texDesc, nullptr, m_texture.GetAddressOf());
-    device->CreateRenderTargetView(m_texture.Get(), nullptr, m_rtv.GetAddressOf());
-    device->CreateShaderResourceView(m_texture.Get(), nullptr, m_srv.GetAddressOf());
+    device->CreateTexture2D(&texDesc, nullptr, m_texture.ReleaseAndGetAddressOf());
+    if (m_texture)
+    {
+        device->CreateRenderTargetView(m_texture.Get(), nullptr, m_rtv.ReleaseAndGetAddressOf());
+        device->CreateShaderResourceView(m_texture.Get(), nullptr, m_srv.ReleaseAndGetAddressOf());
+    }
 
     // 深度バッファ用テクスチャの作成
     D3D11_TEXTURE2D_DESC depthDesc = {};
@@ -45,12 +48,15 @@ void ReflectionMap::Initialize(ID3D11Device* device, UINT width, UINT height)
 
     Microsoft::WRL::ComPtr<ID3D11Texture2D> depthTex;
     device->CreateTexture2D(&depthDesc, nullptr, depthTex.GetAddressOf());
-    device->CreateDepthStencilView(depthTex.Get(), nullptr, m_dsv.GetAddressOf());
+    if (depthTex)
+    {
+        device->CreateDepthStencilView(depthTex.Get(), nullptr, m_dsv.ReleaseAndGetAddressOf());
+    }
 }
 
 /**
  * @brief 描画先をメイン画面からこの反射用テクスチャに切り替る
- * 
+ *
  * @param gameContext ゲーム全体の共有データ
  */
 void ReflectionMap::Bind(GameContext& gameContext)
@@ -73,7 +79,7 @@ void ReflectionMap::Bind(GameContext& gameContext)
 
 /**
  * @brief 描画先をメイン画面に戻す
- * 
+ *
  * @param gameContext ゲーム全体の共有データ
  */
 void ReflectionMap::Unbind(GameContext& gameContext)
@@ -93,7 +99,7 @@ void ReflectionMap::Unbind(GameContext& gameContext)
 
 /**
  * @brief 描画結果が書き込まれたテクスチャリソースを取得する
- * 
+ *
  * @return 床などのシェーダーに渡すためのSRV
  */
 ID3D11ShaderResourceView* ReflectionMap::GetSRV() const
@@ -103,10 +109,10 @@ ID3D11ShaderResourceView* ReflectionMap::GetSRV() const
 
 /**
  * @brief 鏡面世界を描画するための反転カメラ行列を計算する
- * 
+ *
  * @param mainView 通常のカメラビュー行列
  * @param reflectionHeight 反射面となる床のY座標
- * 
+ *
  * @return Y軸方向に反転されたカメラビュー行列
  */
 DirectX::XMMATRIX ReflectionMap::GetReflectionViewMatrix(DirectX::CXMMATRIX mainView, float reflectionHeight) const

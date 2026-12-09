@@ -46,13 +46,12 @@ private:
     // 3Dモデル・リソース
     std::shared_ptr<DirectX::Model> m_model; // ヒューズの3Dモデル本体
 
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_texture; // オブジェクト用テクスチャ
-    Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader;  // カスタム頂点シェーダー
-    Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pixelShader;    // カスタムピクセルシェーダー
-    Microsoft::WRL::ComPtr<ID3D11InputLayout> m_inputLayout;    // 頂点データの入力レイアウト
-    Microsoft::WRL::ComPtr<ID3D11Buffer> m_transformBuffer;     // 座標変換行列バッファ
-    Microsoft::WRL::ComPtr<ID3D11Buffer> m_lightBuffer;         // ライティング情報バッファ
-    Microsoft::WRL::ComPtr<ID3D11Buffer> m_materialBuffer;      // マテリアル定数バッファ
+    Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader; // カスタム頂点シェーダー
+    Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pixelShader;   // カスタムピクセルシェーダー
+    Microsoft::WRL::ComPtr<ID3D11InputLayout> m_inputLayout;   // 頂点データの入力レイアウト
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_transformBuffer;    // 座標変換行列バッファ
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_lightBuffer;        // ライティング情報バッファ
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_materialBuffer;     // マテリアル定数バッファ
 
     // --- デバッグ・検証用リソース ---
     std::unique_ptr<DirectX::GeometricPrimitive> m_debugSphere; // 当たり判定確認用のスフィアプリミティブ

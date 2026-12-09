@@ -45,47 +45,52 @@ void LightManager::CollectLightsFromObject(GameObject* obj, GameContext& context
     if (!obj)
         return;
 
+    auto& lightData = context.currentLightData;
+
     // オブジェクトがLightComponentを持っているか確認
     if (auto* lightComp = obj->GetComponent<LightComponent>())
     {
         // ライトが有効、かつシェーダー側の上限数に達していない場合のみ登録
-        if (lightComp->enabled && context.currentLightData.activeLightCount < MAX_LIGHTS)
+        if (lightComp->enabled && lightData.activeLightCount < MAX_LIGHTS)
         {
-            int idx = context.currentLightData.activeLightCount;
+            const int idx = lightData.activeLightCount;
+            auto& dstLight = lightData.localLights[idx];
 
-            // ライトのワールド座標計算
-            DirectX::SimpleMath::Vector3 worldPos = obj->GetWorldPosition();
-            DirectX::SimpleMath::Matrix worldMat = obj->GetWorldMatrix();
-
-            // コンポーネントで設定されたローカルオフセットを、ワールド空間の向きに変換
-            DirectX::XMVECTOR localOffset = DirectX::XMLoadFloat3(&lightComp->offset);
-            DirectX::XMVECTOR worldOffset = DirectX::XMVector3TransformNormal(localOffset, worldMat);
-
-            // ベース座標とオフセットを加算し、最終的なライト位置を決定
-            DirectX::XMVECTOR finalPosVec = DirectX::XMVectorAdd(DirectX::XMLoadFloat3(&worldPos), worldOffset);
-            DirectX::XMFLOAT3 finalPos;
-            DirectX::XMStoreFloat3(&finalPos, finalPosVec);
+            // ライトのワールド座標計算（オフセットがゼロの場合は行列変換をスキップ）
+            const DirectX::SimpleMath::Vector3 worldPos = obj->GetWorldPosition();
+            if (lightComp->offset.x == 0.0f && lightComp->offset.y == 0.0f && lightComp->offset.z == 0.0f)
+            {
+                dstLight.pos = worldPos;
+            }
+            else
+            {
+                const DirectX::SimpleMath::Matrix worldMat = obj->GetWorldMatrix();
+                const DirectX::XMVECTOR localOffset = DirectX::XMLoadFloat3(&lightComp->offset);
+                const DirectX::XMVECTOR worldOffset = DirectX::XMVector3TransformNormal(localOffset, worldMat);
+                const DirectX::XMVECTOR finalPosVec =
+                    DirectX::XMVectorAdd(DirectX::XMLoadFloat3(&worldPos), worldOffset);
+                DirectX::XMStoreFloat3(&dstLight.pos, finalPosVec);
+            }
 
             // ローカルライト情報の登録
-            context.currentLightData.localLights[idx].pos = finalPos;
-            context.currentLightData.localLights[idx].range = lightComp->range;
-            context.currentLightData.localLights[idx].color = lightComp->color;
-            context.currentLightData.localLights[idx].intensity = lightComp->intensity;
-            context.currentLightData.localLights[idx].dir = lightComp->direction;
-            context.currentLightData.localLights[idx].type = static_cast<int>(lightComp->type);
-            context.currentLightData.localLights[idx].innerAngle = lightComp->innerAngle;
-            context.currentLightData.localLights[idx].outerAngle = lightComp->outerAngle;
+            dstLight.range = lightComp->range;
+            dstLight.color = lightComp->color;
+            dstLight.intensity = lightComp->intensity;
+            dstLight.dir = lightComp->direction;
+            dstLight.type = static_cast<int>(lightComp->type);
+            dstLight.innerAngle = lightComp->innerAngle;
+            dstLight.outerAngle = lightComp->outerAngle;
 
             // グローバルライトの上書き判定
             if (lightComp->overrideGlobalLight)
             {
-                context.currentLightData.globalLightDir = lightComp->globalDir;
-                context.currentLightData.globalLightIntensity = lightComp->globalIntensity;
-                context.currentLightData.globalLightColor = lightComp->globalColor;
-                context.currentLightData.ambientIntensity = lightComp->ambientIntensity;
+                lightData.globalLightDir = lightComp->globalDir;
+                lightData.globalLightIntensity = lightComp->globalIntensity;
+                lightData.globalLightColor = lightComp->globalColor;
+                lightData.ambientIntensity = lightComp->ambientIntensity;
             }
 
-            context.currentLightData.activeLightCount++;
+            lightData.activeLightCount++;
         }
     }
 

@@ -23,7 +23,7 @@ public:
     {
         bool changed = false;
         char buf[NAME_BUFFER_SIZE];
-        strcpy_s(buf, sizeof(buf), itemName.c_str());
+        strncpy_s(buf, sizeof(buf), itemName.c_str(), _TRUNCATE);
 
         // アイテムの種類名を入力するUI
         if (ImGui::InputText("Item Type", buf, sizeof(buf)))
@@ -43,7 +43,8 @@ public:
      *
      * @return インベントリへの追加に成功したらtrue
      */
-    bool OnPickedUp(Inventory& inventory, EffectManager* effectManager, const DirectX::SimpleMath::Vector3& worldPos) const
+    bool OnPickedUp(Inventory& inventory, EffectManager* effectManager,
+                    const DirectX::SimpleMath::Vector3& worldPos) const
     {
         bool added = false;
 

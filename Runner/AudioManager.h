@@ -13,10 +13,6 @@ public:
     {
         // シングルトンのインスタンスを返す
         static AudioManager instance;
-        if (!instance.m_isInitialized)
-        {
-            instance.Initialize();
-        }
         return instance;
     }
 
@@ -41,12 +37,11 @@ public:
 private:
     AudioManager();
     ~AudioManager();
-    AudioManager(const AudioManager&) = delete;           
+    AudioManager(const AudioManager&) = delete;
     AudioManager& operator=(const AudioManager&) = delete;
 
     void Initialize();
 
-    bool m_isInitialized;                                // 初期化済みフラグ
     std::unique_ptr<DirectX::AudioEngine> m_audioEngine; // オーディオエンジン
 
     std::shared_ptr<DirectX::SoundEffect> m_currentBGM;          // 現在のBGMサウンドエフェクト
@@ -56,5 +51,6 @@ private:
     float m_currentBgmBaseVolume = 0.5f; // 現在のBGMベース音量
 
     std::unordered_map<std::wstring, std::shared_ptr<DirectX::SoundEffect>> m_soundEffects; // サウンドエフェクトマップ
-    std::unordered_map<std::wstring, std::unique_ptr<DirectX::SoundEffectInstance>> m_seInstances; // SEインスタンスマップ
+    std::unordered_map<std::wstring, std::unique_ptr<DirectX::SoundEffectInstance>>
+        m_seInstances; // SEインスタンスマップ
 };

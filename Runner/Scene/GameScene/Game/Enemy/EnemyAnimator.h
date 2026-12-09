@@ -1,6 +1,5 @@
 ﻿#pragma once
 #include <memory>
-#include <vector>
 #include <DirectXMath.h>
 #include <Model.h>
 #include <Effects.h>
@@ -30,14 +29,14 @@ private:
     std::shared_ptr<DX::AnimationSDKMESH> m_animation; // 歩行等のアニメーションデータ
 
     // スケルトン変換バッファ
-    DirectX::ModelBone::TransformArray m_bone;     // 計算済みの最終ボーン変換行列配列
-    DirectX::ModelBone::TransformArray m_animBone; // アニメーション適用中のボーン変換行列配列
+    DirectX::ModelBone::TransformArray m_bone; // 計算済みの最終ボーン変換行列配列
 
     // 視界コーンリソース
     std::unique_ptr<DirectX::GeometricPrimitive> m_cone;     // 視界範囲を表す円錐形状
     std::unique_ptr<DirectX::BasicEffect> m_coneEffect;      // コーン描画用の専用エフェクト
     Microsoft::WRL::ComPtr<ID3D11InputLayout> m_inputLayout; // コーン描画用入力レイアウト
 
-    float m_sightRange; // 視界距離
-    float m_sightAngle; // 視野角
+    float m_sightRange;        // 視界距離
+    float m_sightAngle;        // 視野角
+    float m_coneOffset = 0.0f; // 視界コーンの中心位置オフセット
 };

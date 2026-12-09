@@ -9,40 +9,40 @@
  */
 void GameInitializer::RegisterComponentsAndLoadPrefabs()
 {
+    auto& pm = PrefabManager::GetInstance();
+
     // コンポーネントのファクトリ登録
-    PrefabManager::GetInstance().RegisterComponent("RigidBody",
-                                                   []() { return std::make_unique<RigidBodyComponent>(); });
-    PrefabManager::GetInstance().RegisterComponent("Sphere Collider",
-                                                   []() { return std::make_unique<SphereColliderComponent>(); });
-    PrefabManager::GetInstance().RegisterComponent("Box Collider",
-                                                   []() { return std::make_unique<BoxColliderComponent>(); });
-    PrefabManager::GetInstance().RegisterComponent("Mesh Renderer",
-                                                   []() { return std::make_unique<MeshRendererComponent>(); });
-    PrefabManager::GetInstance().RegisterComponent("Door", []() { return std::make_unique<DoorComponent>(); });
-    PrefabManager::GetInstance().RegisterComponent("Light", []() { return std::make_unique<LightComponent>(); });
-    PrefabManager::GetInstance().RegisterComponent("Item", []() { return std::make_unique<ItemComponent>(); });
-    PrefabManager::GetInstance().RegisterComponent("Area Text", []() { return std::make_unique<TutorialTextComponent>(); });
+    pm.RegisterComponent("RigidBody", []() { return std::make_unique<RigidBodyComponent>(); });
+    pm.RegisterComponent("Sphere Collider", []() { return std::make_unique<SphereColliderComponent>(); });
+    pm.RegisterComponent("Box Collider", []() { return std::make_unique<BoxColliderComponent>(); });
+    pm.RegisterComponent("Mesh Renderer", []() { return std::make_unique<MeshRendererComponent>(); });
+    pm.RegisterComponent("Door", []() { return std::make_unique<DoorComponent>(); });
+    pm.RegisterComponent("Light", []() { return std::make_unique<LightComponent>(); });
+    pm.RegisterComponent("Item", []() { return std::make_unique<ItemComponent>(); });
+    pm.RegisterComponent("Area Text", []() { return std::make_unique<TutorialTextComponent>(); });
 
     // Prefab用JSONデータの読み込み
     namespace fs = std::filesystem;
+    std::error_code ec;
 
     // 2つのパス候補から存在する方を選択する
-    fs::path prefabDir = fs::current_path() / "Runner" / "Resources" / "PrefabData";
-    if (!fs::exists(prefabDir))
+    const fs::path basePath = fs::current_path(ec);
+    fs::path prefabDir = basePath / "Runner" / "Resources" / "PrefabData";
+    if (!fs::exists(prefabDir, ec))
     {
-        prefabDir = fs::current_path() / "Resources" / "PrefabData";
+        prefabDir = basePath / "Resources" / "PrefabData";
     }
 
     // フォルダ内のすべての.jsonファイルを検索してロードする
-    if (fs::exists(prefabDir))
+    if (fs::exists(prefabDir, ec))
     {
-        for (const auto& entry : fs::directory_iterator(prefabDir))
+        for (const auto& entry : fs::directory_iterator(prefabDir, ec))
         {
-            if (entry.path().extension() == ".json")
+            if (entry.is_regular_file(ec) && entry.path().extension() == ".json")
             {
                 // ファイル名をPrefab名として登録
                 std::string prefabName = entry.path().stem().string();
-                PrefabManager::GetInstance().LoadPrefab(prefabName, entry.path().string());
+                pm.LoadPrefab(prefabName, entry.path().string());
             }
         }
     }

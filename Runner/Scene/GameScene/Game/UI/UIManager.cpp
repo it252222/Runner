@@ -1,7 +1,8 @@
 ﻿#include "pch.h"
 #include "UIManager.h"
 #include "../Component/TutorialTextComponent.h"
-#include <algorithm> 
+#include <algorithm>
+#include <cmath>
 #include <WICTextureLoader.h>
 
 namespace
@@ -42,10 +43,24 @@ void UIManager::Initialize(GameContext& context, Stage* stage)
 
     m_spriteBatch = std::make_unique<DirectX::SpriteBatch>(context3D);
     m_states = std::make_unique<DirectX::CommonStates>(device);
+    m_tutorialTextCache.clear();
 
-    // 操作説明用の固定UIテクスチャを読み込む
-    DirectX::CreateWICTextureFromFile(device, context3D, CTRL_UI_TEXTURE_PATH, nullptr,
-                                      m_operationUITexture.ReleaseAndGetAddressOf());
+    // 操作説明用の固定UIテクスチャを読み込み、元解像度をキャッシュする
+    m_operationTexWidth = 0.0f;
+    m_operationTexHeight = 0.0f;
+    Microsoft::WRL::ComPtr<ID3D11Resource> resource;
+    if (SUCCEEDED(DirectX::CreateWICTextureFromFile(device, context3D, CTRL_UI_TEXTURE_PATH, resource.GetAddressOf(),
+                                                    m_operationUITexture.ReleaseAndGetAddressOf())))
+    {
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> tex2D;
+        if (SUCCEEDED(resource.As(&tex2D)))
+        {
+            D3D11_TEXTURE2D_DESC desc;
+            tex2D->GetDesc(&desc);
+            m_operationTexWidth = static_cast<float>(desc.Width);
+            m_operationTexHeight = static_cast<float>(desc.Height);
+        }
+    }
 }
 
 /**
@@ -71,20 +86,20 @@ void UIManager::Update(GameContext& context, const Player* player,
         m_staminaUI->Update(player->GetStaminaRatio(), player->GetIsExhausted());
 
         // 最も近い敵との距離を計算して心電図UIを更新する
-        float closestDistance = 1000.0f;
+        float closestDistSq = 1000.0f * 1000.0f;
         DirectX::SimpleMath::Vector3 playerPos = player->GetPosition();
 
         for (const auto& enemyPos : enemyPositions)
         {
-            float dist = DirectX::SimpleMath::Vector3::Distance(playerPos, enemyPos);
-            if (dist < closestDistance)
+            float distSq = DirectX::SimpleMath::Vector3::DistanceSquared(playerPos, enemyPos);
+            if (distSq < closestDistSq)
             {
-                closestDistance = dist;
+                closestDistSq = distSq;
             }
         }
 
         float dt = static_cast<float>(context.timer.GetElapsedSeconds());
-        m_heartbeatUI->Update(dt, closestDistance);
+        m_heartbeatUI->Update(dt, std::sqrt(closestDistSq));
     }
 }
 
@@ -133,20 +148,10 @@ void UIManager::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::C
 
     if (m_operationUITexture)
     {
-        // テクスチャの元のサイズを取得する
-        Microsoft::WRL::ComPtr<ID3D11Resource> resource;
-        m_operationUITexture->GetResource(resource.GetAddressOf());
-        Microsoft::WRL::ComPtr<ID3D11Texture2D> tex2D;
-        if (SUCCEEDED(resource.As(&tex2D)))
+        if (m_operationTexWidth > 0.0f)
         {
-            D3D11_TEXTURE2D_DESC desc;
-            tex2D->GetDesc(&desc);
-
-            float texWidth = static_cast<float>(desc.Width);
-            float texHeight = static_cast<float>(desc.Height);
-
             // 画面サイズに収まるようにアスペクト比を維持してスケールを計算する
-            float scale = screenWidth / texWidth;
+            float scale = screenWidth / m_operationTexWidth;
 
             DirectX::SimpleMath::Vector2 pos(0.0f, 0.0f);
             DirectX::SimpleMath::Vector2 origin(0.0f, 0.0f);
@@ -190,34 +195,53 @@ void UIManager::RenderTutorialTexts(GameContext& context, TextRenderer* textRend
 
     m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, m_states->NonPremultiplied());
 
+    const DirectX::SimpleMath::Color shadowColor(0.0f, 0.0f, 0.0f, 1.0f);
+    const DirectX::SimpleMath::Color mainColor(1.0f, 1.0f, 1.0f, 1.0f);
+    constexpr DirectX::SimpleMath::Vector2 shadowOffsets[] = {{-2, -2}, {2, -2}, {-2, 2}, {2, 2}};
+
     for (const auto* tutorialComp : activeTexts)
     {
-        // wchar_t への変換
-        std::string utf8_str = tutorialComp->GetText();
-        std::wstring wText;
-        if (!utf8_str.empty())
+        if (!tutorialComp)
+            continue;
+
+        // wchar_t への変換（キャッシュ利用で毎フレームのヒープ割り当てと変換を回避）
+        const std::string& utf8_str = tutorialComp->GetText();
+        auto cacheIt = m_tutorialTextCache.find(utf8_str);
+        if (cacheIt == m_tutorialTextCache.end())
         {
-            int size_needed = MultiByteToWideChar(CP_UTF8, 0, &utf8_str[0], (int)utf8_str.size(), NULL, 0);
-            wText.resize(size_needed);
-            MultiByteToWideChar(CP_UTF8, 0, &utf8_str[0], (int)utf8_str.size(), &wText[0], size_needed);
+            std::wstring converted;
+            if (!utf8_str.empty())
+            {
+                int size_needed =
+                    MultiByteToWideChar(CP_UTF8, 0, utf8_str.data(), static_cast<int>(utf8_str.size()), nullptr, 0);
+                if (size_needed > 0)
+                {
+                    converted.resize(static_cast<size_t>(size_needed));
+                    MultiByteToWideChar(CP_UTF8, 0, utf8_str.data(), static_cast<int>(utf8_str.size()),
+                                        converted.data(), size_needed);
+                }
+            }
+            cacheIt = m_tutorialTextCache.emplace(utf8_str, std::move(converted)).first;
         }
+
+        const std::wstring& wText = cacheIt->second;
 
         // オフセット位置の計算
         DirectX::SimpleMath::Vector2 pos;
         pos.x = centerX + (tutorialComp->GetScreenOffset().x * uiScale);
         pos.y = centerY + (tutorialComp->GetScreenOffset().y * uiScale);
 
+        const float textScale = tutorialComp->GetTextScale();
+
         // 文字の黒い縁取りを描画
-        DirectX::SimpleMath::Color shadowColor(0.0f, 0.0f, 0.0f, 1.0f);
-        DirectX::SimpleMath::Vector2 shadowOffsets[] = {{-2, -2}, {2, -2}, {-2, 2}, {2, 2}};
         for (int i = 0; i < 4; ++i)
         {
             textRenderer->DrawString(m_spriteBatch.get(), wText.c_str(), pos + shadowOffsets[i], shadowColor,
-                                     TextAlignment::Center, tutorialComp->GetTextScale());
+                                     TextAlignment::Center, textScale);
         }
 
         // メインのテキストを描画
-        textRenderer->DrawString(m_spriteBatch.get(), wText.c_str(), pos, DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f), TextAlignment::Center, tutorialComp->GetTextScale());
+        textRenderer->DrawString(m_spriteBatch.get(), wText.c_str(), pos, mainColor, TextAlignment::Center, textScale);
     }
 
     m_spriteBatch->End();

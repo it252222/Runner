@@ -44,9 +44,6 @@ private:
     static constexpr float TRANSITION_COLOR_B = 1.0f;  // 遷移色B
     static constexpr float TRANSITION_COLOR_A = 1.0f;  // 遷移色A
 
-    static constexpr int WHITE_TEXTURE_DIM = 1;                 // 白テクスチャ寸法
-    static constexpr uint32_t WHITE_TEXTURE_COLOR = 0xFFFFFFFF; // 白テクスチャ色値
-
     // 画面遷移のアニメーション状態
     enum class TransitionState
     {
@@ -93,10 +90,12 @@ public:
     }
 
 private:
-    void CreateBlankTexture(ID3D11Device* device);
+    void UpdateButtonLayout(float screenW, float screenH);
 
     std::vector<Button> m_buttons; // ボタンリスト
     int m_selectedIndex = 0;       // 選択中インデックス
+    float m_lastScreenW = 0.0f;    // 前回レイアウト計算時の画面幅
+    float m_lastScreenH = 0.0f;    // 前回レイアウト計算時の画面高さ
 
     bool m_tutorialClicked = false; // チュートリアルクリックフラグ
     bool m_startClicked = false;    // スタートクリックフラグ
@@ -112,5 +111,4 @@ private:
 
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_blankTexture; // 白テクスチャ
     std::unique_ptr<DirectX::SpriteBatch> m_spriteBatch;             // スプライトバッチ
-    std::unique_ptr<DirectX::CommonStates> m_states;                 // コモンステート
 };

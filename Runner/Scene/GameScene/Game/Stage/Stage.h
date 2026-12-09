@@ -10,15 +10,11 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include <cstdint>
 #include <DirectXMath.h>
 
-// マップ内に自動生成するアイテムの種類
-enum class SpawnItemType
-{
-    GoldenBar,  // 金塊
-    UtahTeapot, // ティーポット
-    Fuse        // ヒューズ
-};
+class DoorComponent;
+class BoxColliderComponent;
 
 // 迷路ステージ全体の構造（壁、床、アイテム、ギミックなど）を管理・描画するクラス
 class Stage : public ICollisionSource
@@ -36,6 +32,22 @@ private:
     static constexpr int ITEM_SPAWN_CHANCE = 60; // 配置された棚の上にアイテムが生成される確率
 
     static constexpr int MAX_DOORS_PER_FLOOR = 4; // 1階層あたりに配置されるドアの最大数
+
+    // 動的オブジェクト判定高速化用のキャッシュ構造体
+    struct DynamicColliderEntry
+    {
+        GameObject* owner;
+        DoorComponent* doorComp;
+        BoxColliderComponent* boxCol;
+    };
+
+    struct DynamicDoorEntry
+    {
+        DoorComponent* doorComp;
+        int floor;
+        int gridX;
+        int gridY;
+    };
 
 public:
     // タイルの種類を表す定数
@@ -90,8 +102,9 @@ public:
     }
 
 private:
-    void GenerateShelvesAndItems(GameContext& context, std::set<std::tuple<int, int, int>>& occupiedCells);
-    void GenerateDoors(GameContext& context, std::set<std::tuple<int, int, int>>& occupiedCells);
+    void GenerateShelvesAndItems(GameContext& context, std::vector<uint8_t>& occupiedCells);
+    void GenerateDoors(GameContext& context, std::vector<uint8_t>& occupiedCells);
+    void EnsureDynamicCaches() const;
 
     std::unique_ptr<Wall> m_wallResource;                 // 壁を描画するためのリソース管理クラス
     std::vector<DirectX::XMFLOAT4X4> m_wallTransforms;    // 壁ポリゴンの配置行列リスト
@@ -102,6 +115,13 @@ private:
     // 地形の固定コライダー
     std::vector<DirectX::BoundingBox> m_wallColliders;  // 壁や階段横の落下防止用コライダーリスト
     std::vector<DirectX::BoundingBox> m_floorColliders; // 床部分のコライダーリスト
+
+    // 動的オブジェクトの検索用キャッシュ
+    mutable std::vector<DynamicColliderEntry> m_cachedDynamicColliders;
+    mutable std::vector<DynamicDoorEntry> m_cachedDynamicDoors;
+    mutable size_t m_cachedDynamicObjectCount = static_cast<size_t>(-1);
+    mutable const GameObject* m_cachedFirstDynamicObj = nullptr;
+    mutable const GameObject* m_cachedLastDynamicObj = nullptr;
 
     // マップ全体のグリッドデータ
     std::vector<std::vector<std::vector<int>>> m_grid3D;

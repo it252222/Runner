@@ -75,4 +75,8 @@ private:
     // 描画設定パラメータ
     float m_parallaxScale; // 視差マッピングの凹凸スケール
     bool m_isCeiling;      // 天井として描画するかどうかのフラグ
+
+    // ライト定数バッファの重複転送回避用キャッシュ
+    LightConstantBuffer m_cachedLightCB = {};
+    bool m_hasCachedLightCB = false;
 };

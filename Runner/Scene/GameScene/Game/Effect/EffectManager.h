@@ -1,8 +1,6 @@
 ﻿#pragma once
-#include "pch.h"
 #include "GameContext.h"
 #include <SimpleMath.h>
-#include <CommonStates.h>
 #include <DirectXColors.h>
 #include <wrl/client.h>
 #include <vector>
@@ -62,7 +60,7 @@ struct ParticleVertex
 class EffectManager
 {
 private:
-    static const int MAX_PARTICLES = 1000; // 同時に存在できる最大パーティクル数
+    static constexpr int MAX_PARTICLES = 1000; // 同時に存在できる最大パーティクル数
 
 public:
     void Initialize(ID3D11Device* device, ID3D11DeviceContext* context);
@@ -74,8 +72,7 @@ public:
                     DirectX::SimpleMath::Color color);
 
 private:
-    // 描画ステート・テクスチャリソース
-    std::unique_ptr<DirectX::CommonStates> m_states;
+    // テクスチャ・パーティクルリスト
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_texture; // パーティクル用テクスチャ
     std::vector<Particle> m_particles;                          // アクティブなパーティクルのリスト
 

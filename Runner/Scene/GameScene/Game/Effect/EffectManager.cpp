@@ -20,7 +20,7 @@ namespace EffectPresets
         0.5f,
         0.8f, // 寿命
         0.1f,
-        0.2f,              // 大きさ 
+        0.2f,              // 大きさ
         EffectShape::Ring, // 形状
         0.1f,              // 高さのオフセット
         1.0f               // 散らばり幅
@@ -90,13 +90,13 @@ namespace
 /**
  * @brief エフェクトマネージャーを初期化し、テクスチャ、バッファ、シェーダー群を読み込む
  */
-void EffectManager::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
+void EffectManager::Initialize(ID3D11Device* device, ID3D11DeviceContext* /*context*/)
 {
-    m_states = std::make_unique<DirectX::CommonStates>(device);
+    m_particles.reserve(MAX_PARTICLES);
 
     // パーティクル用テクスチャの読み込み
-    HRESULT hrTex =
-        DirectX::CreateDDSTextureFromFile(device, L"Resources/Textures/Shadow.dds", nullptr, m_texture.ReleaseAndGetAddressOf());
+    HRESULT hrTex = DirectX::CreateDDSTextureFromFile(device, L"Resources/Textures/Shadow.dds", nullptr,
+                                                      m_texture.ReleaseAndGetAddressOf());
     if (FAILED(hrTex))
         OutputDebugStringW(L"エラー: Shadow.dds が読み込めません。\n");
 
@@ -145,13 +145,20 @@ void EffectManager::Initialize(ID3D11Device* device, ID3D11DeviceContext* contex
 
 /**
  * @brief 指定された位置と設定で新しくパーティクル群を発生させる
- * 
+ *
  * @param worldPos ワールド座標での発生位置
  * @param config エフェクトの設定
  * @param color パーティクルの色
  */
-void EffectManager::PlayEffect(const DirectX::SimpleMath::Vector3& worldPos, const EffectConfig& config, DirectX::SimpleMath::Color color)
+void EffectManager::PlayEffect(const DirectX::SimpleMath::Vector3& worldPos, const EffectConfig& config,
+                               DirectX::SimpleMath::Color color)
 {
+    if (config.numParticles <= 0 || m_particles.size() >= MAX_PARTICLES)
+        return;
+
+    const float invNumParticles =
+        (config.shape == EffectShape::Ring) ? (DirectX::XM_2PI / static_cast<float>(config.numParticles)) : 0.0f;
+
     for (int i = 0; i < config.numParticles; ++i)
     {
         // 最大パーティクル数に達している場合は生成を中断
@@ -170,7 +177,7 @@ void EffectManager::PlayEffect(const DirectX::SimpleMath::Vector3& worldPos, con
         {
             case EffectShape::Ring:
                 // 360度に均等な角度で放射状に広げる
-                angle = (i / static_cast<float>(config.numParticles)) * DirectX::XM_2PI;
+                angle = i * invNumParticles;
                 p.velocityX = std::cos(angle) * speed;
                 p.velocityZ = std::sin(angle) * speed;
                 p.velocityY = RandomFloat(config.velYMin, config.velYMax);
@@ -205,62 +212,72 @@ void EffectManager::PlayEffect(const DirectX::SimpleMath::Vector3& worldPos, con
 
 /**
  * @brief すべてのアクティブなパーティクルの位置、速度、寿命を更新する
- * 
+ *
  * @param context ゲームコンテキスト
  */
 void EffectManager::Update(GameContext& context)
 {
+    if (m_particles.empty())
+        return;
+
     float dt = static_cast<float>(context.timer.GetElapsedSeconds());
 
-    for (auto it = m_particles.begin(); it != m_particles.end();)
+    size_t i = 0;
+    while (i < m_particles.size())
     {
-        it->lifeTime -= dt;
-        if (it->lifeTime <= 0.0f)
+        Particle& p = m_particles[i];
+        p.lifeTime -= dt;
+        if (p.lifeTime <= 0.0f)
         {
-            // 寿命が尽きたパーティクルをリストから削除
-            it = m_particles.erase(it);
+            // 寿命が尽きたパーティクルをリストから削除（末尾要素とのスワップでO(1)削除）
+            p = m_particles.back();
+            m_particles.pop_back();
         }
         else
         {
             // 空気抵抗による速度減衰を適用
-            it->velocityX *= 0.95f;
-            it->velocityZ *= 0.95f;
+            p.velocityX *= 0.95f;
+            p.velocityZ *= 0.95f;
 
             // 速度に基づいてワールド位置を更新
-            it->worldPos.x += it->velocityX * dt;
-            it->worldPos.y += it->velocityY * dt;
-            it->worldPos.z += it->velocityZ * dt;
-            ++it;
+            p.worldPos.x += p.velocityX * dt;
+            p.worldPos.y += p.velocityY * dt;
+            p.worldPos.z += p.velocityZ * dt;
+            ++i;
         }
     }
 }
 
 /**
  * @brief ジオメトリシェーダーとポイントリストプリミティブを使用して、すべてのパーティクルを描画する
- * 
+ *
  * @param context ゲームコンテキスト
  * @param view ビュー行列
  * @param proj 射影行列
  * @param cameraPos カメラのワールド座標
  */
-void EffectManager::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj, const DirectX::XMFLOAT3& cameraPos)
+void EffectManager::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CXMMATRIX proj,
+                           const DirectX::XMFLOAT3& cameraPos)
 {
     if (m_particles.empty() || !m_vertexShader || !m_geometryShader || !m_pixelShader)
         return;
 
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
+    auto& states = context.commonStates;
 
     // 頂点バッファをマップして最新のパーティクルデータをGPUに転送
     D3D11_MAPPED_SUBRESOURCE mapped;
     if (SUCCEEDED(deviceContext->Map(m_vertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
     {
-        ParticleVertex* vertices = (ParticleVertex*)mapped.pData;
-        for (size_t i = 0; i < m_particles.size(); ++i)
+        auto* vertices = static_cast<ParticleVertex*>(mapped.pData);
+        const size_t count = m_particles.size();
+        for (size_t i = 0; i < count; ++i)
         {
-            vertices[i].pos = m_particles[i].worldPos;
-            vertices[i].size = m_particles[i].scale;
-            vertices[i].color = m_particles[i].color;
-            vertices[i].color.w *= (m_particles[i].lifeTime / m_particles[i].maxLifeTime);
+            const Particle& p = m_particles[i];
+            vertices[i].pos = p.worldPos;
+            vertices[i].size = p.scale;
+            vertices[i].color = p.color;
+            vertices[i].color.w *= (p.lifeTime / p.maxLifeTime);
         }
         deviceContext->Unmap(m_vertexBuffer.Get(), 0);
     }
@@ -270,12 +287,13 @@ void EffectManager::Render(GameContext& context, DirectX::CXMMATRIX view, Direct
     cb.View = XMMatrixTranspose(view);
     cb.Projection = XMMatrixTranspose(proj);
     cb.CameraPos = cameraPos;
+    cb.padding = 0.0f;
     deviceContext->UpdateSubresource(m_constantBuffer.Get(), 0, nullptr, &cb, 0, 0);
 
     // 描画ステートの設定
-    deviceContext->OMSetBlendState(m_states->Additive(), nullptr, 0xFFFFFFFF);
-    deviceContext->OMSetDepthStencilState(m_states->DepthNone(), 0);
-    deviceContext->RSSetState(m_states->CullNone());
+    deviceContext->OMSetBlendState(states.Additive(), nullptr, 0xFFFFFFFF);
+    deviceContext->OMSetDepthStencilState(states.DepthNone(), 0);
+    deviceContext->RSSetState(states.CullNone());
 
     // 頂点バッファとプリミティブトポロジの設定
     UINT stride = sizeof(ParticleVertex);
@@ -294,15 +312,16 @@ void EffectManager::Render(GameContext& context, DirectX::CXMMATRIX view, Direct
     if (m_texture)
     {
         deviceContext->PSSetShaderResources(0, 1, m_texture.GetAddressOf());
-        auto sampler = m_states->LinearWrap();
+        auto sampler = states.LinearWrap();
         deviceContext->PSSetSamplers(0, 1, &sampler);
     }
 
     // パーティクルの描画実行
-    deviceContext->Draw((UINT)m_particles.size(), 0);
+    deviceContext->Draw(static_cast<UINT>(m_particles.size()), 0);
 
     // ステートの復元
     deviceContext->GSSetShader(nullptr, nullptr, 0);
-    deviceContext->OMSetBlendState(m_states->Opaque(), nullptr, 0xFFFFFFFF);
-    deviceContext->OMSetDepthStencilState(m_states->DepthDefault(), 0);
+    deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    deviceContext->OMSetBlendState(states.Opaque(), nullptr, 0xFFFFFFFF);
+    deviceContext->OMSetDepthStencilState(states.DepthDefault(), 0);
 }

@@ -1,11 +1,9 @@
 ﻿#pragma once
 #include <memory>
-#include <vector>
 #include <DirectXMath.h>
 #include <Model.h>
 #include <Effects.h>
 #include <CommonStates.h>
-#include <wrl/client.h>
 #include "Animation.h"
 
 // 3人称視点時のプレイヤーのスケルタルアニメーションと描画を管理するクラス
@@ -29,6 +27,5 @@ private:
     std::shared_ptr<DX::AnimationSDKMESH> m_animation; // 歩行などのアニメーションデータ
 
     // ボーン変換配列
-    DirectX::ModelBone::TransformArray m_bone;     // 計算済みの最終ボーン変換行列配列
-    DirectX::ModelBone::TransformArray m_animBone; // アニメーション適用中のボーン変換行列配列
+    DirectX::ModelBone::TransformArray m_bone; // 計算済みの最終ボーン変換行列配列
 };

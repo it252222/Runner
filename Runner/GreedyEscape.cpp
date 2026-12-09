@@ -9,20 +9,16 @@
 #include "Scene/ResultScene/ResulutScene.h"
 #include "Scene/GameOverScene/GameOverScene.h"
 #include "Scene/StageEditor/StageEditorScene.h"
-#include "InputManager.h"
 #include "Scene/GameScene/Game/Component/ItemComponent.h"
 #include "Scene/GameScene/Game/Component/TutorialTextComponent.h"
 
-using Microsoft::WRL::ComPtr;
-
-GreedyEscape::GreedyEscape() noexcept(false)
-    : m_states{}, m_debugRenderer{}, m_overrideView(DirectX::XMMatrixIdentity()), m_overrideProjection(DirectX::XMMatrixIdentity())
+GreedyEscape::GreedyEscape() noexcept(false) : m_states{}, m_debugRenderer{}
 {
 }
 
 /**
  * @brief 初期化処理
- * 
+ *
  * @param deviceResources デバイスリソース
  * @param timer ステップタイマー
  */
@@ -52,7 +48,8 @@ void GreedyEscape::Initialize(DX::DeviceResources* deviceResources, DX::StepTime
     m_sceneManager.SetFirstScene(SceneId::TitleScene, *m_gameContext);
 
     PrefabManager::GetInstance().RegisterComponent("Item", []() { return std::make_unique<ItemComponent>(); });
-    PrefabManager::GetInstance().RegisterComponent("TutorialText",[]() { return std::make_unique<TutorialTextComponent>(); });
+    PrefabManager::GetInstance().RegisterComponent("TutorialText",
+                                                   []() { return std::make_unique<TutorialTextComponent>(); });
 }
 
 /**
@@ -61,15 +58,6 @@ void GreedyEscape::Initialize(DX::DeviceResources* deviceResources, DX::StepTime
 #pragma region Frame Update
 void GreedyEscape::Update()
 {
-    float elapsedTime = float(m_timer->GetElapsedSeconds());
-    elapsedTime;
-
-    // キーボード状態の取得
-    auto keyboard = InputManager::GetInstance().GetKeyboardState();
-
-    // マウス状態の取得
-    auto mouse = InputManager::GetInstance().GetMouseState();
-
     // シーンマネージャーの更新
     m_sceneManager.Update(*m_gameContext);
 }
@@ -90,14 +78,13 @@ void GreedyEscape::Render()
     // PIXイベントの開始
     m_deviceResources->PIXBeginEvent(L"Render");
     auto context = m_deviceResources->GetD3DDeviceContext();
-    context;
 
     // シーンマネージャーの描画
     m_sceneManager.Render(*m_gameContext);
 
     // デバッグレンダラーの描画
     m_debugRenderer->Render(context, m_states.get());
-    
+
     // PIXイベントの終了
     m_deviceResources->PIXEndEvent();
 }
@@ -166,15 +153,13 @@ void GreedyEscape::OnDeviceRestored()
 
 /**
  * @brief ウィンドウサイズ変更時の処理
- * 
+ *
  * @param width 幅
  * @param height 高さ
  */
-void GreedyEscape::OnWindowSizeChanged(int width, int height)
+void GreedyEscape::OnWindowSizeChanged(int /*width*/, int /*height*/)
 {
     // ウィンドウサイズ変更をシーンマネージャーに通知
-    width;
-    height;
     CreateWindowSizeDependentResources();
 }
 
@@ -184,9 +169,9 @@ void GreedyEscape::OnWindowSizeChanged(int width, int height)
 void GreedyEscape::CreateEmptyObject()
 {
     // ゲームマネージャーが存在する場合は空のオブジェクトを生成する
-    if (GameManager::GetInstance())
+    if (auto* gm = GameManager::GetInstance())
     {
-        GameManager::GetInstance()->CreateEmptyObject();
+        gm->CreateEmptyObject();
     }
 }
 
@@ -197,12 +182,15 @@ void GreedyEscape::CreateEmptyObject()
 void GreedyEscape::SpawnPrefabInScene(const std::string& prefabName)
 {
     // ゲームマネージャーが存在する場合はプレハブをシーンにスポーンする
-    GameManager::GetInstance()->SpawnPrefabInScene(prefabName);
+    if (auto* gm = GameManager::GetInstance())
+    {
+        gm->SpawnPrefabInScene(prefabName);
+    }
 }
 
 /**
  * @brief シーンを切り替える
- * 
+ *
  * @param id シーンID
  */
 void GreedyEscape::ChangeScene(SceneId id)
@@ -213,7 +201,7 @@ void GreedyEscape::ChangeScene(SceneId id)
 
 /**
  * @brief ヒエラルキーオブジェクトを取得する
- * 
+ *
  * @return 選択オブジェクト情報のベクター
  */
 std::vector<SelectedObjectInfo> GreedyEscape::GetHierarchyObjects() const
@@ -232,28 +220,18 @@ std::vector<SelectedObjectInfo> GreedyEscape::GetHierarchyObjects() const
  */
 std::vector<SelectedObjectInfo> GreedyEscape::GetHierarchyObjects()
 {
-    // ゲームマネージャーが存在する場合はヒエラルキーオブジェクトを取得する
-    if (auto* gm = GameManager::GetInstance())
-    {
-        return gm->GetHierarchyObjects();
-    }
-    return {};
+    return static_cast<const GreedyEscape*>(this)->GetHierarchyObjects();
 }
 #pragma endregion
 
 /**
  * @brief 上書きカメラを設定する
- * 
+ *
  * @param view ビュー行列
  * @param projection プロジェクション行列
  */
 void GreedyEscape::SetOverrideCamera(DirectX::XMMATRIX view, DirectX::XMMATRIX projection)
 {
-    // 上書きカメラを有効化し、ビュー行列とプロジェクション行列を設定
-    m_useOverrideCamera = true;
-    m_overrideView = view;
-    m_overrideProjection = projection;
-
     // ゲームコンテキストが存在する場合は上書きカメラ情報を設定
     if (m_gameContext)
     {
@@ -274,9 +252,6 @@ void GreedyEscape::SetOverrideCamera(DirectX::XMMATRIX view, DirectX::XMMATRIX p
  */
 void GreedyEscape::ClearOverrideCamera()
 {
-    // 上書きカメラを無効化
-    m_useOverrideCamera = false;
-
     // ゲームコンテキストが存在する場合は上書きカメラ情報をクリア
     if (m_gameContext)
     {

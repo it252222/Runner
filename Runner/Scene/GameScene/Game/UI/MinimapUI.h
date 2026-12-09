@@ -7,9 +7,21 @@
 #include <SimpleMath.h>
 #include <wrl/client.h>
 #include <vector>
+#include <cstdint>
 
 class MinimapUI
 {
+private:
+    // 階層ごとの探索範囲キャッシュ用構造体
+    struct FloorBounds
+    {
+        int minX = 0;
+        int maxX = -1;
+        int minY = 0;
+        int maxY = -1;
+        bool hasContent = false;
+    };
+
 public:
     MinimapUI();
 
@@ -22,6 +34,7 @@ private:
     void CreateIconTexture(ID3D11Device* device);
     DirectX::SimpleMath::Vector2 WorldToMinimapPos(const DirectX::SimpleMath::Vector3& worldPos,
                                                    float currentScale) const;
+    void EnsureFloorAllocated(int floorIdx);
 
 private:
     // メンバー変数
@@ -41,8 +54,9 @@ private:
     DirectX::SimpleMath::Vector3 m_playerPos;
     std::vector<DirectX::SimpleMath::Vector3> m_enemyPositions;
 
-    // 探索済みマップを管理する3次元配列
-    std::vector<std::vector<std::vector<bool>>> m_explored;
+    // 探索済みマップを管理するフラット配列
+    std::vector<uint8_t> m_explored;
+    std::vector<FloorBounds> m_floorBounds;
 
     // マップの構造データへの参照と、プレイヤーが現在いる階層
     const Stage* m_currentStage = nullptr;

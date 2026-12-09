@@ -3,6 +3,7 @@
 #include "GameSettings.h"
 #include "AudioManager.h"
 #include "InputManager.h"
+#include "../GameEngine/Engine/System/ResourceManager.h"
 #include <algorithm>
 
 /**
@@ -24,23 +25,8 @@ void SettingsUI::Initialize(GameContext& context)
     // UI描画用のSpriteBatchを初期化
     m_spriteBatch = std::make_unique<DirectX::SpriteBatch>(deviceContext);
 
-    // 単色のピクセルテクスチャを作成
-    D3D11_TEXTURE2D_DESC desc = {};
-    desc.Width = WHITE_TEXTURE_DIMENSION;
-    desc.Height = WHITE_TEXTURE_DIMENSION;
-    desc.MipLevels = 1;
-    desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    desc.SampleDesc.Count = 1;
-    desc.Usage = D3D11_USAGE_IMMUTABLE;
-    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-
-    uint32_t color = WHITE_TEXTURE_COLOR_VAL;
-    D3D11_SUBRESOURCE_DATA initData = {&color, sizeof(uint32_t), 0};
-
-    Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
-    device->CreateTexture2D(&desc, &initData, texture.GetAddressOf());
-    device->CreateShaderResourceView(texture.Get(), nullptr, m_whiteTexture.GetAddressOf());
+    // 共有の単色白テクスチャを取得
+    m_whiteTexture = ResourceManager::GetInstance().GetWhiteTexture(device);
 
     // 初期状態をリセット
     ResetState();
@@ -55,6 +41,34 @@ void SettingsUI::ResetState()
 
     // 画面を開いた瞬間にすでに左ボタンが押されていた場合離す操作による誤クリックを防ぐ
     m_ignoreNextRelease = InputManager::GetInstance().IsMouseButtonHeld(InputManager::MouseButton::Left);
+}
+
+/**
+ * @brief 画面解像度に応じたレイアウト数値を計算する
+ */
+SettingsUI::LayoutMetrics SettingsUI::CalculateLayout(GameContext& context) const
+{
+    // 画面サイズと中心座標の取得
+    auto size = context.deviceResources.GetOutputSize();
+    float sw = static_cast<float>(size.right - size.left);
+    float sh = static_cast<float>(size.bottom - size.top);
+
+    // 解像度に応じた動的スケールの計算
+    float uiScale = std::max(0.1f, std::min(sw / 1280.0f, sh / 720.0f));
+
+    return LayoutMetrics{
+        sw,
+        sh,
+        sw / 2.0f,
+        sh / 2.0f,
+        uiScale,
+        SLIDER_WIDTH * uiScale,
+        SLIDER_HALF_W * uiScale,
+        SLIDER_HEIGHT * uiScale,
+        BUTTON_WIDTH * uiScale,
+        BUTTON_HALF_W * uiScale,
+        BUTTON_HEIGHT * uiScale,
+    };
 }
 
 /**
@@ -78,87 +92,74 @@ SettingsUI::Result SettingsUI::Update(GameContext& context, bool inGame)
         isLeftReleased = false; // 今回のリリース判定は無効化する
     }
 
+    if (!isLeftPressed && !isLeftReleased)
+    {
+        return Result::None;
+    }
+
     // 画面座標系とウィンドウのサイズを取得して、マウス座標を正規化する
     HWND hwnd = context.deviceResources.GetWindow();
     RECT clientRect;
     GetClientRect(hwnd, &clientRect);
     float clientW = static_cast<float>(clientRect.right - clientRect.left);
     float clientH = static_cast<float>(clientRect.bottom - clientRect.top);
-
-    // 実際の出力サイズを取得して、スケーリングを考慮したマウス座標を計算する
-    auto size = context.deviceResources.GetOutputSize();
-    float screenW = static_cast<float>(size.right - size.left);
-    float screenH = static_cast<float>(size.bottom - size.top);
-
-    // X,Y座標を判定に使うため生のマウス状態から取得
-    auto mouseState = inputManager.GetMouseState();
-    float mouseX = static_cast<float>(mouseState.x) * (screenW / clientW);
-    float mouseY = static_cast<float>(mouseState.y) * (screenH / clientH);
-
-    // 解像度に応じた動的スケール
-    float scaleX = screenW / 1280.0f;
-    float scaleY = screenH / 720.0f;
-    float uiScale = std::min(scaleX, scaleY);
-    if (uiScale < 0.1f)
+    if (clientW <= 0.0f || clientH <= 0.0f)
     {
-        uiScale = 0.1f;
+        return Result::None;
     }
 
     // スケール済みのレイアウト用数値を計算
-    float scaledSliderW = SLIDER_WIDTH * uiScale;
-    float scaledSliderHalfW = SLIDER_HALF_W * uiScale;
-    float scaledSliderH = SLIDER_HEIGHT * uiScale;
-    float scaledHitPad = SLIDER_HIT_PAD * uiScale;
+    LayoutMetrics layout = CalculateLayout(context);
 
-    float scaledBtnW = BUTTON_WIDTH * uiScale;
-    float scaledBtnHalfW = BUTTON_HALF_W * uiScale;
-    float scaledBtnH = BUTTON_HEIGHT * uiScale;
+    // X,Y座標を判定に使うため生のマウス状態から取得
+    auto mouseState = inputManager.GetMouseState();
+    float mouseX = static_cast<float>(mouseState.x) * (layout.screenW / clientW);
+    float mouseY = static_cast<float>(mouseState.y) * (layout.screenH / clientH);
 
+    float scaledHitPad = SLIDER_HIT_PAD * layout.uiScale;
     Result res = Result::None;
 
     // 画面中央を基準として判定を行う
-    float cx = screenW / 2.0f;
-    float cy = screenH / 2.0f;
+    float cx = layout.cx;
+    float cy = layout.cy;
+    float uiScale = layout.uiScale;
 
     // メイン画面の判定
     if (m_state == State::Main)
     {
         // スライダーのドラッグ操作判定
-        if (isLeftPressed)
+        if (isLeftPressed && mouseX >= cx - layout.scaledSliderHalfW && mouseX <= cx + layout.scaledSliderHalfW)
         {
             // カメラ感度スライダー
-            if (mouseX >= cx - scaledSliderHalfW && mouseX <= cx + scaledSliderHalfW &&
-                mouseY >= cy + (SENS_SLIDER_Y * uiScale) - scaledHitPad &&
-                mouseY <= cy + (SENS_SLIDER_Y * uiScale) + scaledSliderH + scaledHitPad)
+            if (mouseY >= cy + (SENS_SLIDER_Y * uiScale) - scaledHitPad &&
+                mouseY <= cy + (SENS_SLIDER_Y * uiScale) + layout.scaledSliderH + scaledHitPad)
             {
-                float val = (mouseX - (cx - scaledSliderHalfW)) / scaledSliderW;
+                float val = std::clamp((mouseX - (cx - layout.scaledSliderHalfW)) / layout.scaledSliderW, 0.0f, 1.0f);
                 GameSettings::GetInstance().cameraSensitivity = SENS_MIN + val * SENS_RANGE;
             }
 
             // マスター音量スライダー
-            if (mouseX >= cx - scaledSliderHalfW && mouseX <= cx + scaledSliderHalfW &&
-                mouseY >= cy + (VOL_SLIDER_Y * uiScale) - scaledHitPad &&
-                mouseY <= cy + (VOL_SLIDER_Y * uiScale) + scaledSliderH + scaledHitPad)
+            if (mouseY >= cy + (VOL_SLIDER_Y * uiScale) - scaledHitPad &&
+                mouseY <= cy + (VOL_SLIDER_Y * uiScale) + layout.scaledSliderH + scaledHitPad)
             {
-                float val = (mouseX - (cx - scaledSliderHalfW)) / scaledSliderW;
+                float val = std::clamp((mouseX - (cx - layout.scaledSliderHalfW)) / layout.scaledSliderW, 0.0f, 1.0f);
                 GameSettings::GetInstance().masterVolume = val;
                 AudioManager::GetInstance().ApplyMasterVolume();
             }
         }
 
         // ボタンのクリック操作判定
-        if (isLeftReleased)
+        if (isLeftReleased && mouseX >= cx - layout.scaledBtnHalfW && mouseX <= cx + layout.scaledBtnHalfW)
         {
             // 閉じるボタン
-            if (mouseX >= cx - scaledBtnHalfW && mouseX <= cx + scaledBtnHalfW &&
-                mouseY >= cy + (CLOSE_BTN_Y * uiScale) && mouseY <= cy + (CLOSE_BTN_Y * uiScale) + scaledBtnH)
+            if (mouseY >= cy + (CLOSE_BTN_Y * uiScale) && mouseY <= cy + (CLOSE_BTN_Y * uiScale) + layout.scaledBtnH)
             {
                 res = Result::Close;
             }
 
             // タイトルへ戻るボタン
-            if (inGame && mouseX >= cx - scaledBtnHalfW && mouseX <= cx + scaledBtnHalfW &&
-                mouseY >= cy + (TITLE_BTN_Y * uiScale) && mouseY <= cy + (TITLE_BTN_Y * uiScale) + scaledBtnH)
+            if (inGame && mouseY >= cy + (TITLE_BTN_Y * uiScale) &&
+                mouseY <= cy + (TITLE_BTN_Y * uiScale) + layout.scaledBtnH)
             {
                 m_state = State::ConfirmTitle;
             }
@@ -203,32 +204,13 @@ void SettingsUI::Draw(GameContext& context, TextRenderer* textRenderer, bool inG
     // 非乗算アルファでスプライトの描画を開始
     m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, context.commonStates.NonPremultiplied());
 
-    // 画面サイズと中心座標の取得
-    auto size = context.deviceResources.GetOutputSize();
-    float sw = static_cast<float>(size.right - size.left);
-    float sh = static_cast<float>(size.bottom - size.top);
-    float cx = sw / 2.0f;
-    float cy = sh / 2.0f;
-
-    // 解像度に応じた動的スケールの計算
-    float scaleX = sw / 1280.0f;
-    float scaleY = sh / 720.0f;
-    float uiScale = std::min(scaleX, scaleY);
-    if (uiScale < 0.1f)
-        uiScale = 0.1f;
-
-    // スケール済みのレイアウト用数値を計算
-    float scaledSliderW = SLIDER_WIDTH * uiScale;
-    float scaledSliderHalfW = SLIDER_HALF_W * uiScale;
-    float scaledSliderH = SLIDER_HEIGHT * uiScale;
-    float scaledKnobW = KNOB_WIDTH * uiScale;
-    float scaledKnobHalfW = KNOB_HALF_W * uiScale;
-    float scaledKnobH = KNOB_HEIGHT * uiScale;
-
-    // スケール済みのボタン用数値を計算
-    float scaledBtnW = BUTTON_WIDTH * uiScale;
-    float scaledBtnHalfW = BUTTON_HALF_W * uiScale;
-    float scaledBtnH = BUTTON_HEIGHT * uiScale;
+    // 画面サイズとレイアウト数値の取得
+    LayoutMetrics layout = CalculateLayout(context);
+    float sw = layout.screenW;
+    float sh = layout.screenH;
+    float cx = layout.cx;
+    float cy = layout.cy;
+    float uiScale = layout.uiScale;
 
     // 画面全体を半透明の黒で塗りつぶす
     DrawRect(0.0f, 0.0f, sw, sh, DirectX::SimpleMath::Color(0.0f, 0.0f, 0.0f, BACKGROUND_ALPHA));
@@ -237,54 +219,69 @@ void SettingsUI::Draw(GameContext& context, TextRenderer* textRenderer, bool inG
     {
         if (m_state == State::Main)
         {
-            // タイトルテキストの描画
-            RECT titleRect = {(LONG)(cx - scaledBtnW), (LONG)(cy + TITLE_Y * uiScale), (LONG)(cx + scaledBtnW),
-                              (LONG)(cy + (TITLE_Y + TITLE_HEIGHT_OFFSET) * uiScale)};
-            textRenderer->DrawStringInRect(m_spriteBatch.get(), L"設定", titleRect, DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f),
-                                           TextAlignment::Center, TITLE_TEXT_SCALE);
-            // カメラ感度
-            textRenderer->DrawString(m_spriteBatch.get(), L"カメラ感度",
-                                     DirectX::SimpleMath::Vector2(cx - scaledSliderHalfW, cy + SENS_TEXT_Y * uiScale),
-                                     DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f), TextAlignment::Left, LABEL_TEXT_SCALE);
+            float scaledKnobW = KNOB_WIDTH * uiScale;
+            float scaledKnobHalfW = KNOB_HALF_W * uiScale;
+            float scaledKnobH = KNOB_HEIGHT * uiScale;
+            float knobOffsetY = (scaledKnobH - layout.scaledSliderH) / 2.0f;
 
-            DrawRect(cx - scaledSliderHalfW, cy + SENS_SLIDER_Y * uiScale, scaledSliderW, scaledSliderH,
-                     DirectX::SimpleMath::Color(0.3f, 0.3f, 0.3f, 1.0f));
+            // タイトルテキストの描画
+            RECT titleRect = {static_cast<LONG>(cx - layout.scaledBtnW), static_cast<LONG>(cy + TITLE_Y * uiScale),
+                              static_cast<LONG>(cx + layout.scaledBtnW),
+                              static_cast<LONG>(cy + (TITLE_Y + TITLE_HEIGHT_OFFSET) * uiScale)};
+            textRenderer->DrawStringInRect(m_spriteBatch.get(), L"設定", titleRect,
+                                           DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f), TextAlignment::Center,
+                                           TITLE_TEXT_SCALE);
+            // カメラ感度
+            textRenderer->DrawString(
+                m_spriteBatch.get(), L"カメラ感度",
+                DirectX::SimpleMath::Vector2(cx - layout.scaledSliderHalfW, cy + SENS_TEXT_Y * uiScale),
+                DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f), TextAlignment::Left, LABEL_TEXT_SCALE);
+
+            DrawRect(cx - layout.scaledSliderHalfW, cy + SENS_SLIDER_Y * uiScale, layout.scaledSliderW,
+                     layout.scaledSliderH, DirectX::SimpleMath::Color(0.3f, 0.3f, 0.3f, 1.0f));
 
             float sensRatio = (GameSettings::GetInstance().cameraSensitivity - SENS_MIN) / SENS_RANGE;
-            DrawRect(cx - scaledSliderHalfW + sensRatio * scaledSliderW - scaledKnobHalfW,
-                     cy + SENS_SLIDER_Y * uiScale - (scaledKnobH - scaledSliderH) / 2.0f, scaledKnobW, scaledKnobH,
+            DrawRect(cx - layout.scaledSliderHalfW + sensRatio * layout.scaledSliderW - scaledKnobHalfW,
+                     cy + SENS_SLIDER_Y * uiScale - knobOffsetY, scaledKnobW, scaledKnobH,
                      DirectX::SimpleMath::Color(0.8f, 0.8f, 0.8f, 1.0f));
 
             // マスター音量
-            textRenderer->DrawString(m_spriteBatch.get(), L"マスター音量",
-                                     DirectX::SimpleMath::Vector2(cx - scaledSliderHalfW, cy + VOL_TEXT_Y * uiScale),
-                                     DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f), TextAlignment::Left, LABEL_TEXT_SCALE);
+            textRenderer->DrawString(
+                m_spriteBatch.get(), L"マスター音量",
+                DirectX::SimpleMath::Vector2(cx - layout.scaledSliderHalfW, cy + VOL_TEXT_Y * uiScale),
+                DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f), TextAlignment::Left, LABEL_TEXT_SCALE);
 
-            DrawRect(cx - scaledSliderHalfW, cy + VOL_SLIDER_Y * uiScale, scaledSliderW, scaledSliderH,
-                     DirectX::SimpleMath::Color(0.3f, 0.3f, 0.3f, 1.0f));
+            DrawRect(cx - layout.scaledSliderHalfW, cy + VOL_SLIDER_Y * uiScale, layout.scaledSliderW,
+                     layout.scaledSliderH, DirectX::SimpleMath::Color(0.3f, 0.3f, 0.3f, 1.0f));
 
             float volRatio = GameSettings::GetInstance().masterVolume;
-            DrawRect(cx - scaledSliderHalfW + volRatio * scaledSliderW - scaledKnobHalfW,
-                     cy + VOL_SLIDER_Y * uiScale - (scaledKnobH - scaledSliderH) / 2.0f, scaledKnobW, scaledKnobH,
+            DrawRect(cx - layout.scaledSliderHalfW + volRatio * layout.scaledSliderW - scaledKnobHalfW,
+                     cy + VOL_SLIDER_Y * uiScale - knobOffsetY, scaledKnobW, scaledKnobH,
                      DirectX::SimpleMath::Color(0.8f, 0.8f, 0.8f, 1.0f));
 
             // 閉じるボタン
-            DrawRect(cx - scaledBtnHalfW, cy + CLOSE_BTN_Y * uiScale, scaledBtnW, scaledBtnH,
+            DrawRect(cx - layout.scaledBtnHalfW, cy + CLOSE_BTN_Y * uiScale, layout.scaledBtnW, layout.scaledBtnH,
                      DirectX::SimpleMath::Color(0.4f, 0.4f, 0.4f, 1.0f));
-            RECT closeRect = {(LONG)(cx - scaledBtnHalfW), (LONG)(cy + CLOSE_BTN_Y * uiScale),
-                              (LONG)(cx + scaledBtnHalfW), (LONG)(cy + (CLOSE_BTN_Y * uiScale) + scaledBtnH)};
-            textRenderer->DrawStringInRect(m_spriteBatch.get(), L"閉じる", closeRect, DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f),
-                                           TextAlignment::Center, BTN_TEXT_SCALE);
+            RECT closeRect = {static_cast<LONG>(cx - layout.scaledBtnHalfW),
+                              static_cast<LONG>(cy + CLOSE_BTN_Y * uiScale),
+                              static_cast<LONG>(cx + layout.scaledBtnHalfW),
+                              static_cast<LONG>(cy + (CLOSE_BTN_Y * uiScale) + layout.scaledBtnH)};
+            textRenderer->DrawStringInRect(m_spriteBatch.get(), L"閉じる", closeRect,
+                                           DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f), TextAlignment::Center,
+                                           BTN_TEXT_SCALE);
 
             // タイトルへ戻るボタン
             if (inGame)
             {
-                DrawRect(cx - scaledBtnHalfW, cy + TITLE_BTN_Y * uiScale, scaledBtnW, scaledBtnH,
+                DrawRect(cx - layout.scaledBtnHalfW, cy + TITLE_BTN_Y * uiScale, layout.scaledBtnW, layout.scaledBtnH,
                          DirectX::SimpleMath::Color(0.6f, 0.2f, 0.2f, 1.0f));
-                RECT titleR = {(LONG)(cx - scaledBtnHalfW), (LONG)(cy + TITLE_BTN_Y * uiScale),
-                               (LONG)(cx + scaledBtnHalfW), (LONG)(cy + (TITLE_BTN_Y * uiScale) + scaledBtnH)};
+                RECT titleR = {static_cast<LONG>(cx - layout.scaledBtnHalfW),
+                               static_cast<LONG>(cy + TITLE_BTN_Y * uiScale),
+                               static_cast<LONG>(cx + layout.scaledBtnHalfW),
+                               static_cast<LONG>(cy + (TITLE_BTN_Y * uiScale) + layout.scaledBtnH)};
                 textRenderer->DrawStringInRect(m_spriteBatch.get(), L"タイトルに戻る", titleR,
-                                               DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f), TextAlignment::Center, LABEL_TEXT_SCALE);
+                                               DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f),
+                                               TextAlignment::Center, LABEL_TEXT_SCALE);
             }
         }
         else if (m_state == State::ConfirmTitle)
@@ -294,29 +291,33 @@ void SettingsUI::Draw(GameContext& context, TextRenderer* textRenderer, bool inG
             float confirmMsgBoxHalfW = CONFIRM_MSG_BOX_HALF_W * uiScale;
 
             // 確認メッセージの描画
-            RECT msgRect = {(LONG)(cx - confirmMsgBoxHalfW), (LONG)(cy + CONFIRM_MSG_Y * uiScale),
-                            (LONG)(cx + confirmMsgBoxHalfW), (LONG)(cy)};
+            RECT msgRect = {static_cast<LONG>(cx - confirmMsgBoxHalfW), static_cast<LONG>(cy + CONFIRM_MSG_Y * uiScale),
+                            static_cast<LONG>(cx + confirmMsgBoxHalfW), static_cast<LONG>(cy)};
             textRenderer->DrawStringInRect(m_spriteBatch.get(), L"タイトルに戻りますか?\n今回の探索結果は失われます。",
-                                           msgRect, DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f), TextAlignment::Center,
-                                           BTN_TEXT_SCALE);
+                                           msgRect, DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f),
+                                           TextAlignment::Center, BTN_TEXT_SCALE);
 
             // YESボタン
             DrawRect(cx + CONFIRM_YES_X * uiScale, cy + CONFIRM_BTN_Y * uiScale, confirmBtnW, confirmBtnH,
                      DirectX::SimpleMath::Color(0.6f, 0.2f, 0.2f, 1.0f));
-            RECT yesRect = {(LONG)(cx + CONFIRM_YES_X * uiScale), (LONG)(cy + CONFIRM_BTN_Y * uiScale),
-                            (LONG)(cx + (CONFIRM_YES_X * uiScale) + confirmBtnW),
-                            (LONG)(cy + (CONFIRM_BTN_Y * uiScale) + confirmBtnH)};
-            textRenderer->DrawStringInRect(m_spriteBatch.get(), L"はい", yesRect, DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f),
-                                           TextAlignment::Center, CONFIRM_BTN_TEXT_SCALE);
+            RECT yesRect = {static_cast<LONG>(cx + CONFIRM_YES_X * uiScale),
+                            static_cast<LONG>(cy + CONFIRM_BTN_Y * uiScale),
+                            static_cast<LONG>(cx + (CONFIRM_YES_X * uiScale) + confirmBtnW),
+                            static_cast<LONG>(cy + (CONFIRM_BTN_Y * uiScale) + confirmBtnH)};
+            textRenderer->DrawStringInRect(m_spriteBatch.get(), L"はい", yesRect,
+                                           DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f), TextAlignment::Center,
+                                           CONFIRM_BTN_TEXT_SCALE);
 
             // NOボタン
             DrawRect(cx + CONFIRM_NO_X * uiScale, cy + CONFIRM_BTN_Y * uiScale, confirmBtnW, confirmBtnH,
                      DirectX::SimpleMath::Color(0.4f, 0.4f, 0.4f, 1.0f));
-            RECT noRect = {(LONG)(cx + CONFIRM_NO_X * uiScale), (LONG)(cy + CONFIRM_BTN_Y * uiScale),
-                           (LONG)(cx + (CONFIRM_NO_X * uiScale) + confirmBtnW),
-                           (LONG)(cy + (CONFIRM_BTN_Y * uiScale) + confirmBtnH)};
-            textRenderer->DrawStringInRect(m_spriteBatch.get(), L"いいえ", noRect, DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f),
-                                           TextAlignment::Center, CONFIRM_BTN_TEXT_SCALE);
+            RECT noRect = {static_cast<LONG>(cx + CONFIRM_NO_X * uiScale),
+                           static_cast<LONG>(cy + CONFIRM_BTN_Y * uiScale),
+                           static_cast<LONG>(cx + (CONFIRM_NO_X * uiScale) + confirmBtnW),
+                           static_cast<LONG>(cy + (CONFIRM_BTN_Y * uiScale) + confirmBtnH)};
+            textRenderer->DrawStringInRect(m_spriteBatch.get(), L"いいえ", noRect,
+                                           DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f), TextAlignment::Center,
+                                           CONFIRM_BTN_TEXT_SCALE);
         }
     }
 

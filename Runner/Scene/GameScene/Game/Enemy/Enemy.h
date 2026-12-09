@@ -3,12 +3,9 @@
 #include "../Player/Player.h"
 #include "../Stage/Stage.h"
 #include "EnemyAnimator.h"
-#include "../GameEngine/Engine/Component/ComponentOwner.h"
-#include <vector>
-#include <queue>
-#include <unordered_map>
 #include "../GameEngine/Engine/Component/GameObject.h"
-#include "Scene/GameScene/Game/Component/LightComponent.h"
+#include <vector>
+#include <memory>
 
 // 敵キャラクターのAI行動状態を示す列挙型
 enum class EnemyState
@@ -77,6 +74,7 @@ private:
     float m_loseTimer;                      // プレイヤーを見失ってからの経過時間タイマー
 
     std::vector<DirectX::XMFLOAT3> m_currentPath; // 移動経路リスト
+    size_t m_pathIndex = 0;                       // 現在の経路ウェイポイントインデックス
 
     // 内部ヘルパー関数
     void ChooseRandomPatrolTarget(const Stage* stage, const Player* player);

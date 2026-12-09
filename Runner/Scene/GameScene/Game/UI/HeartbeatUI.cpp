@@ -2,6 +2,7 @@
 #include "HeartbeatUI.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 /**
  * @brief 心電図UIの初期化処理
@@ -13,10 +14,10 @@ void HeartbeatUI::Initialize(ID3D11Device* device)
     CreateBlankTexture(device);
 
     // 初期データでバッファを平坦な波形で埋めておく
-    for (int i = 0; i < MAX_POINTS; ++i)
-    {
-        m_waveHistory.push_back(0.0f);
-    }
+    m_waveHistory.fill(0.0f);
+    m_headIndex = 0;
+    m_scrollTimer = 0.0f;
+    m_beatTimer = 0.0f;
     m_currentColor = DirectX::SimpleMath::Color(0.0f, 1.0f, 0.0f, 1.0f);
 }
 
@@ -40,10 +41,10 @@ void HeartbeatUI::Update(float dt, float distanceToEnemy)
     float bpm = std::lerp(BPM_MIN, BPM_MAX, danger);
     float bps = bpm / 60.0f;
 
-    m_scrollTimer += dt;
-    const float TIME_PER_POINT = 1.0f / 60.0f;
+    m_scrollTimer += std::min(dt, 0.1f);
+    constexpr float TIME_PER_POINT = 1.0f / 60.0f;
 
-    // 波形を生成・スクロール
+    // 波形を生成・スクロール（リングバッファ上書き）
     while (m_scrollTimer >= TIME_PER_POINT)
     {
         m_scrollTimer -= TIME_PER_POINT;
@@ -56,14 +57,10 @@ void HeartbeatUI::Update(float dt, float distanceToEnemy)
 
         float waveValue = GetWaveValue(m_beatTimer);
         // 危険度が高い時ほど波形にノイズを混ぜる
-        float noise = (static_cast<float>(rand()) / RAND_MAX - 0.5f) * 0.1f * danger;
+        float noise = (static_cast<float>(std::rand()) / static_cast<float>(RAND_MAX) - 0.5f) * 0.1f * danger;
 
-        m_waveHistory.push_back(waveValue + noise);
-
-        if (m_waveHistory.size() > MAX_POINTS)
-        {
-            m_waveHistory.pop_front();
-        }
+        m_waveHistory[m_headIndex] = waveValue + noise;
+        m_headIndex = (m_headIndex + 1) % MAX_POINTS;
     }
 }
 
@@ -76,26 +73,35 @@ void HeartbeatUI::Update(float dt, float distanceToEnemy)
  */
 void HeartbeatUI::Render(DirectX::SpriteBatch* spriteBatch, float screenWidth, float screenHeight)
 {
+    if (!spriteBatch || !m_blankTexture)
+        return;
+
     // 配置の計算
-    float startX = screenWidth - UI_WIDTH - UI_MARGIN_X;
-    float startY = screenHeight - UI_HEIGHT * 0.5f - UI_MARGIN_Y;
-    float pointSpacing = UI_WIDTH / static_cast<float>(MAX_POINTS - 1);
+    const float startX = screenWidth - UI_WIDTH - UI_MARGIN_X;
+    const float startY = screenHeight - UI_HEIGHT * 0.5f - UI_MARGIN_Y;
+    const float halfHeight = UI_HEIGHT * 0.5f;
+    const float pointSpacing = UI_WIDTH / static_cast<float>(MAX_POINTS - 1);
+    const float invMaxPoints = 1.0f / static_cast<float>(MAX_POINTS);
 
     // 点を線で結ぶ
-    for (size_t i = 0; i < m_waveHistory.size() - 1; ++i)
+    for (int i = 0; i < MAX_POINTS - 1; ++i)
     {
+        const size_t idx1 = (m_headIndex + static_cast<size_t>(i)) % MAX_POINTS;
+        const size_t idx2 = (m_headIndex + static_cast<size_t>(i) + 1) % MAX_POINTS;
+
         float x1 = startX + i * pointSpacing;
-        float y1 = startY - (m_waveHistory[i] * UI_HEIGHT * 0.5f);
+        float y1 = startY - (m_waveHistory[idx1] * halfHeight);
 
         float x2 = startX + (i + 1) * pointSpacing;
-        float y2 = startY - (m_waveHistory[i + 1] * UI_HEIGHT * 0.5f);
+        float y2 = startY - (m_waveHistory[idx2] * halfHeight);
 
         // 古いデータほど透明にしてオシロスコープの残像感を出す
-        float alpha = static_cast<float>(i) / static_cast<float>(MAX_POINTS);
+        float alpha = static_cast<float>(i) * invMaxPoints;
         DirectX::SimpleMath::Color drawColor = m_currentColor;
         drawColor.w *= alpha;
 
-        DrawLine(spriteBatch, DirectX::SimpleMath::Vector2(x1, y1), DirectX::SimpleMath::Vector2(x2, y2), drawColor, LINE_THICKNESS);
+        DrawLine(spriteBatch, DirectX::SimpleMath::Vector2(x1, y1), drawColor, DirectX::SimpleMath::Vector2(x2, y2),
+                 LINE_THICKNESS);
     }
 }
 
@@ -105,7 +111,7 @@ void HeartbeatUI::Render(DirectX::SpriteBatch* spriteBatch, float screenWidth, f
  * @param phase 進行度
  * @return float 波形の高さ
  */
-float HeartbeatUI::GetWaveValue(float phase)
+float HeartbeatUI::GetWaveValue(float phase) const
 {
     if (phase < 0.05f)
     {
@@ -142,11 +148,12 @@ float HeartbeatUI::GetWaveValue(float phase)
  *
  * @param spriteBatch スプライトバッチ
  * @param start 始点座標
- * @param end 終点座標
  * @param color 線の色
+ * @param end 終点座標
  * @param thickness 線の太さ
  */
-void HeartbeatUI::DrawLine(DirectX::SpriteBatch* spriteBatch, DirectX::SimpleMath::Vector2 start, DirectX::SimpleMath::Vector2 end, DirectX::SimpleMath::Color color, float thickness)
+void HeartbeatUI::DrawLine(DirectX::SpriteBatch* spriteBatch, DirectX::SimpleMath::Vector2 start,
+                           DirectX::SimpleMath::Color color, DirectX::SimpleMath::Vector2 end, float thickness) const
 {
     DirectX::SimpleMath::Vector2 diff = end - start;
     float length = diff.Length();
@@ -177,6 +184,8 @@ void HeartbeatUI::CreateBlankTexture(ID3D11Device* device)
     D3D11_SUBRESOURCE_DATA initData = {&pixel, sizeof(uint32_t), 0};
 
     Microsoft::WRL::ComPtr<ID3D11Texture2D> tex;
-    device->CreateTexture2D(&desc, &initData, tex.GetAddressOf());
-    device->CreateShaderResourceView(tex.Get(), nullptr, m_blankTexture.ReleaseAndGetAddressOf());
+    if (SUCCEEDED(device->CreateTexture2D(&desc, &initData, tex.GetAddressOf())))
+    {
+        device->CreateShaderResourceView(tex.Get(), nullptr, m_blankTexture.ReleaseAndGetAddressOf());
+    }
 }

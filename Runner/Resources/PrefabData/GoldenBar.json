@@ -1,4 +1,5 @@
 {
+    "children": [],
     "components": [
         {
             "type": "RigidBody"
@@ -10,7 +11,7 @@
                 0.30000001192092896,
                 0.30000001192092896
             ],
-            "texturePath": "Resources/Models/GoldenBer.jpg.dds",
+            "texturePath": "Resources/Models/GoldenBer.dds",
             "type": "Mesh Renderer"
         },
         {
@@ -28,5 +29,15 @@
             "type": "Item"
         }
     ],
-    "name": "GoldenBar"
+    "name": "GoldenBar",
+    "position": [
+        3.999999761581421,
+        1.0,
+        -6.0
+    ],
+    "rotation": [
+        3.1415927410125732,
+        0.0,
+        0.0
+    ]
 }

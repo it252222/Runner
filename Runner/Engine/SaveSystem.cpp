@@ -3,8 +3,9 @@
 #include "../GameEngine/Engine/System/JsonFileUtil.h"
 #include "Scene/GameScene/Game/Stage/Stage.h"
 #include <nlohmann/json.hpp>
+#include <utility>
 
-void SaveSystem::LoadMapConfig(const std::string& jsonPath, std::vector<MapData>& outMapDataList)
+void SaveSystem::LoadMapConfig(const std::string& jsonPath, std::vector<MapData>& outMapDataList) const
 {
     outMapDataList.clear();
 
@@ -12,58 +13,89 @@ void SaveSystem::LoadMapConfig(const std::string& jsonPath, std::vector<MapData>
     if (!JsonFileUtil::LoadJson(jsonPath, j))
         return;
 
-    for (const auto& mapObj : j["maps"])
+    if (!j.contains("maps") || !j["maps"].is_array())
+        return;
+
+    const auto& mapsJson = j["maps"];
+    outMapDataList.reserve(mapsJson.size());
+
+    for (const auto& mapObj : mapsJson)
     {
         MapData data;
-        data.name = mapObj["name"];
+        data.name = mapObj.value("name", "");
 
-        for (const auto& path : mapObj["csvPaths"])
-            data.csvPaths.push_back(path);
+        if (mapObj.contains("csvPaths") && mapObj["csvPaths"].is_array())
+        {
+            data.csvPaths.reserve(mapObj["csvPaths"].size());
+            for (const auto& path : mapObj["csvPaths"])
+                data.csvPaths.push_back(path.get<std::string>());
+        }
 
-        data.playerStart = {mapObj["playerStart"]["x"], mapObj["playerStart"]["y"], mapObj["playerStart"]["z"]};
+        if (mapObj.contains("playerStart"))
+        {
+            const auto& ps = mapObj["playerStart"];
+            data.playerStart = {ps.value("x", 0.0f), ps.value("y", 0.0f), ps.value("z", 0.0f)};
+        }
         data.playerStartYaw = mapObj.value("playerStartYaw", 0.0f);
 
-        if (mapObj.contains("enemies"))
+        if (mapObj.contains("enemies") && mapObj["enemies"].is_array())
         {
+            data.enemies.reserve(mapObj["enemies"].size());
             for (const auto& eObj : mapObj["enemies"])
             {
                 EnemyData eData;
-                eData.startPos = {eObj["start"]["x"], eObj["start"]["y"], eObj["start"]["z"]};
-                for (const auto& cp : eObj["checkpoints"])
-                    eData.checkpoints.push_back({cp["x"], cp["y"], cp["z"]});
-                data.enemies.push_back(eData);
+                const auto& st = eObj["start"];
+                eData.startPos = {st.value("x", 0.0f), st.value("y", 0.0f), st.value("z", 0.0f)};
+
+                if (eObj.contains("checkpoints") && eObj["checkpoints"].is_array())
+                {
+                    eData.checkpoints.reserve(eObj["checkpoints"].size());
+                    for (const auto& cp : eObj["checkpoints"])
+                        eData.checkpoints.push_back({cp.value("x", 0.0f), cp.value("y", 0.0f), cp.value("z", 0.0f)});
+                }
+                data.enemies.push_back(std::move(eData));
             }
         }
         else if (mapObj.contains("enemyStart"))
         {
             EnemyData eData;
-            eData.startPos = {mapObj["enemyStart"]["x"], mapObj["enemyStart"]["y"], mapObj["enemyStart"]["z"]};
-            for (const auto& cp : mapObj["enemyCheckpoints"])
-                eData.checkpoints.push_back({cp["x"], cp["y"], cp["z"]});
-            data.enemies.push_back(eData);
+            const auto& es = mapObj["enemyStart"];
+            eData.startPos = {es.value("x", 0.0f), es.value("y", 0.0f), es.value("z", 0.0f)};
+
+            if (mapObj.contains("enemyCheckpoints") && mapObj["enemyCheckpoints"].is_array())
+            {
+                eData.checkpoints.reserve(mapObj["enemyCheckpoints"].size());
+                for (const auto& cp : mapObj["enemyCheckpoints"])
+                    eData.checkpoints.push_back({cp.value("x", 0.0f), cp.value("y", 0.0f), cp.value("z", 0.0f)});
+            }
+            data.enemies.push_back(std::move(eData));
         }
 
-        if (mapObj.contains("prefabs"))
+        if (mapObj.contains("prefabs") && mapObj["prefabs"].is_array())
         {
+            data.prefabs.reserve(mapObj["prefabs"].size());
             for (const auto& pObj : mapObj["prefabs"])
             {
                 MapData::PrefabSpawnInfo pData;
                 pData.name = pObj.value("name", "");
-                pData.position = {pObj["pos"]["x"], pObj["pos"]["y"], pObj["pos"]["z"]};
-                data.prefabs.push_back(pData);
+                const auto& pos = pObj["pos"];
+                pData.position = {pos.value("x", 0.0f), pos.value("y", 0.0f), pos.value("z", 0.0f)};
+                data.prefabs.push_back(std::move(pData));
             }
         }
-        outMapDataList.push_back(data);
+        outMapDataList.push_back(std::move(data));
     }
 }
 
 void SaveSystem::SaveMapConfig(const std::string& jsonPath, const std::vector<MapData>& mapDataList,
-                               int currentMapIndex, Stage* stage)
+                               int currentMapIndex, Stage* stage) const
 {
     nlohmann::json j;
     if (!JsonFileUtil::LoadJson(jsonPath, j))
         return;
 
+    if (!j.contains("maps") || !j["maps"].is_array())
+        return;
     if (currentMapIndex < 0 || static_cast<size_t>(currentMapIndex) >= j["maps"].size())
         return;
     if (static_cast<size_t>(currentMapIndex) >= mapDataList.size())
@@ -76,7 +108,7 @@ void SaveSystem::SaveMapConfig(const std::string& jsonPath, const std::vector<Ma
     mapObj["playerStart"]["y"] = mapData.playerStart.y;
     mapObj["playerStart"]["z"] = mapData.playerStart.z;
 
-    if (mapObj.contains("enemies"))
+    if (mapObj.contains("enemies") && mapObj["enemies"].is_array())
     {
         for (size_t i = 0; i < mapData.enemies.size() && i < mapObj["enemies"].size(); ++i)
         {
@@ -97,14 +129,16 @@ void SaveSystem::SaveMapConfig(const std::string& jsonPath, const std::vector<Ma
     {
         for (const auto& obj : stage->m_dynamicObjects)
         {
-            nlohmann::json pObj;
-            pObj["name"] = obj->GetPrefabName().empty() ? obj->GetName() : obj->GetPrefabName();
+            const std::string& prefabName = obj->GetPrefabName();
             auto pos = obj->GetPosition();
+
+            nlohmann::json pObj;
+            pObj["name"] = prefabName.empty() ? obj->GetName() : prefabName;
             pObj["pos"] = {{"x", pos.x}, {"y", pos.y}, {"z", pos.z}};
-            prefabsJson.push_back(pObj);
+            prefabsJson.push_back(std::move(pObj));
         }
     }
-    mapObj["prefabs"] = prefabsJson;
+    mapObj["prefabs"] = std::move(prefabsJson);
 
     JsonFileUtil::SaveJson(jsonPath, j, 4);
 }

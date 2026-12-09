@@ -1,4 +1,5 @@
 ﻿#include "pch.h"
+#include <cwchar>
 #include <WICTextureLoader.h>
 #include <DDSTextureLoader.h>
 #include <Effects.h>
@@ -86,13 +87,7 @@ public:
         {
             // ダミーの白テクスチャを返す
             auto whiteTex = ResourceManager::GetInstance().GetWhiteTexture(m_device);
-            *textureView = whiteTex.Get();
-
-            // 呼び出し元で参照カウントを加算する
-            if (*textureView)
-            {
-                (*textureView)->AddRef();
-            }
+            *textureView = whiteTex.Detach();
         }
     }
 };
@@ -194,11 +189,9 @@ Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ResourceManager::GetTexture(ID3
     if (it != m_textures.end())
         return it->second;
 
-    // 拡張子を取得
-    std::wstring ext = filePath.substr(filePath.find_last_of(L".") + 1);
-
-    // DDSファイルの場合はGetTextureDDSへ委譲
-    if (ext == L"dds")
+    // 拡張子を取得し、DDSファイルの場合はGetTextureDDSへ委譲
+    size_t dotPos = filePath.find_last_of(L'.');
+    if (dotPos != std::wstring::npos && _wcsicmp(filePath.c_str() + dotPos + 1, L"dds") == 0)
     {
         return GetTextureDDS(device, filePath);
     }
@@ -246,7 +239,7 @@ std::shared_ptr<DirectX::Model> ResourceManager::GetModelCMO(ID3D11Device* devic
         if (model)
         {
             // unique_ptrをshared_ptrに移し替える
-            std::shared_ptr<DirectX::Model> sharedModel(model.release());
+            std::shared_ptr<DirectX::Model> sharedModel = std::move(model);
             // キャッシュに保存する
             m_models[filePath] = sharedModel;
             // モデルを返す

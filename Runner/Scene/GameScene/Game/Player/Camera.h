@@ -2,7 +2,6 @@
 #include "GameContext.h"
 #include <DirectXMath.h>
 #include <SimpleMath.h>
-#include <cmath>
 
 // プレイヤーの視点を制御するクラス
 class Camera

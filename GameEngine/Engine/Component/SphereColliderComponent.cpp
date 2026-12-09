@@ -52,6 +52,22 @@ DirectX::BoundingSphere SphereColliderComponent::GetWorldSphere(const DirectX::X
 {
     // 戻り値となる境界球の構造体
     DirectX::BoundingSphere sphere;
+    // 球の半径を設定
+    sphere.Radius = radius;
+
+    // オフセットがゼロの場合は回転計算を行わずそのまま中心座標とする
+    if (offset.x == 0.0f && offset.y == 0.0f && offset.z == 0.0f)
+    {
+        sphere.Center = ownerPos;
+        return sphere;
+    }
+
+    // 回転がゼロの場合は行列変換を行わずオフセットを直接加算する
+    if (ownerRot.x == 0.0f && ownerRot.y == 0.0f && ownerRot.z == 0.0f)
+    {
+        sphere.Center = DirectX::XMFLOAT3(ownerPos.x + offset.x, ownerPos.y + offset.y, ownerPos.z + offset.z);
+        return sphere;
+    }
 
     // オブジェクトの回転から回転行列を生成
     DirectX::XMMATRIX rotMat = DirectX::XMMatrixRotationRollPitchYaw(ownerRot.x, ownerRot.y, ownerRot.z);
@@ -67,8 +83,6 @@ DirectX::BoundingSphere SphereColliderComponent::GetWorldSphere(const DirectX::X
     // オブジェクトのワールド座標に、回転後のオフセットを足して球の中心座標とする
     sphere.Center =
         DirectX::XMFLOAT3(ownerPos.x + finalOffset.x, ownerPos.y + finalOffset.y, ownerPos.z + finalOffset.z);
-    // 球の半径を設定
-    sphere.Radius = radius;
 
     // 構築した境界球を返す
     return sphere;

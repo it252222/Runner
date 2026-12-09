@@ -45,13 +45,12 @@ private:
 private:
     std::shared_ptr<DirectX::Model> m_model; // ティーポットの3Dモデル
 
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_texture; // テクスチャ
-    Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader;  // 頂点シェーダー
-    Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pixelShader;    // ピクセルシェーダー
-    Microsoft::WRL::ComPtr<ID3D11InputLayout> m_inputLayout;    // 入力レイアウト
-    Microsoft::WRL::ComPtr<ID3D11Buffer> m_transformBuffer;     // 変換行列用定数バッファ
-    Microsoft::WRL::ComPtr<ID3D11Buffer> m_lightBuffer;         // ライティング用定数バッファ
-    Microsoft::WRL::ComPtr<ID3D11Buffer> m_materialBuffer;      // マテリアル用定数バッファ
+    Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader; // 頂点シェーダー
+    Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pixelShader;   // ピクセルシェーダー
+    Microsoft::WRL::ComPtr<ID3D11InputLayout> m_inputLayout;   // 入力レイアウト
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_transformBuffer;    // 変換行列用定数バッファ
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_lightBuffer;        // ライティング用定数バッファ
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_materialBuffer;     // マテリアル用定数バッファ
 
     // デバッグリソース
     std::unique_ptr<DirectX::GeometricPrimitive> m_debugSphere; // ヒットボックス表示用スフィア

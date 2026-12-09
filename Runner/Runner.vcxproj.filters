@@ -140,6 +140,12 @@
     <ClCompile Include="Scene\TutorialScene\TutorialScene.cpp">
       <Filter>Scene\TutorialScene</Filter>
     </ClCompile>
+    <ClCompile Include="Engine\HudRenderer.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\SaveSystem.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="GreedyEscape.h" />
@@ -293,9 +299,6 @@
     <ClInclude Include="Scene\GameScene\SharedStructures.h">
       <Filter>Scene\GamesScene</Filter>
     </ClInclude>
-    <ClInclude Include="Scene\GameScene\Game\UI\HudRenderer.h">
-      <Filter>Scene\GamesScene\Game\UI</Filter>
-    </ClInclude>
     <ClInclude Include="Scene\GameOverScene\GameOver.h">
       <Filter>Scene\GameOverScene</Filter>
     </ClInclude>
@@ -310,6 +313,15 @@
     </ClInclude>
     <ClInclude Include="Scene\TutorialScene\TutorialScene.h">
       <Filter>Scene\TutorialScene</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\EditorBridge.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\HudRenderer.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\SaveSystem.h">
+      <Filter>Engine</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -393,6 +405,9 @@
     </Filter>
     <Filter Include="Scene\TutorialScene">
       <UniqueIdentifier>{4d36c559-5749-49a0-8365-bf4178c1f7b6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Engine">
+      <UniqueIdentifier>{7ed89639-4969-4ed8-a8ce-9a6a97fa5187}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

@@ -2,6 +2,7 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <utility>
 #include <DirectXMath.h>
 #include <SimpleMath.h>
 #include <nlohmann/json.hpp>
@@ -21,9 +22,9 @@ public:
 
     virtual ~GameObject() = default;
 
-    /* 
+    /*
      * @brief コンポーネントおよび配下の子オブジェクトの更新処理
-     * 
+     *
      * @param dt デルタタイム
      * @param collisionSource 当たり判定のソース
      */
@@ -44,13 +45,13 @@ public:
 
     /*
      * @brief コンポーネントおよび配下の子オブジェクトの描画処理
-     * 
+     *
      * @param context ゲームコンテキスト
      * @param cameraPos カメラのワールド座標
      * @param view ビュー行列
      * @param proj 射影行列
      * @param showHitboxes 当たり判定の可視化を行うかどうか
-    */
+     */
     virtual void Render(GameContext& context, const DirectX::XMFLOAT3& cameraPos, DirectX::CXMMATRIX view,
                         DirectX::CXMMATRIX proj, bool showHitboxes = false)
     {
@@ -69,9 +70,9 @@ public:
 
     /*
      * @brief オブジェクト名のアクセサ
-     * 
+     *
      * @return オブジェクト名の参照
-    */
+     */
     const std::string& GetName() const
     {
         return m_name;
@@ -79,9 +80,9 @@ public:
 
     /*
      * @brief オブジェクト名のセッタ
-     * 
+     *
      * @param name オブジェクト名
-    */
+     */
     void SetName(const std::string& name)
     {
         m_name = name;
@@ -89,9 +90,9 @@ public:
 
     /*
      * @brief 位置のアクセサ
-     * 
+     *
      * @return 位置の参照
-    */
+     */
     DirectX::SimpleMath::Vector3 GetPosition() const
     {
         return m_position;
@@ -103,9 +104,9 @@ public:
 
     /*
      * @brief 回転のアクセサ
-     * 
+     *
      * @return 回転の参照
-    */
+     */
     DirectX::SimpleMath::Vector3 GetRotation() const
     {
         return m_rotation;
@@ -122,14 +123,16 @@ public:
 
     /*
      * @brief ワールド変換行列のアクセサ
-     * 
+     *
      * @return ワールド変換行列の参照
      */
     DirectX::SimpleMath::Matrix GetWorldMatrix() const
     {
         DirectX::SimpleMath::Matrix localMat =
-            DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(m_rotation.y, m_rotation.x, m_rotation.z) *
-            DirectX::SimpleMath::Matrix::CreateTranslation(m_position);
+            (m_rotation.x == 0.0f && m_rotation.y == 0.0f && m_rotation.z == 0.0f)
+                ? DirectX::SimpleMath::Matrix::CreateTranslation(m_position)
+                : DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(m_rotation.y, m_rotation.x, m_rotation.z) *
+                      DirectX::SimpleMath::Matrix::CreateTranslation(m_position);
 
         if (m_parent)
         {
@@ -140,11 +143,15 @@ public:
 
     /*
      * @brief ワールド座標を取得
-     * 
+     *
      * @return ワールド座標の参照
      */
     DirectX::SimpleMath::Vector3 GetWorldPosition() const
     {
+        if (!m_parent)
+        {
+            return m_position;
+        }
         DirectX::SimpleMath::Matrix worldMat = GetWorldMatrix();
         return worldMat.Translation();
     }
@@ -157,7 +164,7 @@ public:
 
     /*
      * @brief 子オブジェクトのリストを取得する
-     * 
+     *
      * @return 子オブジェクトの参照
      */
     const std::vector<std::shared_ptr<GameObject>>& GetChildren() const
@@ -167,12 +174,12 @@ public:
 
     /*
      * @brief 子オブジェクトを追加する
-     * 
+     *
      * @param child 追加する子オブジェクト
      */
     void AddChild(std::shared_ptr<GameObject> child)
     {
-        if (!child)
+        if (!child || child.get() == this)
             return;
 
         if (child->m_parent)
@@ -181,16 +188,19 @@ public:
         }
 
         child->m_parent = this;
-        m_children.push_back(child);
+        m_children.push_back(std::move(child));
     }
 
     /*
      * @brief 子オブジェクトを削除する
-     * 
+     *
      * @param child 削除する子オブジェクト
      */
     void RemoveChild(GameObject* child)
     {
+        if (!child)
+            return;
+
         for (auto it = m_children.begin(); it != m_children.end(); ++it)
         {
             if (it->get() == child)
@@ -215,7 +225,7 @@ public:
 
     /*
      * @brief プレハブ名に関するアクセサ
-     * 
+     *
      * @return プレハブ名の参照
      */
     const std::string& GetPrefabName() const
@@ -225,7 +235,7 @@ public:
 
     /*
      * @brief プレハブ名を設定する
-     * 
+     *
      * @param prefabName 設定するプレハブ名
      */
     void SetPrefabName(const std::string& prefabName)
@@ -235,7 +245,7 @@ public:
 
     /*
      * @brief オブジェクトをJSONにシリアライズする
-     * 
+     *
      * @return シリアライズされたJSONデータ
      */
     nlohmann::json SerializeToJson() const
@@ -252,10 +262,10 @@ public:
             nlohmann::json cJson = comp->SaveToJson();
             if (!cJson.empty())
             {
-                comps.push_back(cJson);
+                comps.push_back(std::move(cJson));
             }
         }
-        j["components"] = comps;
+        j["components"] = std::move(comps);
 
         // 子オブジェクトの再帰的保存
         nlohmann::json childrenArray = nlohmann::json::array();
@@ -263,14 +273,14 @@ public:
         {
             childrenArray.push_back(child->SerializeToJson());
         }
-        j["children"] = childrenArray;
+        j["children"] = std::move(childrenArray);
 
         return j;
     }
 
     /*
      * @brief JSONからオブジェクト階層をデシリアライズする
-     * 
+     *
      * @param context ゲームコンテキスト
      * @param j デシリアライズするJSONデータ
      * @return デシリアライズされたGameObjectのunique_ptr

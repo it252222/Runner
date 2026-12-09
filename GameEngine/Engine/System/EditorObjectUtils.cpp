@@ -3,11 +3,45 @@
 #include "Engine/Component/SphereColliderComponent.h"
 #include <algorithm>
 #include <cfloat>
+#include <utility>
 
 namespace
 {
     // オブジェクト名が設定されていない場合に使用するデフォルト名
     const std::string DEFAULT_OBJECT_NAME = "Unnamed Object";
+
+    // GameObjectから共通のSelectedObjectInfoを構築するヘルパー関数
+    SelectedObjectInfo CreateSelectedObjectInfo(GameObject* objPtr, const std::function<void()>& onSave)
+    {
+        // UIに表示するための情報を格納する構造体を準備
+        SelectedObjectInfo info;
+
+        // オブジェクトの名前を取得し、空ならデフォルト名を割り当てる
+        const std::string& objName = objPtr->GetName();
+        info.name = objName.empty() ? DEFAULT_OBJECT_NAME : objName;
+
+        // 基本情報を構造体にセット
+        info.position = objPtr->GetPosition();
+
+        // UIのインスペクタから位置が変更されたときのコールバック
+        info.setPosition = [objPtr](const DirectX::XMFLOAT3& pos)
+        { objPtr->SetPosition(DirectX::SimpleMath::Vector3(pos.x, pos.y, pos.z)); };
+
+        // UIのインスペクタから回転が変更されたときのコールバック
+        info.setRotation = [objPtr](const DirectX::XMFLOAT3& rot)
+        { objPtr->SetRotation(DirectX::SimpleMath::Vector3(rot.x, rot.y, rot.z)); };
+
+        // コンポーネントを所有するオブジェクトのポインタを保持
+        info.componentOwner = objPtr;
+
+        // インスペクタから名前が変更されたときに呼ばれるコールバックを設定
+        info.setName = [objPtr](const std::string& newName) { objPtr->SetName(newName); };
+
+        // セーブ処理のコールバックを設定
+        info.saveToFile = onSave;
+
+        return info;
+    }
 }
 
 namespace EditorObjectUtils
@@ -24,44 +58,18 @@ namespace EditorObjectUtils
     void CollectHierarchy(std::vector<std::unique_ptr<GameObject>>& objects, std::vector<SelectedObjectInfo>& outResult,
                           const std::function<void()>& onSaveRequested)
     {
+        outResult.reserve(outResult.size() + objects.size());
+
         // 渡されたすべてのGameObjectにループ処理を行う
         for (auto& objPtr_ : objects)
         {
             // 生ポインタを取得
             GameObject* objPtr = objPtr_.get();
+            if (!objPtr)
+                continue;
 
-            // UIに表示するための情報を格納する構造体を準備
-            SelectedObjectInfo info;
-
-            // オブジェクトの名前を取得
-            std::string objName = objPtr->GetName();
-            // 名前が空文字の場合はデフォルト名を設定する
-            if (objName.empty())
-                objName = DEFAULT_OBJECT_NAME;
-
-            // 基本情報を構造体にセット
-            info.name = objName;
-            info.position = objPtr->GetPosition();
-
-            // UIのインスペクタから位置が変更されたときのコールバック
-            info.setPosition = [objPtr](const DirectX::XMFLOAT3& pos)
-            {
-                objPtr->SetPosition(DirectX::SimpleMath::Vector3(pos.x, pos.y, pos.z));
-            };
-            // UIのインスペクタから回転が変更されたときのコールバック
-            info.setRotation = [objPtr](const DirectX::XMFLOAT3& rot)
-            { 
-                    objPtr->SetRotation(DirectX::SimpleMath::Vector3(rot.x, rot.y, rot.z));
-            };
-
-            // コンポーネントを所有するオブジェクトのポインタを保持
-            info.componentOwner = objPtr;
-
-            // インスペクタから名前が変更されたときに呼ばれるコールバックを設定
-            info.setName = [objPtr](const std::string& newName) { objPtr->SetName(newName); };
-
-            // セーブ要求のコールバックが引数で指定されている場合は、構造体にも引き継ぐ
-            if (onSaveRequested) info.saveToFile = onSaveRequested;
+            // 基本情報と共通コールバックを構築
+            SelectedObjectInfo info = CreateSelectedObjectInfo(objPtr, onSaveRequested);
 
             // UIから削除ボタンが押された時の削除コールバックの実装
             info.deleteObject = [&objects, objPtr, onSaveRequested]()
@@ -78,7 +86,7 @@ namespace EditorObjectUtils
             };
 
             // 構築した情報を結果リストの末尾に追加する
-            outResult.push_back(info);
+            outResult.push_back(std::move(info));
         }
     }
 
@@ -93,8 +101,6 @@ namespace EditorObjectUtils
     {
         // 指定された名前でGameObjectをインスタンス化
         auto newObj = std::make_unique<GameObject>(name);
-        // 名前を設定
-        newObj->SetName(name);
         // 作成したオブジェクトのユニークポインタを返す
         return newObj;
     }
@@ -115,6 +121,9 @@ namespace EditorObjectUtils
                             const DirectX::XMFLOAT3& dir, float& outDist, std::string& outName,
                             DirectX::XMFLOAT3& outPos)
     {
+        if (objects.empty())
+            return false;
+
         // 計算用にレイの開始点と方向をXMVECTOR型にロードする
         DirectX::XMVECTOR origVec = DirectX::XMLoadFloat3(&origin);
         DirectX::XMVECTOR dirVec = DirectX::XMLoadFloat3(&dir);
@@ -131,34 +140,31 @@ namespace EditorObjectUtils
             auto* collider = obj->GetComponent<SphereColliderComponent>();
 
             // コライダーが存在し、かつ有効化されている場合のみ判定
-            if (collider && collider->enabled)
-            {
-                // 交差した距離を受け取る変数
-                float dist = 0.0f;
-                // コライダーからワールド空間における境界球を取得
-                DirectX::BoundingSphere sphere = collider->GetWorldSphere(obj->GetPosition());
+            if (!collider || !collider->enabled)
+                continue;
 
-                // レイと境界球が交差しているか判定
-                if (sphere.Intersects(origVec, dirVec, dist))
-                {
-                    // これまでのどの衝突オブジェクトよりも手前にある場合
-                    if (dist < closestDist)
-                    {
-                        // 最短距離を更新
-                        closestDist = dist;
-                        // 衝突したオブジェクトの名前を記録
-                        outName = obj->GetName();
-                        // 衝突位置を記録
-                        outPos = sphere.Center;
-                        // 衝突フラグを立てる
-                        hasHit = true;
-                    }
-                }
+            // 交差した距離を受け取る変数
+            float dist = 0.0f;
+            // コライダーからワールド空間における境界球を取得
+            DirectX::BoundingSphere sphere = collider->GetWorldSphere(obj->GetPosition());
+
+            // レイと境界球が交差しているか判定
+            if (sphere.Intersects(origVec, dirVec, dist) && dist < closestDist)
+            {
+                // 最短距離を更新
+                closestDist = dist;
+                // 衝突したオブジェクトの名前を記録
+                outName = obj->GetName();
+                // 衝突位置を記録
+                outPos = sphere.Center;
+                // 衝突フラグを立てる
+                hasHit = true;
             }
         }
 
         // 衝突したものがあれば、その最短距離を出力変数にセット
-        if (hasHit) outDist = closestDist;
+        if (hasHit)
+            outDist = closestDist;
 
         // 衝突の有無を返す
         return hasHit;
@@ -174,40 +180,15 @@ namespace EditorObjectUtils
      *
      * @return なし
      */
-    void AddObjectToHierarchy(GameObject* objPtr, std::vector<SelectedObjectInfo>& result, std::function<void()> onSave,
-                              std::function<void(GameObject*)> onDelete)
+    void AddObjectToHierarchy(GameObject* objPtr, std::vector<SelectedObjectInfo>& result,
+                              const std::function<void()>& onSave, const std::function<void(GameObject*)>& onDelete)
     {
         // ポインタがnullの場合は処理をスキップ
         if (!objPtr)
             return;
 
-        // インスペクタやヒエラルキーに表示する用の情報を保持する構造体
-        SelectedObjectInfo info;
-
-        // オブジェクトの名前を取得し、空ならデフォルト名を割り当てる
-        std::string objName = objPtr->GetName();
-        if (objName.empty())
-            objName = DEFAULT_OBJECT_NAME;
-
-        // 基本情報をセット
-        info.name = objName;
-        info.position = objPtr->GetPosition();
-
-        // 位置変更時のコールバック
-        info.setPosition = [objPtr](const DirectX::XMFLOAT3& pos)
-        { objPtr->SetPosition(DirectX::SimpleMath::Vector3(pos.x, pos.y, pos.z)); };
-
-        // 回転変更時のコールバック
-        info.setRotation = [objPtr](const DirectX::XMFLOAT3& rot)
-        { objPtr->SetRotation(DirectX::SimpleMath::Vector3(rot.x, rot.y, rot.z)); };
-
-        info.componentOwner = objPtr;
-
-        // 名前変更時のコールバック
-        info.setName = [objPtr](const std::string& newName) { objPtr->SetName(newName); };
-
-        // セーブ処理のコールバックは引数で渡されたものをそのまま使用
-        info.saveToFile = onSave;
+        // インスペクタやヒエラルキーに表示する用の情報を構築
+        SelectedObjectInfo info = CreateSelectedObjectInfo(objPtr, onSave);
 
         // 削除処理のコールバックは、対象のオブジェクトポインタを渡して実行するようラップする
         info.deleteObject = [onDelete, objPtr]()
@@ -217,7 +198,7 @@ namespace EditorObjectUtils
         };
 
         // 構築したこのオブジェクトの情報を結果リストにプッシュ
-        result.push_back(info);
+        result.push_back(std::move(info));
 
         // 子要素のリストを取得してループ
         for (const auto& child : objPtr->GetChildren())
