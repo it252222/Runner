@@ -4,7 +4,6 @@
 #include <string>
 #include <functional>
 
-#include "IEditorPanel.h"
 #include "IGameApp.h"
 
 // 前方宣言
@@ -36,8 +35,4 @@ public:
 
     // プレハブがドロップされた時のコールバック
     std::function<void(const std::string&)> OnPrefabDroppedRequested;
-
-private:
-    // 分割したパネルクラスを保持する配列
-    std::vector<std::unique_ptr<IEditorPanel>> m_panels;
 };

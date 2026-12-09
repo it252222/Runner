@@ -16,10 +16,10 @@ struct PickingRay
 // 選択されたオブジェクトの情報を保持する構造体
 struct SelectedObjectInfo
 {
-    std::string name;   // オブジェクトの名前
-    std::string id; // オブジェクトのID
-    DirectX::XMFLOAT3 position; // オブジェクトの位置
-    DirectX::XMFLOAT3 rotation; // オブジェクトの向き
+    std::string name;           // オブジェクトの名前
+    std::string id;             // オブジェクトのID
+    DirectX::XMFLOAT3 position = {}; // オブジェクトの位置
+    DirectX::XMFLOAT3 rotation = {}; // オブジェクトの向き
 
     // Positionを実体へ反映するためのコールバック
     std::function<void(const DirectX::XMFLOAT3&)> setPosition;
@@ -38,9 +38,6 @@ struct SelectedObjectInfo
 
     // このオブジェクトが持つコンポーネント一覧へのポインタ
     ComponentOwner* componentOwner = nullptr;
-
-    // 子オブジェクトの階層情報を保持するリスト
-    std::vector<SelectedObjectInfo> children;
 };
 
 // エンジンとゲーム間で選択情報を共有するシングルトン
@@ -76,15 +73,15 @@ public:
     void SetSelectedObject(const SelectedObjectInfo& info)
     {
         m_selectedObject = info;
-    } // 選択オブジェクトを設定する
+    }
     void ClearSelection()
     {
         m_selectedObject.reset();
-    } // 選択をクリアする
+    }
     const std::optional<SelectedObjectInfo>& GetSelectedObject() const
     {
         return m_selectedObject;
-    } // 選択オブジェクトを取得する
+    } 
 
 private:
     // シングルトンのコンストラクタを非公開にする

@@ -113,7 +113,6 @@ void EditorUIManager::Update(Game* game)
 
     // 再生中かどうかを取得
     bool isPlaying = EngineRenderState::GetInstance().IsPlaying();
-
     // 再生中の場合はSTOPボタンを表示し、停止中の場合はPLAYボタンを表示
     if (isPlaying)
     {
@@ -184,11 +183,9 @@ void EditorUIManager::Update(Game* game)
 
     // 編集用ビューの作成
     ImGui::Begin("Scene View", nullptr, panelFlags);
-
     // シーンビューのサイズと位置を取得
     ImVec2 scenePos = ImGui::GetCursorScreenPos();
     ImVec2 sceneRegionSize = ImGui::GetContentRegionAvail();
-
     // シーンビューのテクスチャを表示
     if (game->GetSceneSRV())
     {
@@ -207,7 +204,7 @@ void EditorUIManager::Update(Game* game)
         DirectX::XMMATRIX view, proj;
         DirectX::XMFLOAT3 pos;
 
-        // ピッキングレイを計算
+        // EngineRenderStateがオーバーライドカメラを取得できる場合、ピッキングレイを計算
         if (EngineRenderState::GetInstance().GetOverrideCamera(view, proj, pos))
         {
             // クリック位置からワールド空間のレイを計算
@@ -318,7 +315,7 @@ void EditorUIManager::Update(Game* game)
                     nextSelection = &objInfo;
                 }
 
-                // ドラッグ元
+                // --- ① ドラッグ元（このオブジェクトをドラッグ可能にする） ---
                 GameObject* dragObjPtr = obj;
                 if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID))
                 {
@@ -327,7 +324,7 @@ void EditorUIManager::Update(Game* game)
                     ImGui::EndDragDropSource();
                 }
 
-                // ドロップ先
+                // --- ② ドロップ先（このオブジェクトの上でドロップされたら子にする） ---
                 if (ImGui::BeginDragDropTarget())
                 {
                     if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_NODE"))
@@ -358,7 +355,7 @@ void EditorUIManager::Update(Game* game)
                 ImGui::PopID();
             };
 
-            // ルートレベルから順にツリーを描画
+            // ルートレベル（親がいないオブジェクト）から順にツリーを描画
             for (const auto& objInfo : objects)
             {
                 GameObject* objPtr = dynamic_cast<GameObject*>(objInfo.componentOwner);
@@ -410,11 +407,10 @@ void EditorUIManager::Update(Game* game)
     }
     ImGui::End();
 
-// インスペクタの作成
+    // インスペクタの作成
     ImGui::Begin("Inspector", nullptr, panelFlags);
 
     // 選択されているオブジェクトの名前と状態、位置、向きを保持する変数
-    static std::string s_lastSelectedName;
     static const void* s_lastSelectedOwner = nullptr;
     static bool s_lastIsPlaying = false;
     static float s_editPos[3] = {0.0f, 0.0f, 0.0f};
@@ -435,7 +431,6 @@ void EditorUIManager::Update(Game* game)
         if (selectionChanged || justStopped)
         {
             // 選択されたオブジェクトの名前と位置、向きを保持する
-            s_lastSelectedName = selectedObj->name;
             s_lastSelectedOwner = selectedObj->componentOwner;
             s_editPos[0] = selectedObj->position.x;
             s_editPos[1] = selectedObj->position.y;
@@ -490,7 +485,7 @@ void EditorUIManager::Update(Game* game)
         // 向きが変更され、再生中でなく、編集可能な場合、setRotationを呼び出す
         if (rotChanged && !isPlaying && canEditRot)
         {
-            DirectX::XMFLOAT3 radRot = { 0.0f, 0.0f, 0.0f };
+            DirectX::XMFLOAT3 radRot;
             radRot.x = DirectX::XMConvertToRadians(s_editRot[0]);
             radRot.y = DirectX::XMConvertToRadians(s_editRot[1]);
             radRot.z = DirectX::XMConvertToRadians(s_editRot[2]);
@@ -661,7 +656,6 @@ void EditorUIManager::Update(Game* game)
     // 選択されているオブジェクトが存在しない場合、メッセージを表示
     else
     {
-        s_lastSelectedName.clear();
         ImGui::Text("No object selected.");
     }
 
@@ -675,7 +669,6 @@ void EditorUIManager::Update(Game* game)
     // プレハブのルートディレクトリと現在のディレクトリを保持する変数
     static std::filesystem::path rootPath = GetPrefabDirectory();
     static std::filesystem::path currentPath = rootPath;
-
     // 現在のディレクトリが存在しない場合、ルートディレクトリに戻す
     if (!std::filesystem::exists(currentPath))
     {
@@ -745,7 +738,6 @@ void EditorUIManager::Update(Game* game)
             {
                 buttonLabel = "FILE";
             }
-
             // ボタンが押された場合の処理
             if (ImGui::Button(buttonLabel.c_str(), ImVec2(ASSET_THUMBNAIL_SIZE, ASSET_THUMBNAIL_SIZE)))
             {
@@ -754,35 +746,7 @@ void EditorUIManager::Update(Game* game)
                 {
                     currentPath /= path.filename();
                 }
-                // ファイルの場合は選択されたオブジェクトとして設定する
-                else
-                {
-                    // 拡張子が.jsonの場合、選択されたオブジェクトとして設定する
-                    if (path.extension() == ".json")
-                    {
-                        // 選択されたJSONファイルの情報を設定
-                        SelectedObjectInfo prefabInfo;
-                        prefabInfo.name = path.stem().string();
-                        prefabInfo.position = DirectX::XMFLOAT3(0, 0, 0);
-
-                        // 新しいComponentOwnerを作成し、prefabInfoに設定
-                        auto tempOwner = std::make_shared<ComponentOwner>();
-                        prefabInfo.componentOwner = tempOwner.get();
-
-                        // 保存用のコールバックを設定し、PrefabManagerを使ってプレハブを保存する
-                        prefabInfo.saveToFile = [path, tempOwner]()
-                        { PrefabManager::GetInstance().SavePrefab(tempOwner.get(), path.string()); };
-
-                        // 位置設定用のコールバックはnullptrに設定
-                        prefabInfo.setPosition = nullptr;
-
-                        // 名前設定用のコールバックはnullptrに設定
-                        EditorSelection::GetInstance().SetSelectedObject(prefabInfo);
-                        isSelectionValid = true;
-                    }
-                }
             }
-
             ImGui::PopStyleColor(3);
 
             // ドラッグアンドドロップのソースとして設定する
