@@ -1,10 +1,12 @@
 ﻿#include "pch.h"
 #include "StageEditor.h"
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <Mouse.h>
 #include <Keyboard.h>
-#include <filesystem>
 #include <nlohmann/json.hpp>
 
 /**
@@ -53,14 +55,13 @@ void StageEditor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 
     m_prevScrollWheelValue = DirectX::Mouse::Get().GetState().scrollWheelValue;
     m_zoom = 24.0f;
-    m_cameraPos = DirectX::SimpleMath::Vector2(DEFAULT_MAP_WIDTH * m_zoom / 2.0f, DEFAULT_MAP_HEIGHT * m_zoom / 2.0f);
-
     m_mapWidth = DEFAULT_MAP_WIDTH;
     m_mapHeight = DEFAULT_MAP_HEIGHT;
+    m_cameraPos = DirectX::SimpleMath::Vector2(m_mapWidth * m_zoom / 2.0f, m_mapHeight * m_zoom / 2.0f);
 
     m_grid3D.clear();
-    std::vector<std::vector<int>> emptyGrid(m_mapHeight, std::vector<int>(m_mapWidth, TILE_NONE));
-    m_grid3D.push_back(emptyGrid);
+    m_grid3D.emplace_back(m_mapHeight, std::vector<int>(m_mapWidth, TILE_NONE));
+    m_csvPaths = {"Resources/Map/Floor_1.csv"};
 
     m_currentFloorIdx = 0;
 
@@ -96,6 +97,17 @@ void StageEditor::CreateBlankTexture(ID3D11Device* device)
 }
 
 /**
+ * @brief 画面左下に一時的に表示するデバッグメッセージを設定します。
+ * @param message 表示するメッセージ（フォント対応のためASCII推奨）
+ * @param duration 表示時間（秒）
+ */
+void StageEditor::SetDebugMessage(const std::wstring& message, float duration)
+{
+    m_debugMessage = message;
+    m_debugTimer = duration;
+}
+
+/**
  * @brief JSONファイルからマップの構成データと各階層のCSVを読み込みます。
  * @param jsonPath 読み込むJSONファイルのパス
  * @param mapIndex 編集対象とするマップの配列インデックス
@@ -104,46 +116,49 @@ void StageEditor::LoadMapData(const std::string& jsonPath, int mapIndex)
 {
     std::ifstream file(jsonPath);
     if (!file.is_open())
+    {
+        SetDebugMessage(L"Failed to open JSON!");
         return;
+    }
 
     nlohmann::json j;
     file >> j;
 
+    if (!j.contains("maps") || !j["maps"].is_array() || mapIndex < 0 || mapIndex >= static_cast<int>(j["maps"].size()))
+    {
+        SetDebugMessage(L"Invalid map index in JSON!");
+        return;
+    }
+
+    m_jsonPath = jsonPath;
+    m_mapIndex = mapIndex;
+
     const auto& mapObj = j["maps"][mapIndex];
-    m_mapName = mapObj["name"];
 
     m_csvPaths.clear();
-    for (const auto& path : mapObj["csvPaths"])
-        m_csvPaths.push_back(path);
-
-    m_playerStart = {mapObj["playerStart"]["x"], mapObj["playerStart"]["y"], mapObj["playerStart"]["z"]};
-    m_playerStartYaw = mapObj.value("playerStartYaw", 0.0f);
+    if (mapObj.contains("csvPaths") && mapObj["csvPaths"].is_array())
+    {
+        for (const auto& path : mapObj["csvPaths"])
+            m_csvPaths.push_back(path);
+    }
 
     m_editorEnemies.clear();
-    if (mapObj.contains("enemies"))
+    if (mapObj.contains("enemies") && mapObj["enemies"].is_array())
     {
         for (const auto& eObj : mapObj["enemies"])
         {
             EditorEnemyData eData;
             eData.startPos = {eObj["start"]["x"], eObj["start"]["y"], eObj["start"]["z"]};
             eData.hasStart = true;
-            for (const auto& cp : eObj["checkpoints"])
+            if (eObj.contains("checkpoints") && eObj["checkpoints"].is_array())
             {
-                eData.checkpoints.push_back(DirectX::SimpleMath::Vector3(cp["x"], cp["y"], cp["z"]));
+                for (const auto& cp : eObj["checkpoints"])
+                {
+                    eData.checkpoints.push_back(DirectX::SimpleMath::Vector3(cp["x"], cp["y"], cp["z"]));
+                }
             }
             m_editorEnemies.push_back(eData);
         }
-    }
-    else if (mapObj.contains("enemyStart"))
-    {
-        EditorEnemyData eData;
-        eData.startPos = {mapObj["enemyStart"]["x"], mapObj["enemyStart"]["y"], mapObj["enemyStart"]["z"]};
-        eData.hasStart = true;
-        for (const auto& cp : mapObj["enemyCheckpoints"])
-        {
-            eData.checkpoints.push_back(DirectX::SimpleMath::Vector3(cp["x"], cp["y"], cp["z"]));
-        }
-        m_editorEnemies.push_back(eData);
     }
 
     if (m_editorEnemies.empty())
@@ -153,46 +168,66 @@ void StageEditor::LoadMapData(const std::string& jsonPath, int mapIndex)
     m_grid3D.clear();
     m_grid3D.resize(m_csvPaths.size());
 
-    int floorIdx = 0;
-    for (const auto& path : m_csvPaths)
+    // 読み込み前にサイズをリセットし、実データより大きくならないようにする
+    m_mapWidth = 0;
+    m_mapHeight = 0;
+
+    for (size_t floorIdx = 0; floorIdx < m_csvPaths.size(); ++floorIdx)
     {
-        LoadCSV(floorIdx, path);
-        floorIdx++;
+        LoadCSV(static_cast<int>(floorIdx), m_csvPaths[floorIdx]);
     }
 
-    ResizeMap();
+    // すべてのCSVが空または未登録の場合のみデフォルトサイズにフォールバック
+    if (m_mapWidth == 0)
+        m_mapWidth = DEFAULT_MAP_WIDTH;
+    if (m_mapHeight == 0)
+        m_mapHeight = DEFAULT_MAP_HEIGHT;
+
+    if (m_grid3D.empty())
+        AddNewFloor();
+    else
+        ResizeMap();
+
     m_currentFloorIdx = 0;
+    m_cameraPos = DirectX::SimpleMath::Vector2(m_mapWidth * m_zoom / 2.0f, m_mapHeight * m_zoom / 2.0f);
 }
 
 /**
- * @brief 編集したマップデータをCSVファイルに書き出し、JSONファイルも更新して保存します。
+ * @brief 右端と下端の余白（全階層で0の領域）を切り詰め、CSVとJSONを更新して保存します。
  * @param jsonPath 保存先のJSONファイルのパス
  * @param mapIndex 上書き対象とするマップの配列インデックス
  */
 void StageEditor::SaveMapData(const std::string& jsonPath, int mapIndex)
 {
-    int floorIdx = 0;
-    for (const auto& path : m_csvPaths)
+    std::ifstream inFile(jsonPath);
+    if (!inFile.is_open())
     {
-        SaveCSV(floorIdx, path);
-        floorIdx++;
+        SetDebugMessage(L"Save Failed: JSON Open Error");
+        return;
     }
 
-    std::ifstream inFile(jsonPath);
     nlohmann::json j;
-    if (inFile.is_open())
+    inFile >> j;
+    inFile.close();
+
+    if (!j.contains("maps") || !j["maps"].is_array() || mapIndex < 0 || mapIndex >= static_cast<int>(j["maps"].size()))
     {
-        inFile >> j;
-        inFile.close();
+        SetDebugMessage(L"Save Failed: Invalid Map Index");
+        return;
+    }
+
+    // 左端・上端のワールド座標基準を維持しつつ、不要な右端・下端の0を削除
+    TrimMap();
+
+    for (size_t floorIdx = 0; floorIdx < m_csvPaths.size(); ++floorIdx)
+    {
+        SaveCSV(static_cast<int>(floorIdx), m_csvPaths[floorIdx]);
     }
 
     auto& mapObj = j["maps"][mapIndex];
-    mapObj["csvPaths"].clear();
+    mapObj["csvPaths"] = nlohmann::json::array();
     for (const auto& path : m_csvPaths)
         mapObj["csvPaths"].push_back(path);
-
-    mapObj.erase("enemyStart");
-    mapObj.erase("enemyCheckpoints");
 
     mapObj["enemies"] = nlohmann::json::array();
     for (const auto& e : m_editorEnemies)
@@ -211,12 +246,16 @@ void StageEditor::SaveMapData(const std::string& jsonPath, int mapIndex)
     }
 
     std::ofstream outFile(jsonPath);
-    if (outFile.is_open())
-        outFile << j.dump(4);
+    if (!outFile.is_open())
+    {
+        SetDebugMessage(L"Save Failed: JSON Write Error");
+        return;
+    }
 
-    // ★セーブ完了のメッセージをセット
-    m_debugMessage = L"Save Completed !";
-    m_debugTimer = 3.0f; // 3秒間表示する
+    outFile << j.dump(4);
+
+    // セーブ完了とトリム後のサイズを表示
+    SetDebugMessage(L"Save Completed! (" + std::to_wstring(m_mapWidth) + L"x" + std::to_wstring(m_mapHeight) + L")");
 }
 
 /**
@@ -238,7 +277,7 @@ void StageEditor::LoadCSV(int floorIdx, const std::string& path)
             std::string cell;
             while (std::getline(ss, cell, ','))
             {
-                if (!cell.empty() && cell != "\r")
+                if (cell.find_first_not_of(" \t\r") != std::string::npos)
                     row.push_back(std::stoi(cell));
             }
             if (!row.empty())
@@ -246,15 +285,14 @@ void StageEditor::LoadCSV(int floorIdx, const std::string& path)
         }
     }
 
-    if (grid2D.empty())
-        grid2D.assign(DEFAULT_MAP_HEIGHT, std::vector<int>(DEFAULT_MAP_WIDTH, TILE_NONE));
+    // 先頭行だけでなく全行の最大列数からマップ幅を算出する
+    for (const auto& row : grid2D)
+    {
+        m_mapWidth = std::max(m_mapWidth, static_cast<int>(row.size()));
+    }
+    m_mapHeight = std::max(m_mapHeight, static_cast<int>(grid2D.size()));
 
-    m_grid3D[floorIdx] = grid2D;
-
-    if (grid2D.size() > static_cast<size_t>(m_mapHeight))
-        m_mapHeight = static_cast<int>(grid2D.size());
-    if (grid2D[0].size() > static_cast<size_t>(m_mapWidth))
-        m_mapWidth = static_cast<int>(grid2D[0].size());
+    m_grid3D[floorIdx] = std::move(grid2D);
 }
 
 /**
@@ -264,6 +302,9 @@ void StageEditor::LoadCSV(int floorIdx, const std::string& path)
  */
 void StageEditor::SaveCSV(int floorIdx, const std::string& path)
 {
+    if (floorIdx < 0 || floorIdx >= static_cast<int>(m_grid3D.size()))
+        return;
+
     std::ofstream file(path);
     if (!file.is_open())
         return;
@@ -282,19 +323,43 @@ void StageEditor::SaveCSV(int floorIdx, const std::string& path)
 }
 
 /**
- * @brief マップに新しい階層を追加し、データを拡張します。
+ * @brief マップに新しい階層を追加し、重複しないCSVパスを割り当てます。
  */
 void StageEditor::AddNewFloor()
 {
-    int newFloorIdx = static_cast<int>(m_csvPaths.size());
-    std::string newPath = "Resources/Map/Floor_" + std::to_string(newFloorIdx + 1) + ".csv";
+    int floorNum = 1;
+    std::string newPath;
+    while (true)
+    {
+        newPath = "Resources/Map/Floor_" + std::to_string(floorNum) + ".csv";
+        if (std::find(m_csvPaths.begin(), m_csvPaths.end(), newPath) == m_csvPaths.end())
+            break;
+        ++floorNum;
+    }
 
     m_csvPaths.push_back(newPath);
+    m_grid3D.emplace_back(m_mapHeight, std::vector<int>(m_mapWidth, TILE_NONE));
+    m_currentFloorIdx = static_cast<int>(m_grid3D.size()) - 1;
+}
 
-    std::vector<std::vector<int>> newGrid(m_mapHeight, std::vector<int>(m_mapWidth, TILE_NONE));
-    m_grid3D.push_back(newGrid);
+/**
+ * @brief 現在選択中の階層をエディタ上のリストから削除します（実CSVファイルは保持します）。
+ */
+void StageEditor::DeleteCurrentFloor()
+{
+    if (m_grid3D.size() <= 1)
+    {
+        SetDebugMessage(L"Cannot delete the last floor");
+        return;
+    }
 
-    m_currentFloorIdx = newFloorIdx;
+    m_csvPaths.erase(m_csvPaths.begin() + m_currentFloorIdx);
+    m_grid3D.erase(m_grid3D.begin() + m_currentFloorIdx);
+
+    if (m_currentFloorIdx >= static_cast<int>(m_grid3D.size()))
+        m_currentFloorIdx = static_cast<int>(m_grid3D.size()) - 1;
+
+    SetDebugMessage(L"Floor Deleted (Save to apply)");
 }
 
 /**
@@ -313,6 +378,34 @@ void StageEditor::ResizeMap()
 }
 
 /**
+ * @brief 左端・上端（原点）を維持したまま、全階層共通で不要な右端・下端の0を切り詰めます。
+ */
+void StageEditor::TrimMap()
+{
+    int maxX = 0;
+    int maxY = 0;
+
+    for (const auto& grid : m_grid3D)
+    {
+        for (size_t y = 0; y < grid.size(); ++y)
+        {
+            for (size_t x = 0; x < grid[y].size(); ++x)
+            {
+                if (grid[y][x] != TILE_NONE)
+                {
+                    maxX = std::max(maxX, static_cast<int>(x));
+                    maxY = std::max(maxY, static_cast<int>(y));
+                }
+            }
+        }
+    }
+
+    m_mapWidth = maxX + 1;
+    m_mapHeight = maxY + 1;
+    ResizeMap();
+}
+
+/**
  * @brief マウス操作やサイドバーのUI入力、カメラ移動、敵の配置と削除などを更新します。
  * @param context ゲーム全体の共有データ
  */
@@ -321,12 +414,10 @@ void StageEditor::Update(GameContext& context)
     if (m_grid3D.empty())
         return;
 
-    // ★デバッグメッセージ用のタイマー更新
+    // デバッグメッセージ用のタイマー更新
     float dt = static_cast<float>(context.timer.GetElapsedSeconds());
     if (m_debugTimer > 0.0f)
-    {
         m_debugTimer -= dt;
-    }
 
     auto mouseState = DirectX::Mouse::Get().GetState();
     auto kbState = DirectX::Keyboard::Get().GetState();
@@ -336,11 +427,16 @@ void StageEditor::Update(GameContext& context)
 
     if (kbState.S && !m_prevS)
     {
-        SaveMapData("Resources/Map/MapConfig.json", 0);
+        SaveMapData(m_jsonPath, m_mapIndex);
     }
     if (kbState.N && !m_prevN)
     {
         AddNewFloor();
+    }
+    if (kbState.T && !m_prevT)
+    {
+        TrimMap();
+        SetDebugMessage(L"Trimmed: " + std::to_wstring(m_mapWidth) + L"x" + std::to_wstring(m_mapHeight));
     }
     if (kbState.Q && !m_prevQ)
     {
@@ -355,6 +451,7 @@ void StageEditor::Update(GameContext& context)
 
     m_prevS = kbState.S;
     m_prevN = kbState.N;
+    m_prevT = kbState.T;
     m_prevQ = kbState.Q;
     m_prevE = kbState.E;
 
@@ -366,71 +463,87 @@ void StageEditor::Update(GameContext& context)
     float screenH = static_cast<float>(outputSize.bottom - outputSize.top);
     DirectX::SimpleMath::Vector2 screenCenter(screenW / 2.0f, screenH / 2.0f);
 
-    float sidebarWidth = 260.0f;
-    float sidebarX = screenW - sidebarWidth;
+    float sidebarX = screenW - SIDEBAR_WIDTH;
 
     if (mouseState.x > sidebarX)
     {
         if (clicked)
         {
+            float mx = static_cast<float>(mouseState.x);
             float my = static_cast<float>(mouseState.y);
 
-            if (my >= 20 && my <= 45)
-                SaveMapData("Resources/Map/MapConfig.json", 0);
-            if (my >= 55 && my <= 80)
-                AddNewFloor();
-
-            float fy = 110;
-            for (int i = 0; i < static_cast<int>(m_grid3D.size()); ++i)
+            if (my >= 20.0f && my <= 45.0f)
             {
-                if (my >= fy && my <= fy + 25)
-                    m_currentFloorIdx = i;
-                fy += 30;
+                SaveMapData(m_jsonPath, m_mapIndex);
+                return;
+            }
+            if (my >= 55.0f && my <= 80.0f)
+            {
+                if (mx >= sidebarX + 10.0f && mx <= sidebarX + 126.0f)
+                    AddNewFloor();
+                else if (mx >= sidebarX + 134.0f && mx <= sidebarX + 250.0f)
+                    DeleteCurrentFloor();
+                return;
             }
 
-            float ty = fy + 25;
+            float fy = 110.0f;
+            for (int i = 0; i < static_cast<int>(m_grid3D.size()); ++i)
+            {
+                if (my >= fy && my <= fy + BUTTON_HEIGHT)
+                {
+                    m_currentFloorIdx = i;
+                    return;
+                }
+                fy += 30.0f;
+            }
+
+            float ty = fy + 25.0f;
             int tools[] = {TILE_WALL,     TILE_NONE,     TILE_EXIT,        TILE_STAIRS_N,   TILE_STAIRS_E,
                            TILE_STAIRS_S, TILE_STAIRS_W, TOOL_ENEMY_START, TOOL_ENEMY_ROUTE};
             for (int i = 0; i < 9; ++i)
             {
-                if (my >= ty && my <= ty + 25)
+                if (my >= ty && my <= ty + BUTTON_HEIGHT)
+                {
                     m_selectedTileId = tools[i];
-                ty += 30;
+                    return;
+                }
+                ty += 30.0f;
             }
 
-            float sy = ty + 25;
-            if (my >= sy && my <= sy + 25)
+            float sy = ty + 25.0f;
+            if (my >= sy && my <= sy + BUTTON_HEIGHT)
             {
-                if (mouseState.x < sidebarX + 130)
+                if (mx < sidebarX + 130.0f)
                     m_mapWidth++;
                 else if (m_mapWidth > 1)
                     m_mapWidth--;
                 ResizeMap();
+                return;
             }
-            if (my >= sy + 30 && my <= sy + 55)
+            if (my >= sy + 30.0f && my <= sy + 55.0f)
             {
-                if (mouseState.x < sidebarX + 130)
+                if (mx < sidebarX + 130.0f)
                     m_mapHeight++;
                 else if (m_mapHeight > 1)
                     m_mapHeight--;
                 ResizeMap();
+                return;
             }
 
-            float ey = sy + 80;
-            if (my >= ey && my <= ey + 25)
+            float ey = sy + 80.0f;
+            if (my >= ey && my <= ey + BUTTON_HEIGHT)
             {
-                if (mouseState.x < sidebarX + 80 && m_currentEnemyIdx > 0)
+                if (mx < sidebarX + 80.0f && m_currentEnemyIdx > 0)
                     m_currentEnemyIdx--;
-                else if (mouseState.x > sidebarX + 180 &&
-                         m_currentEnemyIdx < static_cast<int>(m_editorEnemies.size()) - 1)
+                else if (mx > sidebarX + 180.0f && m_currentEnemyIdx < static_cast<int>(m_editorEnemies.size()) - 1)
                     m_currentEnemyIdx++;
             }
-            if (my >= ey + 30 && my <= ey + 55)
+            else if (my >= ey + 30.0f && my <= ey + 55.0f)
             {
                 m_editorEnemies.push_back(EditorEnemyData());
                 m_currentEnemyIdx = static_cast<int>(m_editorEnemies.size()) - 1;
             }
-            if (my >= ey + 60 && my <= ey + 85)
+            else if (my >= ey + 60.0f && my <= ey + 85.0f)
             {
                 if (!m_editorEnemies.empty())
                 {
@@ -452,10 +565,7 @@ void StageEditor::Update(GameContext& context)
                 m_zoom *= 1.1f;
             else if (delta < 0)
                 m_zoom /= 1.1f;
-            if (m_zoom < 5.0f)
-                m_zoom = 5.0f;
-            if (m_zoom > 150.0f)
-                m_zoom = 150.0f;
+            m_zoom = std::clamp(m_zoom, 5.0f, 150.0f);
             m_prevScrollWheelValue = mouseState.scrollWheelValue;
         }
 
@@ -463,13 +573,15 @@ void StageEditor::Update(GameContext& context)
         {
             if (!m_prevMiddleButton)
             {
-                m_dragStartMousePos = DirectX::SimpleMath::Vector2(static_cast<float>(mouseState.x), static_cast<float>(mouseState.y));
+                m_dragStartMousePos =
+                    DirectX::SimpleMath::Vector2(static_cast<float>(mouseState.x), static_cast<float>(mouseState.y));
                 m_dragStartCameraPos = m_cameraPos;
             }
             else
             {
-                m_cameraPos = m_dragStartCameraPos - DirectX::SimpleMath::Vector2(static_cast<float>(mouseState.x) - m_dragStartMousePos.x,
-                                                             static_cast<float>(mouseState.y) - m_dragStartMousePos.y);
+                m_cameraPos = m_dragStartCameraPos -
+                              DirectX::SimpleMath::Vector2(static_cast<float>(mouseState.x) - m_dragStartMousePos.x,
+                                                           static_cast<float>(mouseState.y) - m_dragStartMousePos.y);
             }
         }
         m_prevMiddleButton = mouseState.middleButton;
@@ -481,12 +593,14 @@ void StageEditor::Update(GameContext& context)
 
         if (gridX >= 0 && gridX < m_mapWidth && gridY >= 0 && gridY < m_mapHeight)
         {
+            DirectX::SimpleMath::Vector3 worldPos(
+                gridX * TILE_WORLD_SIZE, FLOOR_BASE_Y + m_currentFloorIdx * TILE_WORLD_SIZE, -gridY * TILE_WORLD_SIZE);
+
             if (m_selectedTileId == TOOL_ENEMY_START)
             {
                 if (clicked)
                 {
-                    m_editorEnemies[m_currentEnemyIdx].startPos =
-                        DirectX::SimpleMath::Vector3(gridX * 4.0f, -2.0f + m_currentFloorIdx * 4.0f, -gridY * 4.0f);
+                    m_editorEnemies[m_currentEnemyIdx].startPos = worldPos;
                     m_editorEnemies[m_currentEnemyIdx].hasStart = true;
                 }
                 else if (rClicked)
@@ -498,15 +612,12 @@ void StageEditor::Update(GameContext& context)
             {
                 if (clicked)
                 {
-                    m_editorEnemies[m_currentEnemyIdx].checkpoints.push_back(
-                        DirectX::SimpleMath::Vector3(gridX * 4.0f, -2.0f + m_currentFloorIdx * 4.0f, -gridY * 4.0f));
+                    m_editorEnemies[m_currentEnemyIdx].checkpoints.push_back(worldPos);
                 }
                 else if (rClicked)
                 {
                     if (!m_editorEnemies[m_currentEnemyIdx].checkpoints.empty())
-                    {
                         m_editorEnemies[m_currentEnemyIdx].checkpoints.pop_back();
-                    }
                 }
             }
             else
@@ -564,11 +675,39 @@ void StageEditor::Render(GameContext& context)
     float screenW = static_cast<float>(outputSize.right - outputSize.left);
     float screenH = static_cast<float>(outputSize.bottom - outputSize.top);
     DirectX::SimpleMath::Vector2 screenCenter(screenW / 2.0f, screenH / 2.0f);
+    float sidebarX = screenW - SIDEBAR_WIDTH;
 
     m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, m_states->NonPremultiplied(), m_states->PointClamp());
 
     float gap = m_zoom > 10.0f ? 1.5f : 0.0f;
     DirectX::SimpleMath::Vector2 innerScale(m_zoom - gap, m_zoom - gap);
+
+    // 階段タイルの上端・下端・左端・右端へ進行方向のバーを描画する共通処理
+    auto drawStairBar = [&](int stairTile, const DirectX::SimpleMath::Vector2& basePos,
+                            const DirectX::SimpleMath::Vector2& baseScale, const DirectX::SimpleMath::Color& barColor)
+    {
+        float thick = std::max(m_zoom * 0.2f, 2.0f);
+        DirectX::SimpleMath::Vector2 barPos = basePos;
+        DirectX::SimpleMath::Vector2 barScale = baseScale;
+
+        if (stairTile == TILE_STAIRS_N)
+            barScale.y = thick;
+        else if (stairTile == TILE_STAIRS_S)
+        {
+            barPos.y += baseScale.y - thick;
+            barScale.y = thick;
+        }
+        else if (stairTile == TILE_STAIRS_E)
+        {
+            barPos.x += baseScale.x - thick;
+            barScale.x = thick;
+        }
+        else if (stairTile == TILE_STAIRS_W)
+            barScale.x = thick;
+
+        m_spriteBatch->Draw(m_blankTexture.Get(), barPos, nullptr, barColor, 0.0f, DirectX::SimpleMath::Vector2::Zero,
+                            barScale);
+    };
 
     for (int y = 0; y < m_mapHeight; ++y)
     {
@@ -577,13 +716,16 @@ void StageEditor::Render(GameContext& context)
             int tile = m_grid3D[m_currentFloorIdx][y][x];
             DirectX::SimpleMath::Color color = GetTileColor(tile);
 
-            DirectX::SimpleMath::Vector2 pos = DirectX::SimpleMath::Vector2(x * m_zoom, y * m_zoom) - m_cameraPos + screenCenter;
+            DirectX::SimpleMath::Vector2 pos =
+                DirectX::SimpleMath::Vector2(x * m_zoom, y * m_zoom) - m_cameraPos + screenCenter;
 
-            if (pos.x + m_zoom < 0 || pos.x > screenW - 260.0f || pos.y + m_zoom < 0 || pos.y > screenH)
+            if (pos.x + m_zoom < 0 || pos.x > sidebarX || pos.y + m_zoom < 0 || pos.y > screenH)
                 continue;
 
-            m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, color, 0.0f, DirectX::SimpleMath::Vector2::Zero, innerScale);
+            m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, color, 0.0f, DirectX::SimpleMath::Vector2::Zero,
+                                innerScale);
 
+            // 下の階の階段オニオンスキン表示
             if (m_currentFloorIdx > 0)
             {
                 int lowerTile = m_grid3D[m_currentFloorIdx - 1][y][x];
@@ -595,38 +737,16 @@ void StageEditor::Render(GameContext& context)
                     DirectX::SimpleMath::Vector2 onionScale = innerScale - DirectX::SimpleMath::Vector2(4, 4);
                     if (onionScale.x > 0 && onionScale.y > 0)
                     {
-                        m_spriteBatch->Draw(m_blankTexture.Get(), pos + DirectX::SimpleMath::Vector2(2, 2), nullptr, lowerColor, 0.0f,
+                        DirectX::SimpleMath::Vector2 onionPos = pos + DirectX::SimpleMath::Vector2(2, 2);
+                        m_spriteBatch->Draw(m_blankTexture.Get(), onionPos, nullptr, lowerColor, 0.0f,
                                             DirectX::SimpleMath::Vector2::Zero, onionScale);
-
-                        float thick = m_zoom * 0.2f;
-                        if (thick < 2.0f)
-                            thick = 2.0f;
-                        DirectX::SimpleMath::Vector2 barPos = pos + DirectX::SimpleMath::Vector2(2, 2);
-                        DirectX::SimpleMath::Vector2 barScale = onionScale;
-                        if (lowerTile == TILE_STAIRS_N)
-                        {
-                            barScale.y = thick;
-                        }
-                        if (lowerTile == TILE_STAIRS_S)
-                        {
-                            barPos.y += onionScale.y - thick;
-                            barScale.y = thick;
-                        }
-                        if (lowerTile == TILE_STAIRS_E)
-                        {
-                            barPos.x += onionScale.x - thick;
-                            barScale.x = thick;
-                        }
-                        if (lowerTile == TILE_STAIRS_W)
-                        {
-                            barScale.x = thick;
-                        }
-                        m_spriteBatch->Draw(m_blankTexture.Get(), barPos, nullptr, DirectX::SimpleMath::Color(0.0f, 1.0f, 1.0f, 0.6f), 0.0f,
-                                            DirectX::SimpleMath::Vector2::Zero, barScale);
+                        drawStairBar(lowerTile, onionPos, onionScale,
+                                     DirectX::SimpleMath::Color(0.0f, 1.0f, 1.0f, 0.6f));
                     }
 
                     if (tile == TILE_WALL)
-                        m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, DirectX::SimpleMath::Color(1.0f, 0.0f, 0.0f, 0.6f), 0.0f,
+                        m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr,
+                                            DirectX::SimpleMath::Color(1.0f, 0.0f, 0.0f, 0.6f), 0.0f,
                                             DirectX::SimpleMath::Vector2::Zero, innerScale);
 
                     if (m_font && m_zoom >= 30.0f)
@@ -635,6 +755,7 @@ void StageEditor::Render(GameContext& context)
                 }
             }
 
+            // 上の階の階段オニオンスキン表示
             if (m_currentFloorIdx < static_cast<int>(m_grid3D.size()) - 1)
             {
                 int upperTile = m_grid3D[m_currentFloorIdx + 1][y][x];
@@ -646,211 +767,188 @@ void StageEditor::Render(GameContext& context)
                     DirectX::SimpleMath::Vector2 onionScale = innerScale - DirectX::SimpleMath::Vector2(4, 4);
                     if (onionScale.x > 0 && onionScale.y > 0)
                     {
-                        m_spriteBatch->Draw(m_blankTexture.Get(), pos + DirectX::SimpleMath::Vector2(2, 2), nullptr, upperColor, 0.0f,
+                        DirectX::SimpleMath::Vector2 onionPos = pos + DirectX::SimpleMath::Vector2(2, 2);
+                        m_spriteBatch->Draw(m_blankTexture.Get(), onionPos, nullptr, upperColor, 0.0f,
                                             DirectX::SimpleMath::Vector2::Zero, onionScale);
-
-                        float thick = m_zoom * 0.2f;
-                        if (thick < 2.0f)
-                            thick = 2.0f;
-                        DirectX::SimpleMath::Vector2 barPos = pos + DirectX::SimpleMath::Vector2(2, 2);
-                        DirectX::SimpleMath::Vector2 barScale = onionScale;
-                        if (upperTile == TILE_STAIRS_N)
-                        {
-                            barScale.y = thick;
-                        }
-                        if (upperTile == TILE_STAIRS_S)
-                        {
-                            barPos.y += onionScale.y - thick;
-                            barScale.y = thick;
-                        }
-                        if (upperTile == TILE_STAIRS_E)
-                        {
-                            barPos.x += onionScale.x - thick;
-                            barScale.x = thick;
-                        }
-                        if (upperTile == TILE_STAIRS_W)
-                        {
-                            barScale.x = thick;
-                        }
-                        m_spriteBatch->Draw(m_blankTexture.Get(), barPos, nullptr, DirectX::SimpleMath::Color(0.0f, 1.0f, 1.0f, 0.6f), 0.0f,
-                                            DirectX::SimpleMath::Vector2::Zero, barScale);
+                        drawStairBar(upperTile, onionPos, onionScale,
+                                     DirectX::SimpleMath::Color(0.0f, 1.0f, 1.0f, 0.6f));
                     }
 
                     if (tile == TILE_WALL)
-                        m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, DirectX::SimpleMath::Color(1.0f, 0.0f, 0.0f, 0.6f), 0.0f,
+                        m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr,
+                                            DirectX::SimpleMath::Color(1.0f, 0.0f, 0.0f, 0.6f), 0.0f,
                                             DirectX::SimpleMath::Vector2::Zero, innerScale);
 
                     if (m_font && m_zoom >= 30.0f)
-                        m_font->DrawString(m_spriteBatch.get(), L"UP", pos + DirectX::SimpleMath::Vector2(2, m_zoom - 20.0f),
+                        m_font->DrawString(m_spriteBatch.get(), L"UP",
+                                           pos + DirectX::SimpleMath::Vector2(2, m_zoom - 20.0f),
                                            DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f));
                 }
             }
 
+            // 現在階層の階段方向バー表示
             if (tile >= TILE_STAIRS_N && tile <= TILE_STAIRS_W)
             {
-                float thick = m_zoom * 0.2f;
-                if (thick < 2.0f)
-                    thick = 2.0f;
-
-                DirectX::SimpleMath::Vector2 barPos = pos;
-                DirectX::SimpleMath::Vector2 barScale = innerScale;
-
-                if (tile == TILE_STAIRS_N)
-                {
-                    barScale.y = thick;
-                }
-                if (tile == TILE_STAIRS_S)
-                {
-                    barPos.y += innerScale.y - thick;
-                    barScale.y = thick;
-                }
-                if (tile == TILE_STAIRS_E)
-                {
-                    barPos.x += innerScale.x - thick;
-                    barScale.x = thick;
-                }
-                if (tile == TILE_STAIRS_W)
-                {
-                    barScale.x = thick;
-                }
-
-                m_spriteBatch->Draw(m_blankTexture.Get(), barPos, nullptr, DirectX::Colors::Cyan, 0.0f, DirectX::SimpleMath::Vector2::Zero, barScale);
+                drawStairBar(tile, pos, innerScale, DirectX::SimpleMath::Color(0.0f, 1.0f, 1.0f, 1.0f));
             }
         }
     }
 
+    float yOffset = FLOOR_BASE_Y + m_currentFloorIdx * TILE_WORLD_SIZE;
     for (size_t i = 0; i < m_editorEnemies.size(); ++i)
     {
         const auto& e = m_editorEnemies[i];
         bool isSelected = (static_cast<int>(i) == m_currentEnemyIdx);
 
-        DirectX::SimpleMath::Color eColor = isSelected ? DirectX::SimpleMath::Color(1.0f, 0.0f, 0.0f, 1.0f) : DirectX::SimpleMath::Color(0.3f, 0.0f, 0.0f, 0.3f);
+        DirectX::SimpleMath::Color eColor = isSelected ? DirectX::SimpleMath::Color(1.0f, 0.0f, 0.0f, 1.0f)
+                                                       : DirectX::SimpleMath::Color(0.3f, 0.0f, 0.0f, 0.3f);
 
-        if (e.hasStart)
+        if (e.hasStart && std::abs(e.startPos.y - yOffset) < 0.1f)
         {
-            float yOffset = -2.0f + m_currentFloorIdx * 4.0f;
-            if (std::abs(e.startPos.y - yOffset) < 0.1f)
+            float gridX = e.startPos.x / TILE_WORLD_SIZE;
+            float gridY = -e.startPos.z / TILE_WORLD_SIZE;
+            DirectX::SimpleMath::Vector2 pos =
+                DirectX::SimpleMath::Vector2(gridX * m_zoom, gridY * m_zoom) - m_cameraPos + screenCenter;
+
+            if (isSelected)
             {
-                float gridX = e.startPos.x / 4.0f;
-                float gridY = -e.startPos.z / 4.0f;
-                DirectX::SimpleMath::Vector2 pos = DirectX::SimpleMath::Vector2(gridX * m_zoom, gridY * m_zoom) - m_cameraPos + screenCenter;
-
-                if (isSelected)
-                {
-                    m_spriteBatch->Draw(m_blankTexture.Get(), pos - DirectX::SimpleMath::Vector2(2, 2), nullptr, DirectX::Colors::White, 0.0f,
-                                        DirectX::SimpleMath::Vector2::Zero, innerScale + DirectX::SimpleMath::Vector2(4, 4));
-                }
-
-                m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, eColor, 0.0f, DirectX::SimpleMath::Vector2::Zero, innerScale);
-                if (m_font)
-                    m_font->DrawString(m_spriteBatch.get(), L"E", pos + DirectX::SimpleMath::Vector2(2, 2), DirectX::Colors::White);
+                m_spriteBatch->Draw(m_blankTexture.Get(), pos - DirectX::SimpleMath::Vector2(2, 2), nullptr,
+                                    DirectX::Colors::White, 0.0f, DirectX::SimpleMath::Vector2::Zero,
+                                    innerScale + DirectX::SimpleMath::Vector2(4, 4));
             }
+
+            m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, eColor, 0.0f, DirectX::SimpleMath::Vector2::Zero,
+                                innerScale);
+            if (m_font)
+                m_font->DrawString(m_spriteBatch.get(), L"E", pos + DirectX::SimpleMath::Vector2(2, 2),
+                                   DirectX::Colors::White);
         }
 
         int cpNum = 1;
         for (const auto& cp : e.checkpoints)
         {
-            float yOffset = -2.0f + m_currentFloorIdx * 4.0f;
             if (std::abs(cp.y - yOffset) < 0.1f)
             {
-                float gridX = cp.x / 4.0f;
-                float gridY = -cp.z / 4.0f;
-                DirectX::SimpleMath::Vector2 pos = DirectX::SimpleMath::Vector2(gridX * m_zoom, gridY * m_zoom) - m_cameraPos + screenCenter;
+                float gridX = cp.x / TILE_WORLD_SIZE;
+                float gridY = -cp.z / TILE_WORLD_SIZE;
+                DirectX::SimpleMath::Vector2 pos =
+                    DirectX::SimpleMath::Vector2(gridX * m_zoom, gridY * m_zoom) - m_cameraPos + screenCenter;
 
-                DirectX::SimpleMath::Color cpColor = isSelected ? DirectX::SimpleMath::Color(1.0f, 0.0f, 1.0f, 1.0f) : DirectX::SimpleMath::Color(0.3f, 0.0f, 0.3f, 0.3f);
+                DirectX::SimpleMath::Color cpColor = isSelected ? DirectX::SimpleMath::Color(1.0f, 0.0f, 1.0f, 1.0f)
+                                                                : DirectX::SimpleMath::Color(0.3f, 0.0f, 0.3f, 0.3f);
 
                 if (isSelected)
                 {
-                    m_spriteBatch->Draw(m_blankTexture.Get(), pos - DirectX::SimpleMath::Vector2(2, 2), nullptr, DirectX::Colors::White, 0.0f,
-                                        DirectX::SimpleMath::Vector2::Zero, innerScale + DirectX::SimpleMath::Vector2(4, 4));
+                    m_spriteBatch->Draw(m_blankTexture.Get(), pos - DirectX::SimpleMath::Vector2(2, 2), nullptr,
+                                        DirectX::Colors::White, 0.0f, DirectX::SimpleMath::Vector2::Zero,
+                                        innerScale + DirectX::SimpleMath::Vector2(4, 4));
                 }
 
-                m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, cpColor, 0.0f, DirectX::SimpleMath::Vector2::Zero, innerScale);
+                m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, cpColor, 0.0f,
+                                    DirectX::SimpleMath::Vector2::Zero, innerScale);
                 if (m_font)
-                    m_font->DrawString(m_spriteBatch.get(), std::to_wstring(cpNum).c_str(), pos + DirectX::SimpleMath::Vector2(2, 2), DirectX::Colors::White);
+                    m_font->DrawString(m_spriteBatch.get(), std::to_wstring(cpNum).c_str(),
+                                       pos + DirectX::SimpleMath::Vector2(2, 2), DirectX::Colors::White);
             }
             cpNum++;
         }
     }
 
-    float sidebarWidth = 260.0f;
-    float sidebarX = screenW - sidebarWidth;
-    m_spriteBatch->Draw(m_blankTexture.Get(), DirectX::SimpleMath::Vector2(sidebarX, 0), nullptr, DirectX::SimpleMath::Color(0.1f, 0.1f, 0.1f, 0.95f), 0.0f,
-                        DirectX::SimpleMath::Vector2::Zero, DirectX::SimpleMath::Vector2(sidebarWidth, screenH));
+    // 右側サイドバー背景
+    m_spriteBatch->Draw(m_blankTexture.Get(), DirectX::SimpleMath::Vector2(sidebarX, 0), nullptr,
+                        DirectX::SimpleMath::Color(0.1f, 0.1f, 0.1f, 0.95f), 0.0f, DirectX::SimpleMath::Vector2::Zero,
+                        DirectX::SimpleMath::Vector2(SIDEBAR_WIDTH, screenH));
 
-    auto DrawButton = [&](float y, const wchar_t* text, bool highlight = false, float textOffsetX = 20.0f)
+    auto DrawButtonRect = [&](float x, float y, float w, const wchar_t* text, bool highlight = false,
+                              float textOffsetX = 12.0f,
+                              DirectX::SimpleMath::Color customBg = DirectX::SimpleMath::Color(0.3f, 0.3f, 0.3f, 1.0f))
     {
-        DirectX::SimpleMath::Color bgColor = highlight ? DirectX::SimpleMath::Color(0.3f, 0.5f, 0.8f, 1.0f) : DirectX::SimpleMath::Color(0.3f, 0.3f, 0.3f, 1.0f);
-        m_spriteBatch->Draw(m_blankTexture.Get(), DirectX::SimpleMath::Vector2(sidebarX + 10, y), nullptr, bgColor, 0.0f, DirectX::SimpleMath::Vector2::Zero,
-                            DirectX::SimpleMath::Vector2(sidebarWidth - 20, 25));
+        DirectX::SimpleMath::Color bgColor = highlight ? DirectX::SimpleMath::Color(0.3f, 0.5f, 0.8f, 1.0f) : customBg;
+        m_spriteBatch->Draw(m_blankTexture.Get(), DirectX::SimpleMath::Vector2(x, y), nullptr, bgColor, 0.0f,
+                            DirectX::SimpleMath::Vector2::Zero, DirectX::SimpleMath::Vector2(w, BUTTON_HEIGHT));
 
         if (m_font)
-            m_font->DrawString(m_spriteBatch.get(), text, DirectX::SimpleMath::Vector2(sidebarX + textOffsetX, y + 4), DirectX::Colors::White);
+            m_font->DrawString(m_spriteBatch.get(), text, DirectX::SimpleMath::Vector2(x + textOffsetX, y + 4.0f),
+                               DirectX::Colors::White);
     };
 
-    DrawButton(20, L"[S] Save to JSON & CSV", false);
-    DrawButton(55, L"[N] Add New Floor", false);
+    auto DrawButton = [&](float y, const wchar_t* text, bool highlight = false, float textOffsetX = 10.0f)
+    {
+        DrawButtonRect(sidebarX + BUTTON_PADDING_X, y, SIDEBAR_WIDTH - BUTTON_PADDING_X * 2.0f, text, highlight,
+                       textOffsetX);
+    };
+
+    DrawButton(20.0f, L"[S] Save (Auto Trim)", false, 10.0f);
+    DrawButtonRect(sidebarX + 10.0f, 55.0f, 116.0f, L"[N] Add", false, 12.0f);
+    DrawButtonRect(sidebarX + 134.0f, 55.0f, 116.0f, L"Del Floor", false, 12.0f,
+                   DirectX::SimpleMath::Color(0.55f, 0.2f, 0.2f, 1.0f));
 
     if (m_font)
-        m_font->DrawString(m_spriteBatch.get(), L"--- Select Floor ---", DirectX::SimpleMath::Vector2(sidebarX + 10, 90), DirectX::Colors::Yellow);
+        m_font->DrawString(m_spriteBatch.get(), L"--- Select Floor ---",
+                           DirectX::SimpleMath::Vector2(sidebarX + 10.0f, 90.0f), DirectX::Colors::Yellow);
 
-    float fy = 110;
+    float fy = 110.0f;
     for (int i = 0; i < static_cast<int>(m_grid3D.size()); ++i)
     {
         std::wstring label = L"Floor " + std::to_wstring(i + 1);
-        DrawButton(fy, label.c_str(), (m_currentFloorIdx == i));
-        fy += 30;
+        DrawButton(fy, label.c_str(), (m_currentFloorIdx == i), 10.0f);
+        fy += 30.0f;
     }
 
     if (m_font)
-        m_font->DrawString(m_spriteBatch.get(), L"--- Tools ---", DirectX::SimpleMath::Vector2(sidebarX + 10, fy + 5), DirectX::Colors::Yellow);
+        m_font->DrawString(m_spriteBatch.get(), L"--- Tools ---",
+                           DirectX::SimpleMath::Vector2(sidebarX + 10.0f, fy + 5.0f), DirectX::Colors::Yellow);
 
-    float ty = fy + 25;
+    float ty = fy + 25.0f;
     struct Tool
     {
         int id;
         const wchar_t* name;
     };
-    std::vector<Tool> tools = {{TILE_WALL, L"Wall"},
-                               {TILE_NONE, L"Floor (Eraser)"},
-                               {TILE_EXIT, L"Exit Point"},
-                               {TILE_STAIRS_N, L"Stair N (Up)"},
-                               {TILE_STAIRS_E, L"Stair E (Right)"},
-                               {TILE_STAIRS_S, L"Stair S (Down)"},
-                               {TILE_STAIRS_W, L"Stair W (Left)"},
-                               {TOOL_ENEMY_START, L"Enemy Start"},
-                               {TOOL_ENEMY_ROUTE, L"Enemy Route"}};
+    const std::vector<Tool> tools = {{TILE_WALL, L"Wall"},
+                                     {TILE_NONE, L"Floor (Eraser)"},
+                                     {TILE_EXIT, L"Exit Point"},
+                                     {TILE_STAIRS_N, L"Stair N (Up)"},
+                                     {TILE_STAIRS_E, L"Stair E (Right)"},
+                                     {TILE_STAIRS_S, L"Stair S (Down)"},
+                                     {TILE_STAIRS_W, L"Stair W (Left)"},
+                                     {TOOL_ENEMY_START, L"Enemy Start"},
+                                     {TOOL_ENEMY_ROUTE, L"Enemy Route"}};
 
     for (const auto& t : tools)
     {
-        DrawButton(ty, t.name, (m_selectedTileId == t.id), 45.0f);
-        m_spriteBatch->Draw(m_blankTexture.Get(), DirectX::SimpleMath::Vector2(sidebarX + 15, ty + 5), nullptr, GetTileColor(t.id), 0.0f,
-                            DirectX::SimpleMath::Vector2::Zero, DirectX::SimpleMath::Vector2(20, 15));
-        ty += 30;
+        DrawButton(ty, t.name, (m_selectedTileId == t.id), 35.0f);
+        m_spriteBatch->Draw(m_blankTexture.Get(), DirectX::SimpleMath::Vector2(sidebarX + 15.0f, ty + 5.0f), nullptr,
+                            GetTileColor(t.id), 0.0f, DirectX::SimpleMath::Vector2::Zero,
+                            DirectX::SimpleMath::Vector2(20.0f, 15.0f));
+        ty += 30.0f;
     }
 
     if (m_font)
-        m_font->DrawString(m_spriteBatch.get(), L"--- Map Size ---", DirectX::SimpleMath::Vector2(sidebarX + 10, ty + 5), DirectX::Colors::Yellow);
+        m_font->DrawString(m_spriteBatch.get(), L"--- Map Size ([T] Trim) ---",
+                           DirectX::SimpleMath::Vector2(sidebarX + 10.0f, ty + 5.0f), DirectX::Colors::Yellow);
 
-    float sy = ty + 25;
+    float sy = ty + 25.0f;
     std::wstring wText = L"[+] Width: " + std::to_wstring(m_mapWidth) + L"  [-]";
-    DrawButton(sy, wText.c_str(), false);
+    DrawButton(sy, wText.c_str(), false, 10.0f);
     std::wstring hText = L"[+] Height: " + std::to_wstring(m_mapHeight) + L" [-]";
-    DrawButton(sy + 30, hText.c_str(), false);
+    DrawButton(sy + 30.0f, hText.c_str(), false, 10.0f);
 
     if (m_font)
-        m_font->DrawString(m_spriteBatch.get(), L"--- Enemies ---", DirectX::SimpleMath::Vector2(sidebarX + 10, sy + 60), DirectX::Colors::Yellow);
+        m_font->DrawString(m_spriteBatch.get(), L"--- Enemies ---",
+                           DirectX::SimpleMath::Vector2(sidebarX + 10.0f, sy + 60.0f), DirectX::Colors::Yellow);
 
-    float ey = sy + 80;
+    float ey = sy + 80.0f;
     std::wstring eText = L"[<] Enemy " + std::to_wstring(m_currentEnemyIdx + 1) + L" [>]";
-    DrawButton(ey, eText.c_str(), false);
-    DrawButton(ey + 30, L"[+] Add New Enemy", false);
-    DrawButton(ey + 60, L"[-] Delete Enemy", false);
+    DrawButton(ey, eText.c_str(), false, 10.0f);
+    DrawButton(ey + 30.0f, L"[+] Add New Enemy", false, 10.0f);
+    DrawButton(ey + 60.0f, L"[-] Delete Enemy", false, 10.0f);
 
     if (m_debugTimer > 0.0f && m_font)
     {
         float alpha = std::min(m_debugTimer, 1.0f);
-        m_font->DrawString(m_spriteBatch.get(), m_debugMessage.c_str(), DirectX::SimpleMath::Vector2(20.0f, screenH - 40.0f),
+        m_font->DrawString(m_spriteBatch.get(), m_debugMessage.c_str(),
+                           DirectX::SimpleMath::Vector2(20.0f, screenH - 40.0f),
                            DirectX::SimpleMath::Color(0.2f, 1.0f, 0.2f, alpha));
     }
 

@@ -65,7 +65,7 @@ private:
     // テキストのスケール
     static constexpr float TEXT_SCALE_INSPECT_NAME = 1.2f;  // 詳細画面：アイテム名
     static constexpr float TEXT_SCALE_INSPECT_PRICE = 0.8f; // 詳細画面：価格
-    static constexpr float TEXT_SCALE_INSPECT_DESC = 0.6f;  // 詳細画面：説明文
+    static constexpr float TEXT_SCALE_INSPECT_DESC = 2.0f;  // 詳細画面：説明文
     static constexpr float TEXT_SCALE_INSPECT_HINT = 0.5f;  // 詳細画面：操作ヒント
     static constexpr float TEXT_SCALE_TOOLTIP = 0.6f;       // ツールチップ
     static constexpr float TEXT_SCALE_MENU = 0.5f;          // コンテキストメニュー

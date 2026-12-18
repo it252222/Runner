@@ -17,7 +17,7 @@ namespace
 }
 
 /**
- * @brief 自動生成リストの内部実体を取得する（初回アクセス時にデフォルトリストで初期化）
+ * @brief 自動生成リストの内部実体を取得する
  */
 std::vector<std::string>& ItemGenerator::GetMutableAutoSpawnList()
 {
@@ -51,7 +51,7 @@ void ItemGenerator::ClearAutoSpawnItems()
 }
 
 /**
- * @brief 自動生成の抽選対象リストを初期状態（デフォルト一覧）に戻す
+ * @brief 自動生成の抽選対象リストを初期状態に戻す
  */
 void ItemGenerator::ResetAutoSpawnItems()
 {
@@ -72,7 +72,7 @@ const std::vector<std::string>& ItemGenerator::GetAutoSpawnItems()
  * @param context ゲームコンテキスト
  * @param position 配置するワールド座標
  *
- * @return 生成されたオブジェクトのユニークポインタ（リストが空の場合は nullptr）
+ * @return 生成されたオブジェクトのユニークポインタ
  */
 std::unique_ptr<GameObject> ItemGenerator::CreateRandomItem(GameContext& context, const DirectX::XMFLOAT3& position)
 {

@@ -5,6 +5,7 @@
 #include <DirectXCollision.h>
 #include <memory>
 #include <string>
+#include <wrl/client.h>
 #include <Model.h>
 
 // ステージの脱出地点となるエレベーターの制御・描画を行うクラス
@@ -63,6 +64,23 @@ private:
     static constexpr float INTERACT_MAX_DIST = 3.0f;       // プレイヤーがボタンを押せる最大距離
     static constexpr float INTERACT_DOT_THRESHOLD = 0.92f; // ボタンを視認していると判定する内積の閾値
 
+    // シェーダーに渡すための変換行列データ構造体（b0）
+    struct TransformBufferData
+    {
+        DirectX::XMMATRIX world;
+        DirectX::XMMATRIX view;
+        DirectX::XMMATRIX projection;
+    };
+
+    // シェーダーに渡すためのマテリアルパラメータ構造体（b2）
+    struct MaterialBuffer
+    {
+        float metallic;       // 金属度合い
+        float smoothness;     // 滑らかさ
+        float lightIntensity; // 光の受光強度
+        float padding[5];     // 32バイト分のパディング
+    };
+
     // エレベーターの状態
     DirectX::SimpleMath::Vector3 m_position;       // エレベーターが配置されているワールド座標の中心位置
     DirectX::SimpleMath::Vector3 m_buttonWorldPos; // 事前計算済みのボタンのワールド座標
@@ -76,6 +94,15 @@ private:
     std::shared_ptr<DirectX::Model> m_elevatorModel;     // エレベーター本体の3Dモデル
     std::shared_ptr<DirectX::Model> m_elevatorLeftDoor;  // 左ドアの3Dモデル
     std::shared_ptr<DirectX::Model> m_elevatorRightDoor; // 右ドアの3Dモデル
+
+    // カスタムシェーダーのリソース
+    Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader;
+    Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pixelShader;
+    Microsoft::WRL::ComPtr<ID3D11InputLayout> m_inputLayout;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_transformBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_lightBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_materialBuffer;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_texture;
 
     // フォグ設定のキャッシュ
     bool m_hasFogCache = false;

@@ -11,7 +11,7 @@ private:
     static constexpr float BASE_SENSITIVITY = 0.003f; // 基本のマウス感度
     static constexpr float PITCH_LIMIT = 1.5f;        // 上下視点の角度制限
 
-    static constexpr float CAMERA_SMOOTHING_SPEED = 15.0f; // カメラの追従遅延速度
+    static constexpr float CAMERA_SMOOTHING_SPEED = 100.0f; // カメラの追従遅延速度
     static constexpr float HEADBOB_WALK_FREQ = 8.0f;       // 歩行時の頭の揺れの頻度
     static constexpr float HEADBOB_DASH_FREQ = 10.0f;      // ダッシュ時の頭の揺れ頻度
     static constexpr float HEADBOB_WALK_AMP = 0.06f;       // 歩行時の揺れの大きさ

@@ -2,7 +2,9 @@
 #include "Elevator.h"
 #include "../GameEngine/Engine/System/ResourceManager.h"
 #include "../../../../AudioManager.h"
+#include <d3dcompiler.h>
 #include <Effects.h>
+#pragma comment(lib, "d3dcompiler.lib")
 
 namespace
 {
@@ -10,6 +12,15 @@ namespace
     const wchar_t* MODEL_MAIN = L"Resources/Models/Elevator.cmo";
     const wchar_t* MODEL_LEFT = L"Resources/Models/Elevator_Left.cmo";
     const wchar_t* MODEL_RIGHT = L"Resources/Models/Elevator_Right.cmo";
+
+    // カスタムシェーダーファイルのパス
+    const wchar_t* VS_SHADER_PATH = L"Resources/Shaders/ObjectVS.cso";
+    const wchar_t* PS_SHADER_PATH = L"Resources/Shaders/ObjectPS.cso";
+
+    // マテリアルのデフォルト値
+    constexpr float DEFAULT_METALLIC = 0.2f;
+    constexpr float DEFAULT_SMOOTHNESS = 0.3f;
+    constexpr float DEFAULT_LIGHT_INTENSITY = 1.0f;
 
     constexpr float RENDER_SCALE = 4.0f;
 }
@@ -46,6 +57,75 @@ void Elevator::Initialize(GameContext& context, DirectX::SimpleMath::Vector3 pos
     m_elevatorModel = rm.GetModelCMO(device, MODEL_MAIN, fx);
     m_elevatorLeftDoor = rm.GetModelCMO(device, MODEL_LEFT, fx);
     m_elevatorRightDoor = rm.GetModelCMO(device, MODEL_RIGHT, fx);
+
+    // テクスチャを貼る場合はここで読み込む
+    m_texture.Reset();
+
+    // ライト反映用のカスタムシェーダーと定数バッファを準備
+    Microsoft::WRL::ComPtr<ID3DBlob> vsBlob;
+    Microsoft::WRL::ComPtr<ID3DBlob> psBlob;
+
+    if (SUCCEEDED(D3DReadFileToBlob(VS_SHADER_PATH, vsBlob.GetAddressOf())) && !m_vertexShader)
+    {
+        device->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr,
+                                   m_vertexShader.GetAddressOf());
+    }
+
+    if (SUCCEEDED(D3DReadFileToBlob(PS_SHADER_PATH, psBlob.GetAddressOf())) && !m_pixelShader)
+    {
+        device->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr,
+                                  m_pixelShader.GetAddressOf());
+    }
+
+    if (vsBlob && !m_inputLayout)
+    {
+        // MeshRendererComponent と同じCMO向け頂点レイアウトを定義
+        const D3D11_INPUT_ELEMENT_DESC manualLayout[] = {
+            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
+             0},
+            {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA,
+             0},
+            {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0}};
+
+        device->CreateInputLayout(manualLayout, 5, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(),
+                                  m_inputLayout.GetAddressOf());
+    }
+
+    // 定数バッファの作成
+    D3D11_BUFFER_DESC desc = {};
+    desc.Usage = D3D11_USAGE_DEFAULT;
+    desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+
+    // トランスフォーム用バッファ
+    if (!m_transformBuffer)
+    {
+        desc.ByteWidth = sizeof(TransformBufferData);
+        device->CreateBuffer(&desc, nullptr, m_transformBuffer.GetAddressOf());
+    }
+
+    // ライト用バッファ
+    if (!m_lightBuffer)
+    {
+        desc.ByteWidth = sizeof(LightBufferData);
+        device->CreateBuffer(&desc, nullptr, m_lightBuffer.GetAddressOf());
+    }
+
+    // マテリアル用バッファ
+    if (!m_materialBuffer)
+    {
+        MaterialBuffer mat = {};
+        mat.metallic = DEFAULT_METALLIC;
+        mat.smoothness = DEFAULT_SMOOTHNESS;
+        mat.lightIntensity = DEFAULT_LIGHT_INTENSITY;
+
+        D3D11_SUBRESOURCE_DATA initData = {};
+        initData.pSysMem = &mat;
+
+        desc.ByteWidth = sizeof(MaterialBuffer);
+        device->CreateBuffer(&desc, &initData, m_materialBuffer.GetAddressOf());
+    }
 
     DirectX::SimpleMath::Matrix baseTransform =
         DirectX::SimpleMath::Matrix::CreateRotationY(DirectX::XMConvertToRadians(m_rotationY)) *
@@ -120,41 +200,6 @@ void Elevator::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CX
 {
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
 
-    // フォグ設定が変化した時だけ各モデルのエフェクトを更新
-    bool fogChanged = !m_hasFogCache || (m_cachedFogEnabled != context.fogEnabled) ||
-                      (m_cachedFogColor != context.fogColor) || (m_cachedFogStart != context.fogStart) ||
-                      (m_cachedFogEnd != context.fogEnd);
-
-    if (fogChanged)
-    {
-        auto applyFog = [&](const std::shared_ptr<DirectX::Model>& model)
-        {
-            if (!model)
-                return;
-            model->UpdateEffects(
-                [&](DirectX::IEffect* effect)
-                {
-                    if (auto* fogEffect = dynamic_cast<DirectX::IEffectFog*>(effect))
-                    {
-                        fogEffect->SetFogEnabled(context.fogEnabled);
-                        fogEffect->SetFogColor(context.fogColor);
-                        fogEffect->SetFogStart(context.fogStart);
-                        fogEffect->SetFogEnd(context.fogEnd);
-                    }
-                });
-        };
-
-        applyFog(m_elevatorModel);
-        applyFog(m_elevatorLeftDoor);
-        applyFog(m_elevatorRightDoor);
-
-        m_hasFogCache = true;
-        m_cachedFogEnabled = context.fogEnabled;
-        m_cachedFogColor = context.fogColor;
-        m_cachedFogStart = context.fogStart;
-        m_cachedFogEnd = context.fogEnd;
-    }
-
     // 描画用のスケールと配置行列の合成
     DirectX::SimpleMath::Matrix scaleMat = DirectX::SimpleMath::Matrix::CreateScale(RENDER_SCALE);
     DirectX::SimpleMath::Matrix rotMat =
@@ -162,31 +207,123 @@ void Elevator::Render(GameContext& context, DirectX::CXMMATRIX view, DirectX::CX
     DirectX::SimpleMath::Matrix transMat = DirectX::SimpleMath::Matrix::CreateTranslation(m_position);
     DirectX::SimpleMath::Matrix renderTransform = scaleMat * rotMat * transMat;
 
-    auto drawSetup = [&]() { deviceContext->RSSetState(context.commonStates.CullNone()); };
-
-    // 本体の描画
-    if (m_elevatorModel)
-    {
-        m_elevatorModel->Draw(deviceContext, context.commonStates, renderTransform, view, proj, false, drawSetup);
-    }
-
     // ドアの開閉計算
     float openFactor = 1.0f - m_doorCloseProgress;
     float slideOffset = openFactor * (DOOR_SLIDE_DIST / 4.0f);
+    DirectX::SimpleMath::Matrix leftDoor =
+        DirectX::SimpleMath::Matrix::CreateTranslation(-slideOffset, 0.0f, 0.0f) * renderTransform;
+    DirectX::SimpleMath::Matrix rightDoor =
+        DirectX::SimpleMath::Matrix::CreateTranslation(slideOffset, 0.0f, 0.0f) * renderTransform;
 
-    // 左右のドアをそれぞれ逆方向にスライドさせて描画する
-    if (m_elevatorLeftDoor)
+    const bool useCustomShader =
+        (m_vertexShader && m_pixelShader && m_inputLayout && m_transformBuffer && m_lightBuffer && m_materialBuffer);
+
+    if (useCustomShader)
     {
-        DirectX::SimpleMath::Matrix leftDoor =
-            DirectX::SimpleMath::Matrix::CreateTranslation(-slideOffset, 0.0f, 0.0f) * renderTransform;
-        m_elevatorLeftDoor->Draw(deviceContext, context.commonStates, leftDoor, view, proj, false, drawSetup);
+        // ライト・フォグ情報を定数バッファへ更新
+        deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &context.currentLightData, 0, 0);
+
+        // 個別テクスチャが未設定の場合は白テクスチャをベースカラーとして使用
+        auto whiteTex = ResourceManager::GetInstance().GetWhiteTexture(context.deviceResources.GetD3DDevice());
+        ID3D11ShaderResourceView* texToUse = m_texture ? m_texture.Get() : whiteTex.Get();
+
+        auto drawWithCustomShader =
+            [&](const std::shared_ptr<DirectX::Model>& model, const DirectX::SimpleMath::Matrix& world)
+        {
+            if (!model)
+                return;
+
+            // 各パーツのワールド行列を転置して定数バッファを更新
+            TransformBufferData tb = {};
+            tb.world = DirectX::XMMatrixTranspose(world);
+            tb.view = DirectX::XMMatrixTranspose(view);
+            tb.projection = DirectX::XMMatrixTranspose(proj);
+            deviceContext->UpdateSubresource(m_transformBuffer.Get(), 0, nullptr, &tb, 0, 0);
+
+            model->Draw(deviceContext, context.commonStates, world, view, proj, false,
+                        [&]()
+                        {
+                            // バックフェイスカリングを行わない
+                            deviceContext->RSSetState(context.commonStates.CullNone());
+
+                            // ピクセルシェーダーにテクスチャとサンプラーをセット
+                            deviceContext->PSSetShaderResources(0, 1, &texToUse);
+                            auto sampler = context.commonStates.LinearWrap();
+                            deviceContext->PSSetSamplers(0, 1, &sampler);
+
+                            // カスタムの頂点・ピクセルシェーダーと入力レイアウトを適用
+                            deviceContext->VSSetShader(m_vertexShader.Get(), nullptr, 0);
+                            deviceContext->PSSetShader(m_pixelShader.Get(), nullptr, 0);
+                            deviceContext->IASetInputLayout(m_inputLayout.Get());
+
+                            // 定数バッファをバインド
+                            ID3D11Buffer* buffers[] = {m_transformBuffer.Get(), m_lightBuffer.Get(),
+                                                       m_materialBuffer.Get()};
+                            deviceContext->VSSetConstantBuffers(0, 3, buffers);
+                            deviceContext->PSSetConstantBuffers(0, 3, buffers);
+                        });
+        };
+
+        // 本体と左右のドアをカスタムシェーダーで描画
+        drawWithCustomShader(m_elevatorModel, renderTransform);
+        drawWithCustomShader(m_elevatorLeftDoor, leftDoor);
+        drawWithCustomShader(m_elevatorRightDoor, rightDoor);
     }
-
-    if (m_elevatorRightDoor)
+    else
     {
-        DirectX::SimpleMath::Matrix rightDoor =
-            DirectX::SimpleMath::Matrix::CreateTranslation(slideOffset, 0.0f, 0.0f) * renderTransform;
-        m_elevatorRightDoor->Draw(deviceContext, context.commonStates, rightDoor, view, proj, false, drawSetup);
+        // カスタムシェーダー未ロード時は既存のBasicEffect描画へフォールバック
+        bool fogChanged = !m_hasFogCache || (m_cachedFogEnabled != context.fogEnabled) ||
+                          (m_cachedFogColor != context.fogColor) || (m_cachedFogStart != context.fogStart) ||
+                          (m_cachedFogEnd != context.fogEnd);
+
+        if (fogChanged)
+        {
+            auto applyFog = [&](const std::shared_ptr<DirectX::Model>& model)
+            {
+                if (!model)
+                    return;
+                model->UpdateEffects(
+                    [&](DirectX::IEffect* effect)
+                    {
+                        if (auto* fogEffect = dynamic_cast<DirectX::IEffectFog*>(effect))
+                        {
+                            fogEffect->SetFogEnabled(context.fogEnabled);
+                            fogEffect->SetFogColor(context.fogColor);
+                            fogEffect->SetFogStart(context.fogStart);
+                            fogEffect->SetFogEnd(context.fogEnd);
+                        }
+                    });
+            };
+
+            applyFog(m_elevatorModel);
+            applyFog(m_elevatorLeftDoor);
+            applyFog(m_elevatorRightDoor);
+
+            m_hasFogCache = true;
+            m_cachedFogEnabled = context.fogEnabled;
+            m_cachedFogColor = context.fogColor;
+            m_cachedFogStart = context.fogStart;
+            m_cachedFogEnd = context.fogEnd;
+        }
+
+        auto drawSetup = [&]() { deviceContext->RSSetState(context.commonStates.CullNone()); };
+
+        // 本体の描画
+        if (m_elevatorModel)
+        {
+            m_elevatorModel->Draw(deviceContext, context.commonStates, renderTransform, view, proj, false, drawSetup);
+        }
+
+        // 左右のドアをそれぞれ逆方向にスライドさせて描画する
+        if (m_elevatorLeftDoor)
+        {
+            m_elevatorLeftDoor->Draw(deviceContext, context.commonStates, leftDoor, view, proj, false, drawSetup);
+        }
+
+        if (m_elevatorRightDoor)
+        {
+            m_elevatorRightDoor->Draw(deviceContext, context.commonStates, rightDoor, view, proj, false, drawSetup);
+        }
     }
 }
 

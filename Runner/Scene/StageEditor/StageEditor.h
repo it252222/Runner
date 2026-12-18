@@ -2,6 +2,7 @@
 #include "GameContext.h"
 #include <string>
 #include <vector>
+#include <memory>
 #include <DirectXMath.h>
 #include <SimpleMath.h>
 #include <SpriteBatch.h>
@@ -17,6 +18,13 @@ private:
     // ==========================================
     static constexpr int DEFAULT_MAP_WIDTH = 30;
     static constexpr int DEFAULT_MAP_HEIGHT = 30;
+
+    static constexpr float TILE_WORLD_SIZE = 4.0f;
+    static constexpr float FLOOR_BASE_Y = -2.0f;
+
+    static constexpr float SIDEBAR_WIDTH = 260.0f;
+    static constexpr float BUTTON_HEIGHT = 25.0f;
+    static constexpr float BUTTON_PADDING_X = 10.0f;
 
     static constexpr int TILE_NONE = 0;
     static constexpr int TILE_WALL = 1;
@@ -60,8 +68,11 @@ private:
     void LoadCSV(int floorIdx, const std::string& path);
     void SaveCSV(int floorIdx, const std::string& path);
     void AddNewFloor();
+    void DeleteCurrentFloor();
     void ResizeMap();
+    void TrimMap();
 
+    void SetDebugMessage(const std::wstring& message, float duration = 3.0f);
     void CreateBlankTexture(ID3D11Device* device);
     DirectX::SimpleMath::Color GetTileColor(int tileId) const;
 
@@ -71,15 +82,14 @@ private:
     std::vector<std::vector<std::vector<int>>> m_grid3D;
     std::vector<std::string> m_csvPaths;
 
+    std::string m_jsonPath = "Resources/Map/MapConfig.json";
+    int m_mapIndex = 0;
+
     int m_currentFloorIdx = 0;
     int m_selectedTileId = TILE_WALL;
 
     int m_mapWidth = 0;
     int m_mapHeight = 0;
-
-    std::string m_mapName;
-    DirectX::SimpleMath::Vector3 m_playerStart;
-    float m_playerStartYaw;
 
     std::vector<EditorEnemyData> m_editorEnemies;
     int m_currentEnemyIdx = 0;
@@ -106,10 +116,11 @@ private:
     bool m_prevE = false;
     bool m_prevS = false;
     bool m_prevN = false;
+    bool m_prevT = false;
 
     // ==========================================
     // デバッグメッセージ表示用
     // ==========================================
     std::wstring m_debugMessage;
-    float m_debugTimer;
+    float m_debugTimer = 0.0f;
 };

@@ -685,7 +685,7 @@
                             ],
                             "globalIntensity": 0.5,
                             "innerAngle": 0.41999998688697815,
-                            "intensity": 4.5,
+                            "intensity": 0.699999988079071,
                             "lightType": 0,
                             "offset": [
                                 0.0,
@@ -694,15 +694,15 @@
                             ],
                             "outerAngle": 0.800000011920929,
                             "overrideGlobalLight": false,
-                            "range": 13.5,
+                            "range": 5.5,
                             "type": "Light"
                         }
                     ],
                     "name": "ExitLight",
                     "pos": {
                         "x": 12.0,
-                        "y": 1.0,
-                        "z": -49.349998474121094
+                        "y": -0.550000011920929,
+                        "z": -47.75
                     },
                     "rot": {
                         "x": 0.0,

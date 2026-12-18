@@ -15,7 +15,7 @@
 class Item
 {
 public:
-    // メインコンストラクタ（モデルパスの直後にDDSテクスチャパスを指定）
+    // メインコンストラクタ
     Item(const std::string& name, const std::vector<std::vector<bool>>& shape, int value = 0,
          const std::wstring& modelPath = L"", const std::wstring& texturePath = L"", float uiScale = 40.0f,
          DirectX::SimpleMath::Vector3 uiRot = DirectX::SimpleMath::Vector3::Zero, const std::wstring& description = L"")
@@ -24,7 +24,7 @@ public:
     {
     }
 
-    // 既存呼び出し互換用オーバーロード（texturePath を省略して uiScale を直接指定する場合）
+    // dds呼び出し互換
     Item(const std::string& name, const std::vector<std::vector<bool>>& shape, int value, const std::wstring& modelPath,
          float uiScale, DirectX::SimpleMath::Vector3 uiRot = DirectX::SimpleMath::Vector3::Zero,
          const std::wstring& description = L"")
@@ -93,12 +93,14 @@ public:
         if (m_model)
         {
             DirectX::SimpleMath::Matrix world = DirectX::SimpleMath::Matrix::CreateScale(m_uiScale) *
-                                                DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(
-                                                    m_uiRotation.y, m_uiRotation.x + DirectX::XM_PI, m_uiRotation.z) *
+                                                DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll( m_uiRotation.y, m_uiRotation.x + DirectX::XM_PI, m_uiRotation.z) *
                                                 DirectX::SimpleMath::Matrix::CreateTranslation(screenPos);
 
             m_model->Draw(context, states, world, view, proj, false,
-                          [&]() { ApplyCustomRenderState(context, states); });
+                [&]() 
+                { ApplyCustomRenderState(context, states); 
+                }
+            );
         }
     }
 
@@ -122,8 +124,7 @@ public:
         {
             DirectX::SimpleMath::Matrix world =
                 DirectX::SimpleMath::Matrix::CreateScale(m_uiScale * INSPECT_MODEL_SCALE_MULTIPLIER) *
-                DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(rotationY, m_uiRotation.x + DirectX::XM_PI,
-                                                                    m_uiRotation.z) *
+                DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(rotationY, m_uiRotation.x + DirectX::XM_PI, m_uiRotation.z) *
                 DirectX::SimpleMath::Matrix::CreateTranslation(screenPos);
 
             m_model->Draw(context, states, world, view, proj, false,

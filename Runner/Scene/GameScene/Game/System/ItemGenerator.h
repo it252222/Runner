@@ -12,7 +12,7 @@ class ItemGenerator
 {
 public:
     static constexpr const char* PREFAB_NAME_GOLDEN_BAR = "GoldenBar";
-    static constexpr const char* PREFAB_NAME_TEAPOT = "Teapot";
+    static constexpr const char* PREFAB_NAME_TEAPOT = "TeaPot";
     static constexpr const char* PREFAB_NAME_FUSE = "Fuse";
 
     // 自動生成リストの管理
