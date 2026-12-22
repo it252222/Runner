@@ -60,6 +60,9 @@ void Enemy::Initialize(GameContext& context, DirectX::XMFLOAT3 startPos)
     m_hasPatrolTarget = false;
     m_isInvestigatingSound = false;
     m_stuckTimer = 0.0f;
+    m_doorWaitTimer = 0.0f;
+    m_doorWaitPos = {0.0f, 0.0f, 0.0f};
+    m_hasDoorWaitTarget = false;
 
     auto device = context.deviceResources.GetD3DDevice();
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
@@ -210,6 +213,8 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
         m_repathTimer = 0.0f;
         m_hasPatrolTarget = false;
         m_isInvestigatingSound = false;
+        m_doorWaitTimer = 0.0f;
+        m_hasDoorWaitTarget = false;
     }
 
     // 複数の敵が存在する場合、1体でもChase状態ならChaseBGMを鳴らし、全員がPatrol/LookAroundに戻ったらGameBGMに戻すためのタイマー制御
@@ -257,6 +262,15 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
                 m_pathIndex = 0;
                 if (m_currentPath.empty())
                 {
+                    DirectX::XMFLOAT3 doorPos{};
+                    if (IsClosedDoorAhead(stage, m_patrolTarget, doorPos))
+                    {
+                        m_doorWaitPos = doorPos;
+                        m_hasDoorWaitTarget = true;
+                        m_doorWaitTimer = 0.0f;
+                        m_state = EnemyState::DoorWait;
+                        break;
+                    }
                     m_hasPatrolTarget = false;
                     m_isInvestigatingSound = false;
                     break;
@@ -335,6 +349,55 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
             }
             break;
         }
+        case EnemyState::DoorWait:
+        {
+            m_doorWaitTimer += dt;
+            if (auto* rb = GetComponent<RigidBodyComponent>())
+            {
+                rb->velocity.x = 0.0f;
+                rb->velocity.z = 0.0f;
+            }
+
+            if (m_hasDoorWaitTarget)
+            {
+                float dx = m_doorWaitPos.x - m_position.x;
+                float dz = m_doorWaitPos.z - m_position.z;
+                if (dx * dx + dz * dz > 0.0001f)
+                {
+                    m_yaw = std::atan2(dx, dz);
+                }
+
+                // 待機中にドアが開いたら巡回・経路探索を再開
+                if (stage)
+                {
+                    int floorIdx = stage->GetFloorIndex(m_position.y);
+                    int doorX = 0, doorY = 0;
+                    stage->WorldToGrid(m_doorWaitPos, doorX, doorY);
+                    if (!stage->HasClosedDoorAt(floorIdx, doorX, doorY))
+                    {
+                        m_hasDoorWaitTarget = false;
+                        m_doorWaitTimer = 0.0f;
+                        m_currentPath.clear();
+                        m_pathIndex = 0;
+                        m_state = EnemyState::Patrol;
+                        break;
+                    }
+                }
+            }
+
+            // 一定時間経過したらパトロールへ戻る
+            if (m_doorWaitTimer >= DOOR_WAIT_TIME)
+            {
+                m_hasDoorWaitTarget = false;
+                m_doorWaitTimer = 0.0f;
+                m_currentPath.clear();
+                m_pathIndex = 0;
+                m_hasPatrolTarget = false;
+                m_isInvestigatingSound = false;
+                m_state = EnemyState::Patrol;
+            }
+            break;
+        }
         case EnemyState::Chase:
         {
             // 追跡時のBGM再生はUpdate先頭の共通処理へ移動
@@ -362,22 +425,41 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
                 int newGoalX = 0, newGoalY = 0;
 
                 bool hasRemainingPath = (m_pathIndex < m_currentPath.size());
+                bool nextWaypointBlockedByDoor = false;
                 if (hasRemainingPath && stage)
                 {
                     stage->WorldToGrid(m_currentPath.back(), currentGoalX, currentGoalY);
+
+                    int floorIdx = stage->GetFloorIndex(m_position.y);
+                    int wpX = 0, wpY = 0;
+                    stage->WorldToGrid(m_currentPath[m_pathIndex], wpX, wpY);
+                    nextWaypointBlockedByDoor = stage->HasClosedDoorAt(floorIdx, wpX, wpY);
                 }
                 if (stage)
                 {
                     stage->WorldToGrid(m_lastKnownPlayerPos, newGoalX, newGoalY);
                 }
 
-                // 経路再計算の頻度を制限し、A*の演算によるカクつきを防止
-                if (!hasRemainingPath ||
-                    (m_repathTimer <= 0.0f && (currentGoalX != newGoalX || currentGoalY != newGoalY)))
+                // 経路再計算の頻度を制限し、A*の演算によるカクつきを防止（閉まったドアに向かっている最中は即座に別ルートへ移らない）
+                if (!nextWaypointBlockedByDoor &&
+                    (!hasRemainingPath ||
+                     (m_repathTimer <= 0.0f && (currentGoalX != newGoalX || currentGoalY != newGoalY))))
                 {
                     m_currentPath = CalculatePath(m_position, m_lastKnownPlayerPos, stage);
                     m_pathIndex = 0;
                     m_repathTimer = 1.2f;
+                    if (m_currentPath.empty())
+                    {
+                        DirectX::XMFLOAT3 doorPos{};
+                        if (IsClosedDoorAhead(stage, m_lastKnownPlayerPos, doorPos))
+                        {
+                            m_doorWaitPos = doorPos;
+                            m_hasDoorWaitTarget = true;
+                            m_doorWaitTimer = 0.0f;
+                            m_state = EnemyState::DoorWait;
+                            break;
+                        }
+                    }
                 }
             }
             else
@@ -390,6 +472,18 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
                     m_currentPath = CalculatePath(m_position, m_lastKnownPlayerPos, stage);
                     m_pathIndex = 0;
                     m_repathTimer = 1.2f;
+                    if (m_currentPath.empty())
+                    {
+                        DirectX::XMFLOAT3 doorPos{};
+                        if (IsClosedDoorAhead(stage, m_lastKnownPlayerPos, doorPos))
+                        {
+                            m_doorWaitPos = doorPos;
+                            m_hasDoorWaitTarget = true;
+                            m_doorWaitTimer = 0.0f;
+                            m_state = EnemyState::DoorWait;
+                            break;
+                        }
+                    }
                 }
             }
 
@@ -401,6 +495,16 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
                 while (m_pathIndex + 1 < m_currentPath.size())
                 {
                     const DirectX::XMFLOAT3& currentTarget = m_currentPath[m_pathIndex];
+                    if (stage)
+                    {
+                        int floorIdx = stage->GetFloorIndex(m_position.y);
+                        int wpX = 0, wpY = 0;
+                        stage->WorldToGrid(currentTarget, wpX, wpY);
+                        if (stage->HasClosedDoorAt(floorIdx, wpX, wpY))
+                        {
+                            break;
+                        }
+                    }
                     float dx = currentTarget.x - m_position.x;
                     float dz = currentTarget.z - m_position.z;
                     if (dx * dx + dz * dz < chaseReachDistSq)
@@ -414,10 +518,18 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
                 }
 
                 const DirectX::XMFLOAT3& targetPos = m_currentPath[m_pathIndex];
+                bool isTargetClosedDoor = false;
+                if (stage)
+                {
+                    int floorIdx = stage->GetFloorIndex(m_position.y);
+                    int wpX = 0, wpY = 0;
+                    stage->WorldToGrid(targetPos, wpX, wpY);
+                    isTargetClosedDoor = stage->HasClosedDoorAt(floorIdx, wpX, wpY);
+                }
                 float dx = targetPos.x - m_position.x;
                 float dz = targetPos.z - m_position.z;
 
-                if (dx * dx + dz * dz < chaseReachDistSq)
+                if (!isTargetClosedDoor && dx * dx + dz * dz < chaseReachDistSq)
                 {
                     ++m_pathIndex;
                 }
@@ -443,7 +555,7 @@ void Enemy::Update(GameContext& context, const Stage* stage, const Player* playe
             }
 
             // 一定時間プレイヤーを見失い続けた場合、追跡を諦めて見回し状態に戻る
-            if (m_loseTimer > LOSE_TARGET_TIME)
+            if (m_state == EnemyState::Chase && m_loseTimer > LOSE_TARGET_TIME)
             {
                 m_state = EnemyState::LookAround;
                 m_lookTimer = 0.0f;
@@ -769,6 +881,50 @@ bool Enemy::CanSeePlayer(const Player* player, const Stage* stage) const
 }
 
 /**
+ * @brief 進行方向や隣接マスに閉まっているドアが存在するか判定する
+ */
+bool Enemy::IsClosedDoorAhead(const Stage* stage, const DirectX::XMFLOAT3& targetPos,
+                              DirectX::XMFLOAT3& outDoorPos) const
+{
+    if (!stage)
+        return false;
+
+    const int floorIdx = stage->GetFloorIndex(m_position.y);
+    int curX = 0, curY = 0;
+    stage->WorldToGrid(m_position, curX, curY);
+
+    int tgtX = 0, tgtY = 0;
+    stage->WorldToGrid(targetPos, tgtX, tgtY);
+
+    // 現在マスからターゲット方向へ1マス先を算出
+    const int stepX = (tgtX > curX) ? 1 : ((tgtX < curX) ? -1 : 0);
+    const int stepY = (tgtY > curY) ? 1 : ((tgtY < curY) ? -1 : 0);
+
+    // 現在向いている前方方向（1.5m先）のグリッドも確認
+    const DirectX::XMFLOAT3 frontPos(m_position.x + std::sin(m_yaw) * 1.5f, m_position.y,
+                                     m_position.z + std::cos(m_yaw) * 1.5f);
+    int frontX = 0, frontY = 0;
+    stage->WorldToGrid(frontPos, frontX, frontY);
+
+    const int checkCoords[5][2] = {
+        {curX + stepX, curY + stepY}, {curX + stepX, curY}, {curX, curY + stepY}, {frontX, frontY}, {tgtX, tgtY}};
+
+    for (const auto& c : checkCoords)
+    {
+        if (std::abs(c[0] - curX) > 1 || std::abs(c[1] - curY) > 1)
+            continue;
+
+        if (stage->HasClosedDoorAt(floorIdx, c[0], c[1]))
+        {
+            outDoorPos = stage->GridToWorld(c[0], c[1]);
+            outDoorPos.y = m_position.y;
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
  * @brief 指定された目標座標に向かって移動し、壁や床とのコリジョン衝突判定を行う
  */
 void Enemy::MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, const Stage* stage, const Player* player)
@@ -867,6 +1023,24 @@ void Enemy::MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, cons
             // 移動を試みたがほとんど位置が変わっていない場合スタックと判定
             m_position = oldPos;
             GameObject::SetPosition(DirectX::SimpleMath::Vector3(m_position.x, m_position.y, m_position.z));
+
+            // 閉まっているドアで阻まれた場合は、すぐに別ルートへ移らずドア前で待機する
+            DirectX::XMFLOAT3 doorPos{};
+            if (IsClosedDoorAhead(stage, targetPos, doorPos))
+            {
+                m_doorWaitPos = doorPos;
+                m_hasDoorWaitTarget = true;
+                m_doorWaitTimer = 0.0f;
+                m_currentPath.clear();
+                m_pathIndex = 0;
+                m_state = EnemyState::DoorWait;
+                if (rigidBody)
+                {
+                    rigidBody->velocity.x = 0.0f;
+                    rigidBody->velocity.z = 0.0f;
+                }
+                return;
+            }
 
             if (m_stuckTimer <= 0.0f)
             {

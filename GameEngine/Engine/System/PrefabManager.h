@@ -33,7 +33,12 @@ public:
     bool LoadPrefab(const std::string& prefabName, const std::string& filePath);
 
     // キャッシュしたPrefabデータをもとに、GameObjectをインスタンス化する
-    std::unique_ptr<GameObject> Instantiate(GameContext& context, const std::string& prefabName, const DirectX::XMFLOAT3& position);
+    std::unique_ptr<GameObject> Instantiate(GameContext& context, const std::string& prefabName,
+                                            const DirectX::XMFLOAT3& position);
+
+    // 親オブジェクトの座標＋Prefab側のローカル座標でインスタンス化する
+    std::unique_ptr<GameObject> InstantiateAsChild(GameContext& context, const std::string& prefabName,
+                                                   const GameObject* parent);
 
     // 現在のオブジェクトをプレハブとしてファイルに保存する
     bool SavePrefab(ComponentOwner* obj, const std::string& filePath);

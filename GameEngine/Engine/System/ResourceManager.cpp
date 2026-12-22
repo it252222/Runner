@@ -1,5 +1,6 @@
 ﻿#include "pch.h"
 #include <cwchar>
+#include <algorithm>
 #include <WICTextureLoader.h>
 #include <DDSTextureLoader.h>
 #include <Effects.h>
@@ -16,6 +17,15 @@ namespace
 
     // テクスチャの幅と高さ
     constexpr UINT DUMMY_TEXTURE_SIZE = 1;
+
+    // パスが指定拡張子（大文字小文字不問）で終わるか判定する
+    bool EndsWithExtension(const std::wstring& path, const wchar_t* ext)
+    {
+        const size_t dotPos = path.find_last_of(L'.');
+        if (dotPos == std::wstring::npos)
+            return false;
+        return _wcsicmp(path.c_str() + dotPos, ext) == 0;
+    }
 }
 
 /*
@@ -105,7 +115,7 @@ ResourceManager& ResourceManager::GetInstance()
 }
 
 /*
- * @brief SDKMESHモデルを取得する
+ * @brief SDKMESHモデルを取得する（CMO指定時はGetModelCMOへ委譲）
  *
  * @param device Direct3Dデバイス
  * @param filePath モデルファイルのパス
@@ -116,25 +126,44 @@ ResourceManager& ResourceManager::GetInstance()
 std::shared_ptr<DirectX::Model> ResourceManager::GetModel(ID3D11Device* device, const std::wstring& filePath,
                                                           DirectX::IEffectFactory& fxFactory)
 {
-    // すでに読み込み済みのモデルがないかキャッシュを検索する
-    auto it = m_models.find(filePath);
-    // キャッシュに存在する場合はそれをそのまま返す
-    if (it != m_models.end())
-        return it->second;
-
-    // キャッシュになかった場合は新規にSDKMESHファイルからモデルをロードする
-    auto model = DirectX::Model::CreateFromSDKMESH(
-        device, filePath.c_str(), fxFactory, DirectX::ModelLoader_CounterClockwise | DirectX::ModelLoader_IncludeBones);
-
-    // ロードに成功した場合
-    if (model)
+    // CMOファイルが渡された場合は専用ローダーへ振り分ける
+    if (EndsWithExtension(filePath, L".cmo"))
     {
-        // unique_ptrからshared_ptrに移動する
-        std::shared_ptr<DirectX::Model> sharedModel = std::move(model);
-        // キャッシュに保存しておく
-        m_models[filePath] = sharedModel;
-        // ロードしたモデルを返す
-        return sharedModel;
+        return GetModelCMO(device, filePath, fxFactory);
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        // すでに読み込み済みのモデルがないかキャッシュを検索する
+        auto it = m_models.find(filePath);
+        // キャッシュに存在する場合はそれをそのまま返す
+        if (it != m_models.end())
+            return it->second;
+    }
+
+    try
+    {
+        // キャッシュになかった場合は新規にSDKMESHファイルからモデルをロードする
+        auto model = DirectX::Model::CreateFromSDKMESH(device, filePath.c_str(), fxFactory,
+                                                       DirectX::ModelLoader_CounterClockwise |
+                                                           DirectX::ModelLoader_IncludeBones);
+
+        // ロードに成功した場合
+        if (model)
+        {
+            // unique_ptrからshared_ptrに移動する
+            std::shared_ptr<DirectX::Model> sharedModel = std::move(model);
+            std::lock_guard<std::mutex> lock(m_mutex);
+            // キャッシュに保存しておく
+            m_models[filePath] = sharedModel;
+            // ロードしたモデルを返す
+            return sharedModel;
+        }
+    }
+    catch (const std::exception& e)
+    {
+        // 例外が発生した場合はデバッグ出力にエラーメッセージを出す
+        OutputDebugStringA(("SDKMESH Load Failed: " + std::string(e.what()) + "\n").c_str());
     }
 
     // ロードに失敗した場合はnullptrを返す
@@ -150,11 +179,14 @@ std::shared_ptr<DirectX::Model> ResourceManager::GetModel(ID3D11Device* device, 
  */
 std::shared_ptr<DX::AnimationSDKMESH> ResourceManager::GetAnimation(const std::wstring& filePath)
 {
-    // すでに読み込み済みのアニメーションがないかキャッシュを検索する
-    auto it = m_animations.find(filePath);
-    // キャッシュに存在する場合はそれを返す
-    if (it != m_animations.end())
-        return it->second;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        // すでに読み込み済みのアニメーションがないかキャッシュを検索する
+        auto it = m_animations.find(filePath);
+        // キャッシュに存在する場合はそれを返す
+        if (it != m_animations.end())
+            return it->second;
+    }
 
     // キャッシュになかった場合は新規にアニメーションインスタンスを生成する
     auto animation = std::make_shared<DX::AnimationSDKMESH>();
@@ -162,6 +194,7 @@ std::shared_ptr<DX::AnimationSDKMESH> ResourceManager::GetAnimation(const std::w
     // ファイルからアニメーションデータをロードする
     if (SUCCEEDED(animation->Load(filePath.c_str())))
     {
+        std::lock_guard<std::mutex> lock(m_mutex);
         // ロードに成功した場合はキャッシュに保存する
         m_animations[filePath] = animation;
         // ロードしたアニメーションを返す
@@ -183,11 +216,14 @@ std::shared_ptr<DX::AnimationSDKMESH> ResourceManager::GetAnimation(const std::w
 Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ResourceManager::GetTexture(ID3D11Device* device,
                                                                              const std::wstring& filePath)
 {
-    // すでに読み込み済みのテクスチャがないかキャッシュを検索する
-    auto it = m_textures.find(filePath);
-    // キャッシュに存在する場合はそれを返す
-    if (it != m_textures.end())
-        return it->second;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        // すでに読み込み済みのテクスチャがないかキャッシュを検索する
+        auto it = m_textures.find(filePath);
+        // キャッシュに存在する場合はそれを返す
+        if (it != m_textures.end())
+            return it->second;
+    }
 
     // 拡張子を取得し、DDSファイルの場合はGetTextureDDSへ委譲
     size_t dotPos = filePath.find_last_of(L'.');
@@ -201,6 +237,7 @@ Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ResourceManager::GetTexture(ID3
     // ファイルからWICテクスチャ(PNG, JPGなど)をロードする
     if (SUCCEEDED(DirectX::CreateWICTextureFromFile(device, filePath.c_str(), nullptr, texture.GetAddressOf())))
     {
+        std::lock_guard<std::mutex> lock(m_mutex);
         // ロードに成功した場合はキャッシュに保存する
         m_textures[filePath] = texture;
         // ロードしたテクスチャビューを返す
@@ -223,11 +260,14 @@ Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ResourceManager::GetTexture(ID3
 std::shared_ptr<DirectX::Model> ResourceManager::GetModelCMO(ID3D11Device* device, const std::wstring& filePath,
                                                              DirectX::IEffectFactory& /*fxFactory*/)
 {
-    // すでに読み込み済みのモデルがないかキャッシュを検索する
-    auto it = m_models.find(filePath);
-    // キャッシュに存在する場合はそれを返す
-    if (it != m_models.end())
-        return it->second;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        // すでに読み込み済みのモデルがないかキャッシュを検索する
+        auto it = m_models.find(filePath);
+        // キャッシュに存在する場合はそれを返す
+        if (it != m_models.end())
+            return it->second;
+    }
 
     try
     {
@@ -240,6 +280,7 @@ std::shared_ptr<DirectX::Model> ResourceManager::GetModelCMO(ID3D11Device* devic
         {
             // unique_ptrをshared_ptrに移し替える
             std::shared_ptr<DirectX::Model> sharedModel = std::move(model);
+            std::lock_guard<std::mutex> lock(m_mutex);
             // キャッシュに保存する
             m_models[filePath] = sharedModel;
             // モデルを返す
@@ -267,17 +308,21 @@ std::shared_ptr<DirectX::Model> ResourceManager::GetModelCMO(ID3D11Device* devic
 Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ResourceManager::GetTextureDDS(ID3D11Device* device,
                                                                                 const std::wstring& filePath)
 {
-    // 読み込み済みのテクスチャがないかキャッシュを検索する
-    auto it = m_textures.find(filePath);
-    // キャッシュに存在する場合は返す
-    if (it != m_textures.end())
-        return it->second;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        // 読み込み済みのテクスチャがないかキャッシュを検索する
+        auto it = m_textures.find(filePath);
+        // キャッシュに存在する場合は返す
+        if (it != m_textures.end())
+            return it->second;
+    }
 
     // ComPtrを準備
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> texture;
     // ファイルからDDSをロードする
     if (SUCCEEDED(DirectX::CreateDDSTextureFromFile(device, filePath.c_str(), nullptr, texture.GetAddressOf())))
     {
+        std::lock_guard<std::mutex> lock(m_mutex);
         // ロードに成功した場合はキャッシュに保存する
         m_textures[filePath] = texture;
         // ロードしたテクスチャビューを返す
@@ -297,6 +342,8 @@ Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ResourceManager::GetTextureDDS(
  */
 Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ResourceManager::GetWhiteTexture(ID3D11Device* device)
 {
+    std::lock_guard<std::mutex> lock(m_mutex);
+
     // ダミーテクスチャが生成されて保持されている場合はそれを返す
     if (m_whiteTexture)
         return m_whiteTexture;

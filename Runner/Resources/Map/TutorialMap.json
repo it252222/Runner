@@ -23,6 +23,7 @@
             "playerStartYaw": 180,
             "prefabs": [
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "modelPath": "Resources/Models/DoorOut.cmo",
@@ -113,6 +114,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "modelPath": "Resources/Models/DoorOut.cmo",
@@ -203,6 +205,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "modelPath": "Resources/Models/DoorOut.cmo",
@@ -293,6 +296,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "enabled": true,
@@ -408,6 +412,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "enabled": true,
@@ -523,6 +528,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "modelPath": "Resources/Models/Fuse.cmo ",
@@ -565,6 +571,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "modelPath": "Resources/Models/Fuse.cmo ",
@@ -607,6 +614,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "ambientIntensity": 0.0,
@@ -659,6 +667,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "ambientIntensity": 0.20000000298023224,
@@ -711,6 +720,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "modelPath": "Resources/Models/DoorOut.cmo",
@@ -801,6 +811,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "modelPath": "Resources/Models/DoorOut.cmo",
@@ -891,6 +902,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "extents": [
@@ -918,6 +930,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "extents": [
@@ -945,6 +958,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "extents": [
@@ -972,6 +986,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "extents": [
@@ -999,6 +1014,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "extents": [
@@ -1026,6 +1042,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "extents": [
@@ -1053,6 +1070,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "extents": [
@@ -1080,6 +1098,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "extents": [
@@ -1107,6 +1126,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "extents": [
@@ -1134,6 +1154,7 @@
                     }
                 },
                 {
+                    "children": [],
                     "componentOverrides": [
                         {
                             "extents": [

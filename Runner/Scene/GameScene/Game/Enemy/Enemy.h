@@ -12,7 +12,8 @@ enum class EnemyState
 {
     Patrol,     // 巡回
     LookAround, // 周囲を見渡す
-    Chase       // プレイヤーを追跡
+    Chase,      // プレイヤーを追跡
+    DoorWait    // 閉まったドアの前で待機
 };
 
 // 敵キャラクターのAI、移動、索敵、アニメーションを管理するクラス
@@ -28,6 +29,7 @@ private:
     static constexpr float LOOK_AROUND_TIME = 3.0f;   // 停止して周囲を見回す時間
     static constexpr float LOSE_TARGET_TIME = 4.0f;   // プレイヤーを見失ってから追跡を諦めるまでの時間
     static constexpr float MAX_HEAR_DISTANCE = 15.0f; // 足音の聞こえる範囲
+    static constexpr float DOOR_WAIT_TIME = 2.5f;     // ドア前で待機する時間
 
 public:
     Enemy();
@@ -80,6 +82,7 @@ private:
     void ChooseRandomPatrolTarget(const Stage* stage, const Player* player);
     std::vector<DirectX::XMFLOAT3> CalculatePath(DirectX::XMFLOAT3 start, DirectX::XMFLOAT3 goal, const Stage* stage);
     bool CanSeePlayer(const Player* player, const Stage* stage) const;
+    bool IsClosedDoorAhead(const Stage* stage, const DirectX::XMFLOAT3& targetPos, DirectX::XMFLOAT3& outDoorPos) const;
     void MoveTowards(DirectX::XMFLOAT3 targetPos, float speed, float dt, const Stage* stage, const Player* player);
 
     // コンポーネント・リソース
@@ -93,4 +96,7 @@ private:
     float m_repathTimer = 0.0f;                                 // 経路再計算のクールダウンタイマー
     float m_stuckTimer = 0.0f;                                  // スタック脱出用のクールダウンタイマー
     float m_footstepTimer = 0.0f;                               // 足音の再生間隔
+    float m_doorWaitTimer = 0.0f;                               // ドア待機中の経過時間タイマー
+    DirectX::XMFLOAT3 m_doorWaitPos = {0.0f, 0.0f, 0.0f};       // 待機対象ドアのワールド座標
+    bool m_hasDoorWaitTarget = false;                           // 待機対象ドアが設定されているかどうか
 };

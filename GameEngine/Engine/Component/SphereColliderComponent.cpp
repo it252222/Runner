@@ -1,6 +1,8 @@
 ﻿#include "pch.h"
 #include "SphereColliderComponent.h"
 #include "ImGui/imgui.h"
+#include <algorithm>
+#include <cmath>
 
 namespace
 {
@@ -85,6 +87,40 @@ DirectX::BoundingSphere SphereColliderComponent::GetWorldSphere(const DirectX::X
         DirectX::XMFLOAT3(ownerPos.x + finalOffset.x, ownerPos.y + finalOffset.y, ownerPos.z + finalOffset.z);
 
     // 構築した境界球を返す
+    return sphere;
+}
+
+/*
+ * @brief ワールド変換行列から境界球を計算して取得する
+ *
+ * @param worldMatrix 所有しているオブジェクトのワールド変換行列
+ *
+ * @return 計算されたワールド空間上のBoundingSphere
+ */
+DirectX::BoundingSphere SphereColliderComponent::GetWorldSphere(DirectX::CXMMATRIX worldMatrix) const
+{
+    DirectX::BoundingSphere sphere;
+    // ローカルオフセットをワールド行列で変換し、球の中心座標を求める
+    const DirectX::XMVECTOR worldCenter = DirectX::XMVector3TransformCoord(DirectX::XMLoadFloat3(&offset), worldMatrix);
+    DirectX::XMStoreFloat3(&sphere.Center, worldCenter);
+
+    // ワールド行列からスケール成分を取り出し、最大軸のスケールで半径を拡縮する
+    DirectX::XMVECTOR scale;
+    DirectX::XMVECTOR rotQuat;
+    DirectX::XMVECTOR trans;
+    if (DirectX::XMMatrixDecompose(&scale, &rotQuat, &trans, worldMatrix))
+    {
+        DirectX::XMFLOAT3 s;
+        DirectX::XMStoreFloat3(&s, scale);
+        const float maxScale = std::max(std::abs(s.x), std::max(std::abs(s.y), std::abs(s.z)));
+        sphere.Radius = radius * maxScale;
+    }
+    else
+    {
+        // 行列分解に失敗した場合は元の半径をそのまま使用する
+        sphere.Radius = radius;
+    }
+
     return sphere;
 }
 

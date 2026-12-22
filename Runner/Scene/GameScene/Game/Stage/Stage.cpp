@@ -48,24 +48,19 @@ Stage::Stage()
  */
 void Stage::EnsureDynamicCaches() const
 {
-    const size_t count = m_dynamicObjects.size();
-    const GameObject* firstPtr = (count > 0) ? m_dynamicObjects.front().get() : nullptr;
-    const GameObject* lastPtr = (count > 0) ? m_dynamicObjects.back().get() : nullptr;
-
-    if (m_cachedDynamicObjectCount == count && m_cachedFirstDynamicObj == firstPtr && m_cachedLastDynamicObj == lastPtr)
-        return;
-
     m_cachedDynamicColliders.clear();
     m_cachedDynamicDoors.clear();
 
-    for (const auto& obj : m_dynamicObjects)
+    auto collectRecursive = [&](auto&& self, GameObject* rawObj) -> void
     {
-        GameObject* rawObj = obj.get();
+        if (!rawObj)
+            return;
+
         DoorComponent* doorComp = rawObj->GetComponent<DoorComponent>();
 
         if (doorComp)
         {
-            const DirectX::XMFLOAT3 doorPos = rawObj->GetPosition();
+            const DirectX::XMFLOAT3 doorPos = rawObj->GetWorldPosition();
             int doorGridX = 0, doorGridY = 0;
             WorldToGrid(doorPos, doorGridX, doorGridY);
             int doorFloor = GetFloorIndex(doorPos.y);
@@ -79,11 +74,19 @@ void Stage::EnsureDynamicCaches() const
                 m_cachedDynamicColliders.push_back({rawObj, doorComp, boxCol});
             }
         }
-    }
 
-    m_cachedDynamicObjectCount = count;
-    m_cachedFirstDynamicObj = firstPtr;
-    m_cachedLastDynamicObj = lastPtr;
+        for (const auto& child : rawObj->GetChildren())
+        {
+            self(self, child.get());
+        }
+    };
+
+    for (const auto& obj : m_dynamicObjects)
+    {
+        if (!obj || obj->GetParent() != nullptr)
+            continue;
+        collectRecursive(collectRecursive, obj.get());
+    }
 }
 
 /**
@@ -338,7 +341,55 @@ void Stage::Initialize(GameContext& context, const std::vector<std::string>& csv
         GenerateShelvesAndItems(context, occupiedCells);
     }
 
+    // 既存の階段タイル・判定を残したまま、見た目用の "Stair" プレハブをかぶせて生成する
+    GenerateStairs(context);
+
     EnsureDynamicCaches();
+}
+
+/**
+ * @brief 既存の階段タイル・コライダーを維持したまま、"Stair" プレハブをかぶせて生成する
+ *
+ * @param context ゲーム全体の共有データ
+ */
+void Stage::GenerateStairs(GameContext& context)
+{
+    for (int f = 0; f < m_depth; ++f)
+    {
+        const float yOffset = f * FLOOR_SPACING;
+
+        for (int y = 0; y < m_height; ++y)
+        {
+            for (int x = 0; x < m_width; ++x)
+            {
+                const int tile = m_grid3D[f][y][x];
+                if (tile < TILE_STAIRS_N || tile > TILE_STAIRS_W)
+                    continue;
+
+                float rotYDeg = 0.0f;
+                if (tile == TILE_STAIRS_E)
+                    rotYDeg = 90.0f;
+                else if (tile == TILE_STAIRS_S)
+                    rotYDeg = 180.0f;
+                else if (tile == TILE_STAIRS_W)
+                    rotYDeg = -90.0f;
+
+                // 向きを180度反転
+                rotYDeg = std::fmod(rotYDeg + 180.0f, 360.0f);
+
+                const float cx = x * WALL_SIZE;
+                const float cz = -(y * WALL_SIZE);
+                const DirectX::SimpleMath::Vector3 pos(cx, FLOOR_HEIGHT + yOffset + 2.0f, cz);
+
+                if (auto prefab = PrefabManager::GetInstance().Instantiate(context, "Stair", pos))
+                {
+                    prefab->SetRotation(DirectX::SimpleMath::Vector3(0.0f, DirectX::XMConvertToRadians(rotYDeg), 0.0f));
+                    prefab->SetExcludedFromSave(true);
+                    m_dynamicObjects.push_back(std::move(prefab));
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -424,15 +475,13 @@ void Stage::GenerateShelvesAndItems(GameContext& context, std::vector<uint8_t>& 
             m_dynamicObjects.push_back(std::move(prefab));
         }
 
-        // 確率で棚の上にアイテムを配置する（ItemGeneratorのリストから自動抽選）
+        // 確率で棚の上にアイテムを配置する
         if (rand() % 100 < ITEM_SPAWN_CHANCE)
         {
             DirectX::SimpleMath::Vector3 itemPos(pos.x, pos.y + ITEM_Y_OFFSET, pos.z);
-            DirectX::SimpleMath::Vector3 itemRot(0.0f, DirectX::XMConvertToRadians(chosen.rotationY + 90.0f), 0.0f);
 
             if (auto prefab = ItemGenerator::CreateRandomItem(context, itemPos))
             {
-                prefab->SetRotation(itemRot);
                 tempItems.push_back(std::move(prefab));
             }
         }
@@ -661,7 +710,10 @@ void Stage::RenderObjects(GameContext& context, const DirectX::XMFLOAT3& /*torch
 
     for (auto& obj : m_dynamicObjects)
     {
-        DirectX::XMFLOAT3 pos = obj->GetPosition();
+        if (!obj || obj->GetParent() != nullptr)
+            continue;
+
+        DirectX::XMFLOAT3 pos = obj->GetWorldPosition();
         if (std::abs(GetFloorIndex(pos.y) - playerFloor) > 1)
             continue;
         float dx = pos.x - cameraPos.x, dz = pos.z - cameraPos.z;
@@ -717,11 +769,10 @@ bool Stage::CheckWallCollision(const DirectX::BoundingSphere& playerSphere) cons
         if (entry.doorComp && entry.doorComp->IsOpen())
             continue;
 
-        if (!entry.boxCol || !entry.boxCol->enabled)
+        if (!entry.owner || !entry.boxCol || !entry.boxCol->enabled)
             continue;
 
-        DirectX::BoundingOrientedBox obb =
-            entry.boxCol->GetWorldOBB(entry.owner->GetPosition(), entry.owner->GetRotation());
+        DirectX::BoundingOrientedBox obb = entry.boxCol->GetWorldOBB(entry.owner->GetWorldMatrix());
         if (obb.Intersects(playerSphere))
         {
             float wallTopY = obb.Center.y + obb.Extents.y;
@@ -773,11 +824,10 @@ bool Stage::CheckFloorCollision(const DirectX::BoundingSphere& playerSphere, flo
     EnsureDynamicCaches();
     for (const auto& entry : m_cachedDynamicColliders)
     {
-        if (!entry.boxCol || !entry.boxCol->enabled)
+        if (!entry.owner || !entry.boxCol || !entry.boxCol->enabled)
             continue;
 
-        DirectX::BoundingOrientedBox obb =
-            entry.boxCol->GetWorldOBB(entry.owner->GetPosition(), entry.owner->GetRotation());
+        DirectX::BoundingOrientedBox obb = entry.boxCol->GetWorldOBB(entry.owner->GetWorldMatrix());
         if (obb.Intersects(playerSphere))
         {
             float topY = obb.Center.y + obb.Extents.y;
@@ -889,11 +939,10 @@ bool Stage::RayCastWall(const DirectX::XMFLOAT3& start, const DirectX::XMFLOAT3&
     EnsureDynamicCaches();
     for (const auto& entry : m_cachedDynamicColliders)
     {
-        if (!entry.boxCol || !entry.boxCol->enabled)
+        if (!entry.owner || !entry.boxCol || !entry.boxCol->enabled)
             continue;
 
-        DirectX::BoundingOrientedBox obb =
-            entry.boxCol->GetWorldOBB(entry.owner->GetPosition(), entry.owner->GetRotation());
+        DirectX::BoundingOrientedBox obb = entry.boxCol->GetWorldOBB(entry.owner->GetWorldMatrix());
         float dist = 0.0f;
         if (obb.Intersects(vStart, vDirNorm, dist) && dist < length)
             return true;
@@ -957,7 +1006,29 @@ bool Stage::IsWallForEnemy(int floorIdx, int x, int y) const
     EnsureDynamicCaches();
     for (const auto& door : m_cachedDynamicDoors)
     {
-        if (door.floor == floorIdx && door.gridX == x && door.gridY == y && !door.doorComp->IsOpen())
+        if (door.doorComp && door.floor == floorIdx && door.gridX == x && door.gridY == y && !door.doorComp->IsOpen())
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * @brief 指定した階層・グリッド座標に閉まっているドアが存在するか判定する
+ *
+ * @param floorIdx 階層インデックス
+ * @param x グリッドのX座標
+ * @param y グリッドのY座標
+ *
+ * @return 閉まっているドアが存在する場合は true を返す
+ */
+bool Stage::HasClosedDoorAt(int floorIdx, int x, int y) const
+{
+    EnsureDynamicCaches();
+    for (const auto& door : m_cachedDynamicDoors)
+    {
+        if (door.doorComp && door.floor == floorIdx && door.gridX == x && door.gridY == y && !door.doorComp->IsOpen())
         {
             return true;
         }

@@ -57,6 +57,7 @@ Player::~Player()
 void Player::Initialize(GameContext& gameContext, DirectX::XMFLOAT3 startPos, float startYaw)
 {
     SetPosition(startPos);
+    SetRotation(DirectX::SimpleMath::Vector3(0.0f, DirectX::XMConvertToRadians(startYaw), 0.0f));
 
     // カメラの初期化
     m_camera = std::make_unique<Camera>();
@@ -95,11 +96,20 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         m_deathTimer += dt;
         m_camera->UpdateJumpScare(dt, currentPos, m_height, m_enemyFacePos, m_deathTimer, JUMP_SCARE_DURATION);
 
+        DirectX::SimpleMath::Vector3 rot = GetRotation();
+        rot.y = m_camera->GetYaw();
+        SetRotation(rot);
+
         if (m_effectManager)
             m_effectManager->Update(gameContext);
 
         if (m_camera->GetIsThirdPerson())
             m_animator.Update(dt);
+
+        for (auto& child : m_children)
+        {
+            child->Update(dt, stage);
+        }
 
         if (m_deathTimer > JUMP_SCARE_DURATION)
         {
@@ -146,17 +156,15 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
             return;
         }
 
-        // マウスカーソルを非表示にする
+        // マウスカーソルを表示する
         while (ShowCursor(TRUE) < 0)
             ;
 
-        // マウスカーソルをウィンドウ中央に固定する
         if (justClosed)
         {
             m_prevMouseX = mouseState.x;
             m_prevMouseY = mouseState.y;
         }
-        // マウスカーソルの移動量を計算
         else
         {
             if (mouseState.rightButton)
@@ -166,7 +174,6 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
             }
         }
     }
-    // カーソルの再表示
     else
     {
         while (ShowCursor(TRUE) < 0)
@@ -176,7 +183,6 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
     // ビルド時のマウスカーソルロックと視点移動量計算
     if (GetForegroundWindow() == hwnd)
     {
-        // インベントリが開いている場合やメニューが開かれた場合は、マウスカーソルを表示する
         if (m_isInventoryOpen || input.GetActionDown("Menu"))
         {
             while (ShowCursor(TRUE) < 0)
@@ -191,17 +197,14 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         while (ShowCursor(FALSE) >= 0)
             ;
 
-        // ウィンドウのクライアント領域の中心座標を取得
         RECT rect;
         GetClientRect(hwnd, &rect);
         POINT centerPoint = {(rect.right - rect.left) / 2, (rect.bottom - rect.top) / 2};
 
-        // マウスカーソルの現在位置を取得
         POINT currentMousePos;
         GetCursorPos(&currentMousePos);
         ScreenToClient(hwnd, &currentMousePos);
 
-        // マウスカーソルの移動量を計算
         if (justClosed)
         {
             mouseDx = 0.0f;
@@ -315,19 +318,27 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
         m_camera->ToggleThirdPerson();
     }
 
+    // カメラの更新を先に行い、最新YawをTransformへ反映
+    m_camera->Update(dt, currentPos, m_height, mouseDx * 0.5f, mouseDy * 0.5f, isGrounded, isMoving, m_isDashing);
+
     SetPosition(currentPos);
 
     DirectX::SimpleMath::Vector3 rot = GetRotation();
     rot.y = m_camera->GetYaw();
     SetRotation(rot);
 
-    // カメラの更新
-    m_camera->Update(dt, currentPos, m_height, mouseDx * 0.5f, mouseDy * 0.5f, isGrounded, isMoving, m_isDashing);
-
     // 懐中電灯ライトコンポーネントの向きをカメラの視線に合わせる
     if (auto* lightComp = GetComponent<LightComponent>())
     {
-        lightComp->direction = m_camera->GetForward();
+        const DirectX::XMFLOAT3 camFwd = m_camera->GetForward();
+        const DirectX::SimpleMath::Matrix invWorld = GetWorldMatrix().Invert();
+        DirectX::SimpleMath::Vector3 localFwd =
+            DirectX::SimpleMath::Vector3::TransformNormal(DirectX::SimpleMath::Vector3(camFwd), invWorld);
+        if (localFwd.LengthSquared() > 1e-6f)
+        {
+            localFwd.Normalize();
+        }
+        lightComp->direction = localFwd;
     }
 
     // 3人称視点時のみアニメーターを更新
@@ -368,96 +379,103 @@ void Player::Update(GameContext& gameContext, const Stage* stage)
 
     // インタラクト・アイテム検出処理
     m_canInteract = false;
-    if (!stage)
-        return;
-
-    DirectX::XMFLOAT3 camPos = m_camera->GetPosition();
-    DirectX::XMVECTOR camPosVec = DirectX::XMLoadFloat3(&camPos);
-    DirectX::XMFLOAT3 fwd = m_camera->GetForward();
-    DirectX::XMVECTOR fwdVec = DirectX::XMLoadFloat3(&fwd);
-    float minDistance = INTERACT_DISTANCE;
-    Stage* mutableStage = const_cast<Stage*>(stage);
-
-    auto targetObjIt = mutableStage->m_dynamicObjects.end();
-    ItemComponent* foundItemComp = nullptr;
-    DoorComponent* foundDoorComp = nullptr;
-
-    for (auto it = mutableStage->m_dynamicObjects.begin(); it != mutableStage->m_dynamicObjects.end(); ++it)
+    if (stage)
     {
-        float hitDist = FLT_MAX;
-        bool hasHit = false;
-        DirectX::XMFLOAT3 hitCenter(0.0f, 0.0f, 0.0f);
+        DirectX::XMFLOAT3 camPos = m_camera->GetPosition();
+        DirectX::XMVECTOR camPosVec = DirectX::XMLoadFloat3(&camPos);
+        DirectX::XMFLOAT3 fwd = m_camera->GetForward();
+        DirectX::XMVECTOR fwdVec = DirectX::XMLoadFloat3(&fwd);
+        float minDistance = INTERACT_DISTANCE;
+        Stage* mutableStage = const_cast<Stage*>(stage);
 
-        for (auto& comp : (*it)->GetAllComponents())
+        auto targetObjIt = mutableStage->m_dynamicObjects.end();
+        ItemComponent* foundItemComp = nullptr;
+        DoorComponent* foundDoorComp = nullptr;
+
+        for (auto it = mutableStage->m_dynamicObjects.begin(); it != mutableStage->m_dynamicObjects.end(); ++it)
         {
-            if (auto* sphereCol = dynamic_cast<SphereColliderComponent*>(comp.get()))
+            float hitDist = FLT_MAX;
+            bool hasHit = false;
+            DirectX::XMFLOAT3 hitCenter(0.0f, 0.0f, 0.0f);
+
+            for (auto& comp : (*it)->GetAllComponents())
             {
-                if (sphereCol->enabled)
+                if (auto* sphereCol = dynamic_cast<SphereColliderComponent*>(comp.get()))
                 {
-                    float d = 0.0f;
-                    DirectX::BoundingSphere sphere = sphereCol->GetWorldSphere((*it)->GetPosition());
-                    if (sphere.Intersects(camPosVec, fwdVec, d) && d < hitDist)
+                    if (sphereCol->enabled)
                     {
-                        hitDist = d;
-                        hasHit = true;
-                        hitCenter = sphere.Center;
+                        float d = 0.0f;
+                        DirectX::BoundingSphere sphere = sphereCol->GetWorldSphere((*it)->GetPosition());
+                        if (sphere.Intersects(camPosVec, fwdVec, d) && d < hitDist)
+                        {
+                            hitDist = d;
+                            hasHit = true;
+                            hitCenter = sphere.Center;
+                        }
+                    }
+                }
+                else if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
+                {
+                    if (boxCol->enabled)
+                    {
+                        float d = 0.0f;
+                        DirectX::BoundingOrientedBox obb =
+                            boxCol->GetWorldOBB((*it)->GetPosition(), (*it)->GetRotation());
+                        if (obb.Intersects(camPosVec, fwdVec, d) && d < hitDist)
+                        {
+                            hitDist = d;
+                            hasHit = true;
+                            hitCenter = obb.Center;
+                        }
                     }
                 }
             }
-            else if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
+
+            if (hasHit && hitDist < minDistance)
             {
-                if (boxCol->enabled)
+                ItemComponent* tempItemComp = (*it)->GetComponent<ItemComponent>();
+                DoorComponent* tempDoorComp = (*it)->GetComponent<DoorComponent>();
+
+                if (tempItemComp != nullptr || tempDoorComp != nullptr)
                 {
-                    float d = 0.0f;
-                    DirectX::BoundingOrientedBox obb = boxCol->GetWorldOBB((*it)->GetPosition(), (*it)->GetRotation());
-                    if (obb.Intersects(camPosVec, fwdVec, d) && d < hitDist)
-                    {
-                        hitDist = d;
-                        hasHit = true;
-                        hitCenter = obb.Center;
-                    }
+                    minDistance = hitDist;
+                    m_canInteract = true;
+                    m_interactTargetPos = hitCenter;
+                    targetObjIt = it;
+
+                    foundItemComp = tempItemComp;
+                    foundDoorComp = tempDoorComp;
                 }
             }
         }
 
-        if (hasHit && hitDist < minDistance)
+        // インタラクトキーが押された時の処理
+        if (input.GetActionDown("Interact") && m_canInteract && targetObjIt != mutableStage->m_dynamicObjects.end())
         {
-            ItemComponent* tempItemComp = (*it)->GetComponent<ItemComponent>();
-            DoorComponent* tempDoorComp = (*it)->GetComponent<DoorComponent>();
-
-            if (tempItemComp != nullptr || tempDoorComp != nullptr)
+            if (foundItemComp)
             {
-                minDistance = hitDist;
-                m_canInteract = true;
-                m_interactTargetPos = hitCenter;
-                targetObjIt = it;
+                DirectX::SimpleMath::Vector3 itemPos = (*targetObjIt)->GetPosition();
+                bool added = foundItemComp->OnPickedUp(m_inventory, m_effectManager.get(), itemPos);
 
-                foundItemComp = tempItemComp;
-                foundDoorComp = tempDoorComp;
+                if (added)
+                {
+                    mutableStage->m_dynamicObjects.erase(targetObjIt);
+                    m_canInteract = false;
+                    foundItemComp = nullptr;
+                    AudioManager::GetInstance().PlaySE(L"Resources/Sounds/ItemGet.wav");
+                }
+            }
+            else if (foundDoorComp)
+            {
+                foundDoorComp->OnInteract(this);
             }
         }
     }
 
-    // インタラクトキーが押された時の処理
-    if (input.GetActionDown("Interact") && m_canInteract && targetObjIt != mutableStage->m_dynamicObjects.end())
+    // 子オブジェクトの更新を伝播
+    for (auto& child : m_children)
     {
-        if (foundItemComp)
-        {
-            DirectX::SimpleMath::Vector3 itemPos = (*targetObjIt)->GetPosition();
-            bool added = foundItemComp->OnPickedUp(m_inventory, m_effectManager.get(), itemPos);
-
-            if (added)
-            {
-                mutableStage->m_dynamicObjects.erase(targetObjIt);
-                m_canInteract = false;
-                foundItemComp = nullptr;
-                AudioManager::GetInstance().PlaySE(L"Resources/Sounds/ItemGet.wav");
-            }
-        }
-        else if (foundDoorComp)
-        {
-            foundDoorComp->OnInteract(this);
-        }
+        child->Update(dt, stage);
     }
 }
 
@@ -534,6 +552,18 @@ void Player::Render(GameContext& gameContext, DirectX::CXMMATRIX view, DirectX::
 
             m_debugSphere->Draw(debugWorld, view, proj, DirectX::Colors::LimeGreen, nullptr, true);
         }
+    }
+
+    // 子オブジェクトの描画を伝播
+    DirectX::XMFLOAT3 renderCamPos =
+        gameContext.hasOverrideCamera
+            ? gameContext.overridePos
+            : (m_camera ? m_camera->GetPosition()
+                        : DirectX::XMFLOAT3(currentPos.x, currentPos.y + m_height, currentPos.z));
+
+    for (auto& child : m_children)
+    {
+        child->Render(gameContext, renderCamPos, view, proj, showHitboxes);
     }
 }
 

@@ -13,12 +13,17 @@ namespace EditorObjectUtils
     // GameObjectのリストをエディタUI表示用のSelectedObjectInfoに変換する
     void CollectHierarchy(std::vector<std::unique_ptr<GameObject>>& objects, std::vector<SelectedObjectInfo>& outResult,
                           const std::function<void()>& onSaveRequested = nullptr);
+    void CollectHierarchy(std::vector<std::shared_ptr<GameObject>>& objects, std::vector<SelectedObjectInfo>& outResult,
+                          const std::function<void()>& onSaveRequested = nullptr);
 
     // 名前を指定して空のGameObjectを作成する
     std::unique_ptr<GameObject> CreateEmptyGameObject(const std::string& name);
 
     // 画面クリックのレイと各GameObjectのSphereColliderの当たり判定を行い、当たったオブジェクトを返す
     bool RaycastGameObjects(const std::vector<std::unique_ptr<GameObject>>& objects, const DirectX::XMFLOAT3& origin,
+                            const DirectX::XMFLOAT3& dir, float& outDist, std::string& outName,
+                            DirectX::XMFLOAT3& outPos);
+    bool RaycastGameObjects(const std::vector<std::shared_ptr<GameObject>>& objects, const DirectX::XMFLOAT3& origin,
                             const DirectX::XMFLOAT3& dir, float& outDist, std::string& outName,
                             DirectX::XMFLOAT3& outPos);
 

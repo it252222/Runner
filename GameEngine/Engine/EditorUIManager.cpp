@@ -13,6 +13,7 @@
 #include "Component/RigidBodyComponent.h"
 #include "System/PrefabManager.h"
 
+#include <algorithm>
 #include <filesystem>
 
 #include "Component/GameObject.h"
@@ -39,6 +40,19 @@ namespace
     // UIサイズ・レイアウト定義
     constexpr float ASSET_THUMBNAIL_SIZE = 72.0f;
     constexpr float ASSET_CELL_PADDING = 16.0f;
+
+    // 循環参照チェック（droppedObj が targetParent の祖先になっていないか）
+    bool IsAncestorOf(const GameObject* candidateAncestor, const GameObject* node)
+    {
+        const GameObject* cur = node;
+        while (cur)
+        {
+            if (cur == candidateAncestor)
+                return true;
+            cur = cur->GetParent();
+        }
+        return false;
+    }
 }
 
 // プレハブのディレクトリを取得する関数
@@ -256,6 +270,8 @@ void EditorUIManager::Update(Game* game)
         // ゲームからヒエラルキーのオブジェクトを取得
         auto objects = game->GetGameApp()->GetHierarchyObjects();
         const SelectedObjectInfo* nextSelection = nullptr;
+        GameObject* pendingDropChild = nullptr;
+        GameObject* pendingDropParent = nullptr;
         // オブジェクトが存在しない場合
         if (objects.empty())
         {
@@ -307,7 +323,7 @@ void EditorUIManager::Update(Game* game)
                     nextSelection = &objInfo;
                     if (auto* camera = game->GetEditorCamera())
                     {
-                        camera->FocusOn(objInfo.position);
+                        camera->FocusOn(obj->GetWorldPosition());
                     }
                 }
                 else if (!nextSelection && isSelected)
@@ -329,13 +345,17 @@ void EditorUIManager::Update(Game* game)
                 {
                     if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_NODE"))
                     {
-                        GameObject* droppedObj = *static_cast<GameObject**>(payload->Data);
-
-                        // 自分自身へのドロップや、不法な循環参照でない場合のみ紐付け
-                        if (droppedObj && droppedObj != obj)
+                        if (payload->Data && payload->DataSize == sizeof(GameObject*))
                         {
-                            droppedObj->DetachFromParent();
-                            obj->AddChild(std::shared_ptr<GameObject>(droppedObj, [](GameObject*) {}));
+                            GameObject* droppedObj = *static_cast<GameObject**>(payload->Data);
+
+                            // 自分自身・循環参照・既に同親の場合はスキップ
+                            if (droppedObj && droppedObj != obj && droppedObj->GetParent() != obj &&
+                                !IsAncestorOf(droppedObj, obj))
+                            {
+                                pendingDropChild = droppedObj;
+                                pendingDropParent = obj;
+                            }
                         }
                     }
                     ImGui::EndDragDropTarget();
@@ -365,6 +385,15 @@ void EditorUIManager::Update(Game* game)
                 }
             }
 
+            // 親子関係の付け替えを所有権を管理しているゲーム側に委譲する
+            if (pendingDropChild && pendingDropParent)
+            {
+                if (OnReparentObjectRequested)
+                {
+                    OnReparentObjectRequested(pendingDropChild, pendingDropParent);
+                }
+            }
+
             // 選択されたオブジェクトがある場合
             if (nextSelection)
             {
@@ -380,8 +409,9 @@ void EditorUIManager::Update(Game* game)
         ImGui::Text("Scene Objects:");
     }
 
-    // Hierarchyの空きスペースへのドラッグドロップ受け取り処理
-    ImGui::Dummy(ImVec2(ImGui::GetContentRegionAvail().x, 100.0f));
+    // Hierarchyの空きスペースへのドラッグドロップ受け取り処理（残り領域全体を対象にする）
+    const ImVec2 availSpace = ImGui::GetContentRegionAvail();
+    ImGui::Dummy(ImVec2(std::max(1.0f, availSpace.x), std::max(100.0f, availSpace.y)));
     // ドラッグドロップのターゲットとして受け入れる
     if (ImGui::BeginDragDropTarget())
     {
@@ -403,6 +433,19 @@ void EditorUIManager::Update(Game* game)
                 }
             }
         }
+
+        // ヒエラルキーノードが空きスペースにドロップされた場合はルートへ戻す
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_NODE"))
+        {
+            if (payload->Data && payload->DataSize == sizeof(GameObject*))
+            {
+                GameObject* droppedObj = *static_cast<GameObject**>(payload->Data);
+                if (droppedObj && droppedObj->GetParent() != nullptr && OnReparentObjectRequested)
+                {
+                    OnReparentObjectRequested(droppedObj, nullptr);
+                }
+            }
+        }
         ImGui::EndDragDropTarget();
     }
     ImGui::End();
@@ -412,6 +455,7 @@ void EditorUIManager::Update(Game* game)
 
     // 選択されているオブジェクトの名前と状態、位置、向きを保持する変数
     static const void* s_lastSelectedOwner = nullptr;
+    static GameObject* s_lastParent = nullptr;
     static bool s_lastIsPlaying = false;
     static float s_editPos[3] = {0.0f, 0.0f, 0.0f};
     static float s_editRot[3] = {0.0f, 0.0f, 0.0f};
@@ -423,26 +467,38 @@ void EditorUIManager::Update(Game* game)
     // 選択されているオブジェクトが存在し、選択が有効な場合の処理
     if (selectedObj.has_value() && isSelectionValid)
     {
+        GameObject* selectedGo = dynamic_cast<GameObject*>(selectedObj->componentOwner);
+        GameObject* currentParent = selectedGo ? selectedGo->GetParent() : nullptr;
+
         // 実体ポインタで選択変更を判定する
         bool selectionChanged = (selectedObj->componentOwner != s_lastSelectedOwner);
         bool justStopped = (s_lastIsPlaying && !isPlaying);
+        bool parentChanged = (currentParent != s_lastParent);
 
         // 選択が変わった場合か再生中から停止中に変わった場合
-        if (selectionChanged || justStopped)
+        if (selectionChanged || justStopped || parentChanged || isPlaying)
         {
             // 選択されたオブジェクトの名前と位置、向きを保持する
             s_lastSelectedOwner = selectedObj->componentOwner;
-            s_editPos[0] = selectedObj->position.x;
-            s_editPos[1] = selectedObj->position.y;
-            s_editPos[2] = selectedObj->position.z;
-
-            // オブジェクトが持っている現在の向きをバーの初期値として取得する
-            if (GameObject* go = dynamic_cast<GameObject*>(selectedObj->componentOwner))
+            s_lastParent = currentParent;
+            if (selectedGo)
             {
-                auto rot = go->GetRotation();
+                auto pos = selectedGo->GetPosition();
+                s_editPos[0] = pos.x;
+                s_editPos[1] = pos.y;
+                s_editPos[2] = pos.z;
+
+                // オブジェクトが持っている現在の向きをバーの初期値として取得する
+                auto rot = selectedGo->GetRotation();
                 s_editRot[0] = DirectX::XMConvertToDegrees(rot.x);
                 s_editRot[1] = DirectX::XMConvertToDegrees(rot.y);
                 s_editRot[2] = DirectX::XMConvertToDegrees(rot.z);
+            }
+            else
+            {
+                s_editPos[0] = selectedObj->position.x;
+                s_editPos[1] = selectedObj->position.y;
+                s_editPos[2] = selectedObj->position.z;
             }
         }
 
@@ -574,10 +630,14 @@ void EditorUIManager::Update(Game* game)
 
                     // プレハブの保存先ディレクトリを取得し、保存パスを作成
                     std::filesystem::path saveDir = GetPrefabDirectory();
-                    std::string savePath = (saveDir / (saveName + ".json")).string();
-                    PrefabManager::GetInstance().SavePrefab(selectedObj->componentOwner, savePath);
-                }
+                    std::filesystem::path savePath = saveDir / (saveName + ".json");
+                    const bool saved =
+                        PrefabManager::GetInstance().SavePrefab(selectedObj->componentOwner, savePath.string());
 
+                    std::string msg = saved ? ("[PrefabSave] OK: " + savePath.lexically_normal().string() + "\n")
+                                            : ("[PrefabSave] FAILED: " + savePath.lexically_normal().string() + "\n");
+                    OutputDebugStringA(msg.c_str());
+                }
                 // コンポーネントを追加するボタンが押された場合の処理
                 if (ImGui::Button("Add Component"))
                 {
@@ -656,6 +716,8 @@ void EditorUIManager::Update(Game* game)
     // 選択されているオブジェクトが存在しない場合、メッセージを表示
     else
     {
+        s_lastSelectedOwner = nullptr;
+        s_lastParent = nullptr;
         ImGui::Text("No object selected.");
     }
 

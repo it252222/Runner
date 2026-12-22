@@ -56,27 +56,36 @@ void LightManager::CollectLightsFromObject(GameObject* obj, GameContext& context
             const int idx = lightData.activeLightCount;
             auto& dstLight = lightData.localLights[idx];
 
-            // ライトのワールド座標計算（オフセットがゼロの場合は行列変換をスキップ）
-            const DirectX::SimpleMath::Vector3 worldPos = obj->GetWorldPosition();
+            const DirectX::SimpleMath::Matrix worldMat = obj->GetWorldMatrix();
+
+            // ライトのワールド座標計算
             if (lightComp->offset.x == 0.0f && lightComp->offset.y == 0.0f && lightComp->offset.z == 0.0f)
             {
-                dstLight.pos = worldPos;
+                dstLight.pos = worldMat.Translation();
             }
             else
             {
-                const DirectX::SimpleMath::Matrix worldMat = obj->GetWorldMatrix();
                 const DirectX::XMVECTOR localOffset = DirectX::XMLoadFloat3(&lightComp->offset);
-                const DirectX::XMVECTOR worldOffset = DirectX::XMVector3TransformNormal(localOffset, worldMat);
-                const DirectX::XMVECTOR finalPosVec =
-                    DirectX::XMVectorAdd(DirectX::XMLoadFloat3(&worldPos), worldOffset);
+                const DirectX::XMVECTOR finalPosVec = DirectX::XMVector3TransformCoord(localOffset, worldMat);
                 DirectX::XMStoreFloat3(&dstLight.pos, finalPosVec);
+            }
+
+            const DirectX::XMVECTOR localDir = DirectX::XMLoadFloat3(&lightComp->direction);
+            DirectX::XMVECTOR worldDir = DirectX::XMVector3TransformNormal(localDir, worldMat);
+            if (DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(worldDir)) > 1e-6f)
+            {
+                worldDir = DirectX::XMVector3Normalize(worldDir);
+                DirectX::XMStoreFloat3(&dstLight.dir, worldDir);
+            }
+            else
+            {
+                dstLight.dir = lightComp->direction;
             }
 
             // ローカルライト情報の登録
             dstLight.range = lightComp->range;
             dstLight.color = lightComp->color;
             dstLight.intensity = lightComp->intensity;
-            dstLight.dir = lightComp->direction;
             dstLight.type = static_cast<int>(lightComp->type);
             dstLight.innerAngle = lightComp->innerAngle;
             dstLight.outerAngle = lightComp->outerAngle;

@@ -35,4 +35,7 @@ public:
 
     // プレハブがドロップされた時のコールバック
     std::function<void(const std::string&)> OnPrefabDroppedRequested;
+
+    // ヒエラルキー上でオブジェクトの親子関係を付け替える要求があった時のコールバック
+    std::function<bool(GameObject*, GameObject*)> OnReparentObjectRequested;
 };

@@ -30,6 +30,9 @@ public:
     DirectX::BoundingSphere GetWorldSphere(const DirectX::XMFLOAT3& ownerPos,
                                            const DirectX::XMFLOAT3& ownerRot = DirectX::XMFLOAT3(0, 0, 0)) const;
 
+    // ワールド変換行列から境界球を計算して取得する
+    DirectX::BoundingSphere GetWorldSphere(DirectX::CXMMATRIX worldMatrix) const;
+
     // JSON形式にシリアライズする
     nlohmann::json SaveToJson() const override;
 

@@ -283,15 +283,10 @@ void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3
     // 描画用のデバイスコンテキストを取得
     auto deviceContext = context.deviceResources.GetD3DDeviceContext();
 
-    // オーナーオブジェクトからワールド座標と回転を取得
-    DirectX::SimpleMath::Vector3 pos = owner->GetPosition();
-    DirectX::SimpleMath::Vector3 rot = owner->GetRotation();
-
-    // スケール、回転、平行移動の行列を生成し、ワールド変換行列を作成する
-    auto scaleMat = DirectX::SimpleMath::Matrix::CreateScale(scale);
-    auto rotMat = DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(rot.y, rot.x, rot.z);
-    auto posMat = DirectX::SimpleMath::Matrix::CreateTranslation(pos);
-    DirectX::SimpleMath::Matrix world = scaleMat * rotMat * posMat;
+    // オーナーオブジェクトのワールド変換行列を取得し、コンポーネントのローカルスケールを掛ける
+    DirectX::SimpleMath::Matrix ownerWorld = owner->GetWorldMatrix();
+    DirectX::SimpleMath::Matrix scaleMat = DirectX::SimpleMath::Matrix::CreateScale(scale);
+    DirectX::SimpleMath::Matrix world = scaleMat * ownerWorld;
 
     // CMOモデルで、テクスチャが指定されていない場合
     if (!m_useCustomShader)

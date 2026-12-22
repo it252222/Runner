@@ -12,5 +12,5 @@ class CollisionRenderer
 public:
     // コライダーのワイヤーフレームを描画する
     static void Draw(GameContext& gameContext, const DirectX::XMMATRIX& view, const DirectX::XMMATRIX& proj,
-                     const std::vector<std::unique_ptr<GameObject>>& objects);
+                     const std::vector<std::shared_ptr<GameObject>>& objects);
 };

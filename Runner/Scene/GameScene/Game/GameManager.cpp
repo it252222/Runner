@@ -141,6 +141,21 @@ void GameManager::Initialize(GameContext& gameContext, const std::string& mapCon
                 }
             }
 
+            if (pInfo.children.is_array())
+            {
+                while (!prefab->GetChildren().empty())
+                {
+                    prefab->RemoveChild(prefab->GetChildren().back().get());
+                }
+                for (const auto& childJson : pInfo.children)
+                {
+                    if (auto childObj = GameObject::DeserializeFromJson(gameContext, childJson))
+                    {
+                        prefab->AddChild(std::move(childObj));
+                    }
+                }
+            }
+
             m_stage->m_dynamicObjects.push_back(std::move(prefab));
         }
     }
@@ -186,9 +201,13 @@ void GameManager::Update(GameContext& gameContext)
     // 動的オブジェクトのロジックを更新
     if (m_stage)
     {
-        for (auto& obj : m_stage->m_dynamicObjects)
+        auto objectsCopy = m_stage->m_dynamicObjects;
+        for (auto& obj : objectsCopy)
         {
-            obj->Update(dt, m_stage.get());
+            if (obj && obj->GetParent() == nullptr)
+            {
+                obj->Update(dt, m_stage.get());
+            }
         }
     }
 
@@ -232,7 +251,7 @@ void GameManager::Update(GameContext& gameContext)
     auto droppedItems = m_player->GetInventory().GetAndClearDroppedItems();
     for (const auto& item : droppedItems)
     {
-        DirectX::XMFLOAT3 dropPos = m_player->GetPosition();
+        DirectX::XMFLOAT3 dropPos = m_player->GetWorldPosition();
         dropPos.y += ITEM_DROP_Y_OFFSET; // 床に埋まらないように浮かせる
         // ランダムな方向に少し散らす
         dropPos.x += RandomCenteredOffset() * ITEM_DROP_SCATTER;
@@ -245,12 +264,12 @@ void GameManager::Update(GameContext& gameContext)
     }
 
     // 現在プレイヤーがいる階層インデックスを取得
-    int playerFloor = m_stage->GetFloorIndex(m_player->GetPosition().y);
+    int playerFloor = m_stage->GetFloorIndex(m_player->GetWorldPosition().y);
 
     // 敵の更新と衝突判定
     for (auto& enemy : m_enemies)
     {
-        DirectX::XMFLOAT3 ePos = enemy->GetPosition();
+        DirectX::XMFLOAT3 ePos = enemy->GetWorldPosition();
 
         // 処理負荷軽減のため、プレイヤーと階層が大きく離れている敵は更新しない
         if (std::abs(m_stage->GetFloorIndex(ePos.y) - playerFloor) > ACTIVE_FLOOR_RANGE)
@@ -262,11 +281,11 @@ void GameManager::Update(GameContext& gameContext)
     // プレイヤーが生存中なら、敵との距離を測り捕獲判定を行う
     if (!m_player->GetIsDead())
     {
-        DirectX::XMFLOAT3 pPos = m_player->GetPosition();
+        DirectX::XMFLOAT3 pPos = m_player->GetWorldPosition();
         constexpr float catchDistSq = ENEMY_CATCH_DISTANCE * ENEMY_CATCH_DISTANCE;
         for (auto& enemy : m_enemies)
         {
-            DirectX::XMFLOAT3 ePos = enemy->GetPosition();
+            DirectX::XMFLOAT3 ePos = enemy->GetWorldPosition();
             float dx = pPos.x - ePos.x, dy = pPos.y - ePos.y, dz = pPos.z - ePos.z;
 
             // 一定距離以内に近づいたらゲームオーバー処理へ
@@ -284,7 +303,7 @@ void GameManager::Update(GameContext& gameContext)
     m_enemyPositions.reserve(m_enemies.size());
     for (auto& enemy : m_enemies)
     {
-        m_enemyPositions.push_back(enemy->GetPosition());
+        m_enemyPositions.push_back(enemy->GetWorldPosition());
     }
 
     m_uiManager->Update(gameContext, m_player.get(), m_enemyPositions);
@@ -393,6 +412,9 @@ void GameManager::Render(GameContext& gameContext)
     {
         for (const auto& obj : m_stage->m_dynamicObjects)
         {
+            if (!obj || obj->GetParent() != nullptr)
+                continue;
+
             LightManager::CollectLightsFromObject(obj.get(), gameContext);
         }
     }
@@ -413,7 +435,7 @@ void GameManager::Render(GameContext& gameContext)
                 int idx = gameContext.currentLightData.activeLightCount;
 
                 // 敵の頭上付近にライトを配置する
-                const auto& ePos = enemy->GetPosition();
+                const auto ePos = enemy->GetWorldPosition();
                 DirectX::XMFLOAT3 enemyLightPos = {ePos.x, ePos.y + ENEMY_LIGHT_HEIGHT_OFFSET, ePos.z};
 
                 gameContext.currentLightData.localLights[idx].pos = enemyLightPos;
@@ -424,6 +446,11 @@ void GameManager::Render(GameContext& gameContext)
 
                 gameContext.currentLightData.activeLightCount++;
             }
+        }
+
+        for (const auto& child : enemy->GetChildren())
+        {
+            LightManager::CollectLightsFromObject(child.get(), gameContext);
         }
     }
 
@@ -453,7 +480,7 @@ void GameManager::Render(GameContext& gameContext)
     constexpr float renderDistSq = ENEMY_RENDER_DISTANCE * ENEMY_RENDER_DISTANCE;
     for (auto& enemy : m_enemies)
     {
-        DirectX::XMFLOAT3 ePos = enemy->GetPosition();
+        DirectX::XMFLOAT3 ePos = enemy->GetWorldPosition();
 
         // 描画しない条件
         // 階層が大きく離れている
@@ -513,13 +540,16 @@ void GameManager::Render(GameContext& gameContext)
     if (m_stage && m_player && !m_isSettingsOpen)
     {
         m_activeTutorialTexts.clear();
-        DirectX::XMFLOAT3 playerPos = m_player->GetPosition();
+        DirectX::XMFLOAT3 playerPos = m_player->GetWorldPosition();
 
-        for (const auto& obj : m_stage->m_dynamicObjects)
+        auto collectTutorialTexts = [&](auto&& self, GameObject* obj) -> void
         {
+            if (!obj)
+                return;
+
             if (auto* textComp = obj->GetComponent<TutorialTextComponent>())
             {
-                const auto& objPos = obj->GetPosition();
+                const auto objPos = obj->GetWorldPosition();
                 float dx = std::abs(objPos.x - playerPos.x);
                 float dy = std::abs(objPos.y - playerPos.y);
                 float dz = std::abs(objPos.z - playerPos.z);
@@ -530,6 +560,19 @@ void GameManager::Render(GameContext& gameContext)
                     m_activeTutorialTexts.push_back(textComp);
                 }
             }
+
+            for (const auto& child : obj->GetChildren())
+            {
+                self(self, child.get());
+            }
+        };
+
+        for (const auto& obj : m_stage->m_dynamicObjects)
+        {
+            if (!obj || obj->GetParent() != nullptr)
+                continue;
+
+            collectTutorialTexts(collectTutorialTexts, obj.get());
         }
 
         m_uiManager->RenderTutorialTexts(gameContext, m_textRenderer.get(), m_activeTutorialTexts);
@@ -566,40 +609,80 @@ bool GameManager::Raycast(const DirectX::XMFLOAT3& origin, const DirectX::XMFLOA
     float closestDist = FLT_MAX; // 最も近いヒット距離を保持
     bool hasHit = false;
 
-    // 1. 動的オブジェクトの球コライダーとの交差判定
+    // 1. 動的オブジェクトのコライダーとの交差判定
     if (m_stage)
     {
-        for (const auto& obj : m_stage->m_dynamicObjects)
+        auto raycastRecursive = [&](auto&& self, GameObject* obj) -> void
         {
-            auto* collider = obj->GetComponent<SphereColliderComponent>();
-            if (collider && collider->enabled)
-            {
-                float dist = 0.0f;
-                DirectX::BoundingSphere sphere = collider->GetWorldSphere(obj->GetPosition());
+            if (!obj)
+                return;
 
-                // レイが球に当たり、かつこれまでのヒット対象より手前にあるなら情報を更新
-                if (sphere.Intersects(origVec, dirVec, dist) && dist < closestDist)
+            const auto worldMat = obj->GetWorldMatrix();
+
+            for (const auto& comp : obj->GetAllComponents())
+            {
+                if (auto* collider = dynamic_cast<SphereColliderComponent*>(comp.get()))
                 {
-                    closestDist = dist;
-                    outName = obj->GetName();
-                    outPos = sphere.Center;
-                    hasHit = true;
+                    if (!collider->enabled)
+                        continue;
+
+                    float dist = 0.0f;
+                    DirectX::BoundingSphere sphere = collider->GetWorldSphere(worldMat);
+
+                    // レイが球に当たり、かつこれまでのヒット対象より手前にあるなら情報を更新
+                    if (sphere.Intersects(origVec, dirVec, dist) && dist < closestDist)
+                    {
+                        closestDist = dist;
+                        outName = obj->GetName();
+                        outPos = sphere.Center;
+                        hasHit = true;
+                    }
+                }
+                else if (auto* boxCollider = dynamic_cast<BoxColliderComponent*>(comp.get()))
+                {
+                    if (!boxCollider->enabled)
+                        continue;
+
+                    float dist = 0.0f;
+                    DirectX::BoundingOrientedBox obb = boxCollider->GetWorldOBB(worldMat);
+
+                    if (obb.Intersects(origVec, dirVec, dist) && dist < closestDist)
+                    {
+                        closestDist = dist;
+                        outName = obj->GetName();
+                        outPos = obb.Center;
+                        hasHit = true;
+                    }
                 }
             }
+
+            for (const auto& child : obj->GetChildren())
+            {
+                self(self, child.get());
+            }
+        };
+
+        for (const auto& obj : m_stage->m_dynamicObjects)
+        {
+            if (!obj || obj->GetParent() != nullptr)
+                continue;
+
+            raycastRecursive(raycastRecursive, obj.get());
         }
     }
 
     // 2. 敵キャラクターに対する交差判定
     for (const auto& enemy : m_enemies)
     {
-        DirectX::BoundingSphere enemySphere(enemy->GetPosition(), ENEMY_PICK_RADIUS);
+        DirectX::XMFLOAT3 enemyPos = enemy->GetWorldPosition();
+        DirectX::BoundingSphere enemySphere(enemyPos, ENEMY_PICK_RADIUS);
         float dist = 0.0f;
 
         if (enemySphere.Intersects(origVec, dirVec, dist) && dist < closestDist)
         {
             closestDist = dist;
             outName = "Enemy";
-            outPos = enemy->GetPosition();
+            outPos = enemyPos;
             hasHit = true;
         }
     }
@@ -629,7 +712,7 @@ void GameManager::CreateEmptyObject()
     DirectX::XMFLOAT3 spawnPos = {0.0f, 0.0f, 0.0f};
     if (m_player)
     {
-        spawnPos = m_player->GetPosition();
+        spawnPos = m_player->GetWorldPosition();
         spawnPos.y += EMPTY_OBJECT_SPAWN_HEIGHT;
         spawnPos.z += EMPTY_OBJECT_SPAWN_FORWARD;
     }
@@ -654,7 +737,7 @@ void GameManager::SpawnPrefabInScene(const std::string& prefabName)
     // プレイヤーの視線を基準に、目の上にスポーン位置を計算
     if (m_player)
     {
-        spawnPos = m_player->GetPosition();
+        spawnPos = m_player->GetWorldPosition();
         DirectX::XMFLOAT3 fwd = m_player->GetCamera()->GetForward();
 
         spawnPos.x += fwd.x * PREFAB_SPAWN_DISTANCE;
@@ -672,6 +755,92 @@ void GameManager::SpawnPrefabInScene(const std::string& prefabName)
         prefab->SetRotation(rot);
         m_stage->m_dynamicObjects.push_back(std::move(prefab));
     }
+}
+
+bool GameManager::ReparentObject(GameObject* child, GameObject* newParent, bool keepWorldTransform)
+{
+    if (!child || !m_stage)
+        return false;
+
+    if (child == newParent || child == m_player.get())
+        return false;
+
+    for (const auto& enemy : m_enemies)
+    {
+        if (enemy.get() == child)
+            return false;
+    }
+
+    auto& objs = m_stage->m_dynamicObjects;
+
+    if (!newParent)
+    {
+        if (!child->GetParent())
+            return false;
+
+        std::shared_ptr<GameObject> self = child->DetachFromParent(keepWorldTransform);
+        if (!self)
+            return false;
+
+        auto it = std::find_if(objs.begin(), objs.end(),
+                               [&self](const std::shared_ptr<GameObject>& p) { return p.get() == self.get(); });
+        if (it == objs.end())
+        {
+            objs.push_back(std::move(self));
+        }
+        return true;
+    }
+
+    if (child->GetParent() == newParent)
+        return false;
+
+    for (GameObject* p = newParent; p != nullptr; p = p->GetParent())
+    {
+        if (p == child)
+            return false;
+    }
+
+    auto rootIt = std::find_if(objs.begin(), objs.end(),
+                               [child](const std::shared_ptr<GameObject>& p) { return p.get() == child; });
+    const bool isRootDynamic = (rootIt != objs.end());
+
+    if (!isRootDynamic && !child->GetParent())
+        return false;
+
+    std::shared_ptr<GameObject> childShared;
+    if (isRootDynamic)
+    {
+        childShared = *rootIt;
+    }
+    else
+    {
+        childShared = child->weak_from_this().lock();
+        if (!childShared)
+        {
+            if (GameObject* oldParent = child->GetParent())
+            {
+                for (const auto& sibling : oldParent->GetChildren())
+                {
+                    if (sibling.get() == child)
+                    {
+                        childShared = sibling;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    if (!childShared)
+        return false;
+
+    if (isRootDynamic)
+    {
+        objs.erase(rootIt);
+    }
+
+    newParent->AddChild(childShared, keepWorldTransform);
+    return true;
 }
 
 /**
@@ -721,11 +890,14 @@ std::vector<SelectedObjectInfo> GameManager::GetHierarchyObjects()
     // GUI上でオブジェクトが削除されたときのコールバック処理
     auto onDelete = [this](GameObject* targetObj)
     {
+        if (!targetObj)
+            return;
+
         if (!targetObj->GetParent() && m_stage)
         {
             // 親を持たないルートオブジェクトなら、ステージの管理リストから除外して破棄
             auto& objs = m_stage->m_dynamicObjects;
-            objs.erase(std::remove_if(objs.begin(), objs.end(), [targetObj](const std::unique_ptr<GameObject>& p)
+            objs.erase(std::remove_if(objs.begin(), objs.end(), [targetObj](const std::shared_ptr<GameObject>& p)
                                       { return p.get() == targetObj; }),
                        objs.end());
         }
@@ -756,6 +928,9 @@ std::vector<SelectedObjectInfo> GameManager::GetHierarchyObjects()
     {
         for (const auto& objPtr : m_stage->m_dynamicObjects)
         {
+            if (!objPtr || objPtr->GetParent() != nullptr)
+                continue;
+
             EditorObjectUtils::AddObjectToHierarchy(objPtr.get(), result, onSave, onDelete);
         }
     }
@@ -770,7 +945,7 @@ void GameManager::SaveCurrentPlayerStart()
 {
     if (m_player)
     {
-        MapManager::GetInstance().UpdatePlayerStart(m_player->GetPosition());
+        MapManager::GetInstance().UpdatePlayerStart(m_player->GetWorldPosition());
     }
     SaveMapConfig(); // 位置更新後にファイルへ書き出す
 }
@@ -784,7 +959,7 @@ void GameManager::SaveEnemyStart(size_t index)
 {
     if (index < m_enemies.size())
     {
-        MapManager::GetInstance().UpdateEnemyStart(index, m_enemies[index]->GetPosition());
+        MapManager::GetInstance().UpdateEnemyStart(index, m_enemies[index]->GetWorldPosition());
     }
     SaveMapConfig();
 }
@@ -794,26 +969,28 @@ void GameManager::SaveEnemyStart(size_t index)
  */
 void GameManager::SaveMapConfig()
 {
-    // 動的オブジェクトのプレハブ名を抽出してマップマネージャーへ渡す
     if (m_stage)
     {
         std::vector<MapData::PrefabSpawnInfo> prefabs;
         prefabs.reserve(m_stage->m_dynamicObjects.size());
         for (const auto& obj : m_stage->m_dynamicObjects)
         {
+            if (!obj || obj->GetParent() != nullptr)
+                continue;
+
+            // 自動生成アイテムなど、マップ設定に保存しないオブジェクトを除外
+            if (obj->IsExcludedFromSave()) // ← GameObject側にフラグを追加する場合
+                continue;
+
             MapData::PrefabSpawnInfo prefabInfo;
-            // プレハブ名が空ならオブジェクト名を代用する
             prefabInfo.name = obj->GetPrefabName().empty() ? obj->GetName() : obj->GetPrefabName();
 
-            // オブジェクトの位置情報を保存
             auto pos = obj->GetPosition();
             prefabInfo.position = {pos.x, pos.y, pos.z};
 
-            // オブジェクトの回転情報も保存
             auto rot = obj->GetRotation();
             prefabInfo.rotation = {rot.x, rot.y, rot.z};
 
-            // オブジェクトが持つコンポーネントの設定をシリアライズして保存する
             nlohmann::json comps = nlohmann::json::array();
             for (const auto& comp : obj->GetAllComponents())
             {
@@ -825,22 +1002,29 @@ void GameManager::SaveMapConfig()
             }
             prefabInfo.componentOverrides = std::move(comps);
 
-            // すべての情報を詰めてからリストに追加
+            nlohmann::json children = nlohmann::json::array();
+            for (const auto& child : obj->GetChildren())
+            {
+                if (child && !child->IsExcludedFromSave())
+                {
+                    children.push_back(child->SerializeToJson());
+                }
+            }
+            prefabInfo.children = std::move(children);
+
             prefabs.push_back(std::move(prefabInfo));
         }
         MapManager::GetInstance().UpdatePrefabs(prefabs);
     }
 
-    // プレイヤーと敵の開始位置をマップマネージャーへ反映
     if (m_player)
     {
-        MapManager::GetInstance().UpdatePlayerStart(m_player->GetPosition());
+        MapManager::GetInstance().UpdatePlayerStart(m_player->GetWorldPosition());
     }
     for (size_t i = 0; i < m_enemies.size(); ++i)
     {
-        MapManager::GetInstance().UpdateEnemyStart(i, m_enemies[i]->GetPosition());
+        MapManager::GetInstance().UpdateEnemyStart(i, m_enemies[i]->GetWorldPosition());
     }
 
-    // JSONへ実データを書き出す
     MapManager::GetInstance().SaveMapConfig(m_currentMapPath);
 }

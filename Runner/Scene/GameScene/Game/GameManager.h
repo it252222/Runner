@@ -110,6 +110,7 @@ public:
 
     void CreateEmptyObject();                               // 空のゲームオブジェクトを作成
     void SpawnPrefabInScene(const std::string& prefabName); // プレハブをシーンへ配置
+    bool ReparentObject(GameObject* child, GameObject* newParent, bool keepWorldTransform = true);
 
     bool GetIsPlayerDead() const;    // プレイヤーが死亡したか
     bool GetIsPlayerEscaped() const; // プレイヤーが脱出したか

@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <cstdlib>
 
-namespace
+    namespace
 {
     // 自動生成の抽選対象となるプレハブ名リスト（ここに名前を追加すると自動生成に加わる）
     const std::vector<std::string> DEFAULT_AUTO_SPAWN_ITEMS = {
@@ -96,7 +96,13 @@ std::unique_ptr<GameObject> ItemGenerator::CreateRandomItem(GameContext& context
 std::unique_ptr<GameObject> ItemGenerator::CreateItem(GameContext& context, const std::string& prefabName,
                                                       const DirectX::XMFLOAT3& position)
 {
-    return PrefabManager::GetInstance().Instantiate(context, prefabName, position);
+    auto obj = PrefabManager::GetInstance().Instantiate(context, prefabName, position);
+    if (obj)
+    {
+        // 自動生成されたアイテムはマップ設定へ保存しない
+        obj->SetExcludedFromSave(true);
+    }
+    return obj;
 }
 
 /**

@@ -105,6 +105,32 @@
                 0.0,
                 0.0
             ]
+        },
+        {
+            "children": [],
+            "components": [
+                {
+                    "modelPath": "Resources/Models/Light.cmo",
+                    "scale": [
+                        0.10000000149011612,
+                        0.10000000149011612,
+                        0.10000000149011612
+                    ],
+                    "texturePath": "",
+                    "type": "Mesh Renderer"
+                }
+            ],
+            "name": "LightModel",
+            "position": [
+                0.8999999761581421,
+                1.0,
+                1.0
+            ],
+            "rotation": [
+                0.0,
+                3.1415927410125732,
+                0.0
+            ]
         }
     ],
     "components": [
@@ -117,6 +143,9 @@
             ],
             "radius": 0.4000000059604645,
             "type": "Sphere Collider"
+        },
+        {
+            "type": "RigidBody"
         },
         {
             "ambientIntensity": 0.20000000298023224,
@@ -162,9 +191,10 @@
         0.0,
         -4.0
     ],
+    "prefabName": "Player",
     "rotation": [
         0.0,
-        0.0,
+        3.1415927410125732,
         0.0
     ]
 }

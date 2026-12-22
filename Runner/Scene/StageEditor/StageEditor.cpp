@@ -10,15 +10,17 @@
 #include <nlohmann/json.hpp>
 
 /**
- * @brief StageEditorクラスのコンストラクタ。内部のカメラ座標を初期化します。
+ * @brief StageEditorクラスのコンストラクタ。内部のカメラ座標を初期化する
  */
 StageEditor::StageEditor()
-    : m_cameraPos(0.0f, 0.0f), m_font(nullptr), m_blankTexture(nullptr), m_debugMessage(L""), m_debugTimer(0.0f)
+    : m_cameraPos(0.0f, 0.0f)
+    , m_font(nullptr), m_blankTexture(nullptr)
+    , m_debugMessage(L""), m_debugTimer(0.0f)
 {
 }
 
 /**
- * @brief エディタの描画に必要なスプライトバッチ、フォント、テクスチャを初期化します。
+ * @brief エディタの描画に必要なスプライトバッチ、フォント、テクスチャを初期化する
  * @param device リソース生成用のDirect3Dデバイス
  * @param context デバイスコンテキスト
  */
@@ -27,16 +29,11 @@ void StageEditor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
     m_spriteBatch = std::make_unique<DirectX::SpriteBatch>(context);
     m_states = std::make_unique<DirectX::CommonStates>(device);
 
+    // タイル・ボタン・マーカーなど単色矩形を描画するための1x1白テクスチャを生成
     CreateBlankTexture(device);
 
-    const wchar_t* fontPaths[] = {L"Resources/font/SegoeUI_18.spritefont",
-                                  L"Resources/SegoeUI_18.spritefont",
-                                  L"SegoeUI_18.spritefont",
-                                  L"Resources/font/meiryo.spritefont",
-                                  L"Resources/font/consolas.spritefont",
-                                  L"Resources/font/arial.spritefont",
-                                  L"Resources/meiryo.spritefont",
-                                  L"meiryo.spritefont"};
+    // 実行環境ごとの配置差を吸収するため、候補パスを順に探して最初に見つかったフォントを採用
+    const wchar_t* fontPaths[] = {L"Resources/font/SegoeUI_18.spritefont" };
 
     for (const auto& path : fontPaths)
     {
@@ -53,12 +50,16 @@ void StageEditor::Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
             "\n[警告] .spritefontファイルが見つからないため、文字は表示されませんがツールは使用可能です。\n\n");
     }
 
+    // 起動直後のホイール値で意図せずズームが走らないよう現在値を基準として保存
     m_prevScrollWheelValue = DirectX::Mouse::Get().GetState().scrollWheelValue;
     m_zoom = 24.0f;
     m_mapWidth = DEFAULT_MAP_WIDTH;
     m_mapHeight = DEFAULT_MAP_HEIGHT;
+
+    // マップ全体の中央をカメラの初期位置に設定
     m_cameraPos = DirectX::SimpleMath::Vector2(m_mapWidth * m_zoom / 2.0f, m_mapHeight * m_zoom / 2.0f);
 
+    // JSON読み込み前でも安全に描画・操作できるよう、空の1階と敵1体分のスロットを用意
     m_grid3D.clear();
     m_grid3D.emplace_back(m_mapHeight, std::vector<int>(m_mapWidth, TILE_NONE));
     m_csvPaths = {"Resources/Map/Floor_1.csv"};
@@ -97,9 +98,9 @@ void StageEditor::CreateBlankTexture(ID3D11Device* device)
 }
 
 /**
- * @brief 画面左下に一時的に表示するデバッグメッセージを設定します。
- * @param message 表示するメッセージ（フォント対応のためASCII推奨）
- * @param duration 表示時間（秒）
+ * @brief 画面左下に一時的に表示するデバッグメッセージを設定する
+ * @param message 表示するメッセージ
+ * @param duration 表示時間
  */
 void StageEditor::SetDebugMessage(const std::wstring& message, float duration)
 {
@@ -108,7 +109,8 @@ void StageEditor::SetDebugMessage(const std::wstring& message, float duration)
 }
 
 /**
- * @brief JSONファイルからマップの構成データと各階層のCSVを読み込みます。
+ * @brief JSONファイルからマップの構成データと各階層のCSVを読み込む
+ * 
  * @param jsonPath 読み込むJSONファイルのパス
  * @param mapIndex 編集対象とするマップの配列インデックス
  */
@@ -124,17 +126,20 @@ void StageEditor::LoadMapData(const std::string& jsonPath, int mapIndex)
     nlohmann::json j;
     file >> j;
 
+    // 想定外のJSON構造や範囲外インデックスによる例外を防止
     if (!j.contains("maps") || !j["maps"].is_array() || mapIndex < 0 || mapIndex >= static_cast<int>(j["maps"].size()))
     {
         SetDebugMessage(L"Invalid map index in JSON!");
         return;
     }
 
+    // 保存時に同じJSON・対象インデックスへ書き戻せるよう保持
     m_jsonPath = jsonPath;
     m_mapIndex = mapIndex;
 
     const auto& mapObj = j["maps"][mapIndex];
 
+    // 各階層CSVのパス一覧を取得
     m_csvPaths.clear();
     if (mapObj.contains("csvPaths") && mapObj["csvPaths"].is_array())
     {
@@ -142,6 +147,7 @@ void StageEditor::LoadMapData(const std::string& jsonPath, int mapIndex)
             m_csvPaths.push_back(path);
     }
 
+    // 敵の初期位置と巡回チェックポイント一覧を取得
     m_editorEnemies.clear();
     if (mapObj.contains("enemies") && mapObj["enemies"].is_array())
     {
@@ -161,6 +167,7 @@ void StageEditor::LoadMapData(const std::string& jsonPath, int mapIndex)
         }
     }
 
+    // 敵が0体だとUI選択時に範囲外アクセスになるため、未配置のダミー1体分を確保
     if (m_editorEnemies.empty())
         m_editorEnemies.push_back(EditorEnemyData());
     m_currentEnemyIdx = 0;
@@ -183,6 +190,7 @@ void StageEditor::LoadMapData(const std::string& jsonPath, int mapIndex)
     if (m_mapHeight == 0)
         m_mapHeight = DEFAULT_MAP_HEIGHT;
 
+    // 階層が1つもなければ空の1階を生成、ある場合は全階層を最大サイズに揃えて矩形化
     if (m_grid3D.empty())
         AddNewFloor();
     else
@@ -193,12 +201,14 @@ void StageEditor::LoadMapData(const std::string& jsonPath, int mapIndex)
 }
 
 /**
- * @brief 右端と下端の余白（全階層で0の領域）を切り詰め、CSVとJSONを更新して保存します。
+ * @brief 右端と下端の余白を切り詰め、CSVとJSONを更新して保存する
+ * 
  * @param jsonPath 保存先のJSONファイルのパス
  * @param mapIndex 上書き対象とするマップの配列インデックス
  */
 void StageEditor::SaveMapData(const std::string& jsonPath, int mapIndex)
 {
+    // 他マップやエディタ管理外のキーを残すため、先に既存JSONを読み込む
     std::ifstream inFile(jsonPath);
     if (!inFile.is_open())
     {
@@ -224,6 +234,7 @@ void StageEditor::SaveMapData(const std::string& jsonPath, int mapIndex)
         SaveCSV(static_cast<int>(floorIdx), m_csvPaths[floorIdx]);
     }
 
+    // 対象マップのcsvPathsとenemiesのみ最新の編集内容で置き換える
     auto& mapObj = j["maps"][mapIndex];
     mapObj["csvPaths"] = nlohmann::json::array();
     for (const auto& path : m_csvPaths)
@@ -232,6 +243,7 @@ void StageEditor::SaveMapData(const std::string& jsonPath, int mapIndex)
     mapObj["enemies"] = nlohmann::json::array();
     for (const auto& e : m_editorEnemies)
     {
+        // 初期位置が未設定の敵スロットは保存対象外
         if (!e.hasStart)
             continue;
 
@@ -252,6 +264,7 @@ void StageEditor::SaveMapData(const std::string& jsonPath, int mapIndex)
         return;
     }
 
+    // 差分確認しやすいようインデントで整形して出力
     outFile << j.dump(4);
 
     // セーブ完了とトリム後のサイズを表示
@@ -259,7 +272,8 @@ void StageEditor::SaveMapData(const std::string& jsonPath, int mapIndex)
 }
 
 /**
- * @brief 指定されたパスのCSVファイルを読み込み、指定の階層のグリッドデータとして展開します。
+ * @brief 指定されたパスのCSVファイルを読み込み、指定の階層のグリッドデータとして展開する
+ * 
  * @param floorIdx 読み込み先となる階層のインデックス
  * @param path 読み込むCSVファイルのパス
  */
@@ -277,9 +291,11 @@ void StageEditor::LoadCSV(int floorIdx, const std::string& path)
             std::string cell;
             while (std::getline(ss, cell, ','))
             {
+                // 空白・タブ・CRLFの'\r'のみの空セルは数値変換エラー防止のためスキップ
                 if (cell.find_first_not_of(" \t\r") != std::string::npos)
                     row.push_back(std::stoi(cell));
             }
+            // 空行は無視して詰める
             if (!row.empty())
                 grid2D.push_back(row);
         }
@@ -296,7 +312,8 @@ void StageEditor::LoadCSV(int floorIdx, const std::string& path)
 }
 
 /**
- * @brief 指定の階層のグリッドデータをカンマ区切りの文字列に変換し、CSVファイルとして保存します。
+ * @brief 指定の階層のグリッドデータをカンマ区切りの文字列に変換し、CSVファイルとして保存する
+ * 
  * @param floorIdx 保存対象となる階層のインデックス
  * @param path 保存先のCSVファイルパス
  */
@@ -309,6 +326,7 @@ void StageEditor::SaveCSV(int floorIdx, const std::string& path)
     if (!file.is_open())
         return;
 
+    // 1行ごとにカンマ区切りで書き出し、行末の余分なカンマは出力しない
     const auto& grid2D = m_grid3D[floorIdx];
     for (size_t y = 0; y < grid2D.size(); ++y)
     {
@@ -323,10 +341,11 @@ void StageEditor::SaveCSV(int floorIdx, const std::string& path)
 }
 
 /**
- * @brief マップに新しい階層を追加し、重複しないCSVパスを割り当てます。
+ * @brief マップに新しい階層を追加し、重複しないCSVパスを割り当る
  */
 void StageEditor::AddNewFloor()
 {
+    // 途中階層を削除した後に追加してもパスが重複しないよう、1番から未使用の連番を探す
     int floorNum = 1;
     std::string newPath;
     while (true)
@@ -337,25 +356,29 @@ void StageEditor::AddNewFloor()
         ++floorNum;
     }
 
+    // 現在のマップサイズと同じ空グリッドを追加し、すぐ編集できるよう新階層へ切り替える
     m_csvPaths.push_back(newPath);
     m_grid3D.emplace_back(m_mapHeight, std::vector<int>(m_mapWidth, TILE_NONE));
     m_currentFloorIdx = static_cast<int>(m_grid3D.size()) - 1;
 }
 
 /**
- * @brief 現在選択中の階層をエディタ上のリストから削除します（実CSVファイルは保持します）。
+ * @brief 現在選択中の階層をエディタ上のリストから削除する
  */
 void StageEditor::DeleteCurrentFloor()
 {
+    // 0階層になるとエディタが無効状態になるため、最後の1階層は削除させない
     if (m_grid3D.size() <= 1)
     {
         SetDebugMessage(L"Cannot delete the last floor");
         return;
     }
 
+    // 誤操作時に復元できるようディスク上のCSVは消さず、リストとメモリ上からのみ除外
     m_csvPaths.erase(m_csvPaths.begin() + m_currentFloorIdx);
     m_grid3D.erase(m_grid3D.begin() + m_currentFloorIdx);
 
+    // 末尾階層を削除した際に選択インデックスが範囲外にならないよう補正
     if (m_currentFloorIdx >= static_cast<int>(m_grid3D.size()))
         m_currentFloorIdx = static_cast<int>(m_grid3D.size()) - 1;
 
@@ -363,10 +386,11 @@ void StageEditor::DeleteCurrentFloor()
 }
 
 /**
- * @brief マップ全体の配列サイズを変更し、すべての階層の幅と高さを同期させます。
+ * @brief マップ全体の配列サイズを変更し、すべての階層の幅と高さを同期させる
  */
 void StageEditor::ResizeMap()
 {
+    // 拡張時はTILE_NONEで埋め、縮小時は末尾側を切り捨てる
     for (auto& grid : m_grid3D)
     {
         grid.resize(m_mapHeight);
@@ -378,10 +402,11 @@ void StageEditor::ResizeMap()
 }
 
 /**
- * @brief 左端・上端（原点）を維持したまま、全階層共通で不要な右端・下端の0を切り詰めます。
+ * @brief 左端・上端を維持したまま、全階層共通で不要な右端・下端の0を切り詰める
  */
 void StageEditor::TrimMap()
 {
+    // 左端・上端を詰めるとワールド座標や階層間の階段位置がズレるため、最大座標のみ求める
     int maxX = 0;
     int maxY = 0;
 
@@ -400,13 +425,15 @@ void StageEditor::TrimMap()
         }
     }
 
+    // 全マスが0の場合でも最小1x1を確保するため +1 したサイズでリサイズ
     m_mapWidth = maxX + 1;
     m_mapHeight = maxY + 1;
     ResizeMap();
 }
 
 /**
- * @brief マウス操作やサイドバーのUI入力、カメラ移動、敵の配置と削除などを更新します。
+ * @brief マウス操作やサイドバーのUI入力、カメラ移動、敵の配置と削除などを更新する
+ * 
  * @param context ゲーム全体の共有データ
  */
 void StageEditor::Update(GameContext& context)
@@ -422,9 +449,11 @@ void StageEditor::Update(GameContext& context)
     auto mouseState = DirectX::Mouse::Get().GetState();
     auto kbState = DirectX::Keyboard::Get().GetState();
 
+    // 押しっぱなしではなく「押した瞬間」を判定
     bool clicked = mouseState.leftButton && !m_prevLeftButton;
     bool rClicked = mouseState.rightButton && !m_prevRightButton;
 
+    // キーボードショートカット
     if (kbState.S && !m_prevS)
     {
         SaveMapData(m_jsonPath, m_mapIndex);
@@ -449,6 +478,7 @@ void StageEditor::Update(GameContext& context)
             m_currentFloorIdx++; // 上の階層へ
     }
 
+    // 次フレームのエッジ検出用に現在の入力状態を保存
     m_prevS = kbState.S;
     m_prevN = kbState.N;
     m_prevT = kbState.T;
@@ -458,6 +488,7 @@ void StageEditor::Update(GameContext& context)
     m_prevLeftButton = mouseState.leftButton;
     m_prevRightButton = mouseState.rightButton;
 
+    // 画面サイズから中心座標と右サイドバーの左端X座標を算出
     auto outputSize = context.deviceResources.GetOutputSize();
     float screenW = static_cast<float>(outputSize.right - outputSize.left);
     float screenH = static_cast<float>(outputSize.bottom - outputSize.top);
@@ -467,16 +498,19 @@ void StageEditor::Update(GameContext& context)
 
     if (mouseState.x > sidebarX)
     {
+        // サイドバー領域のボタンクリック判定
         if (clicked)
         {
             float mx = static_cast<float>(mouseState.x);
             float my = static_cast<float>(mouseState.y);
 
+            // [S] Save (Auto Trim) ボタン
             if (my >= 20.0f && my <= 45.0f)
             {
                 SaveMapData(m_jsonPath, m_mapIndex);
                 return;
             }
+            // Add / Del Floorボタン
             if (my >= 55.0f && my <= 80.0f)
             {
                 if (mx >= sidebarX + 10.0f && mx <= sidebarX + 126.0f)
@@ -486,6 +520,7 @@ void StageEditor::Update(GameContext& context)
                 return;
             }
 
+            // 階層選択ボタン群
             float fy = 110.0f;
             for (int i = 0; i < static_cast<int>(m_grid3D.size()); ++i)
             {
@@ -497,6 +532,7 @@ void StageEditor::Update(GameContext& context)
                 fy += 30.0f;
             }
 
+            // タイル・敵ツール選択ボタン群
             float ty = fy + 25.0f;
             int tools[] = {TILE_WALL,     TILE_NONE,     TILE_EXIT,        TILE_STAIRS_N,   TILE_STAIRS_E,
                            TILE_STAIRS_S, TILE_STAIRS_W, TOOL_ENEMY_START, TOOL_ENEMY_ROUTE};
@@ -510,6 +546,7 @@ void StageEditor::Update(GameContext& context)
                 ty += 30.0f;
             }
 
+            // マップサイズ変更ボタン
             float sy = ty + 25.0f;
             if (my >= sy && my <= sy + BUTTON_HEIGHT)
             {
@@ -530,9 +567,11 @@ void StageEditor::Update(GameContext& context)
                 return;
             }
 
+            // 敵操作ボタン群
             float ey = sy + 80.0f;
             if (my >= ey && my <= ey + BUTTON_HEIGHT)
             {
+                // 左端付近で前の敵、右端付近で次の敵へ切り替え
                 if (mx < sidebarX + 80.0f && m_currentEnemyIdx > 0)
                     m_currentEnemyIdx--;
                 else if (mx > sidebarX + 180.0f && m_currentEnemyIdx < static_cast<int>(m_editorEnemies.size()) - 1)
@@ -545,6 +584,7 @@ void StageEditor::Update(GameContext& context)
             }
             else if (my >= ey + 60.0f && my <= ey + 85.0f)
             {
+                // 最後の1体を消した場合も未配置の空スロットを1つ残す
                 if (!m_editorEnemies.empty())
                 {
                     m_editorEnemies.erase(m_editorEnemies.begin() + m_currentEnemyIdx);
@@ -558,6 +598,9 @@ void StageEditor::Update(GameContext& context)
     }
     else
     {
+        // マップキャンバス領域のカメラ・編集操作
+
+        // マウスホイールによるズーム
         if (mouseState.scrollWheelValue != m_prevScrollWheelValue)
         {
             int delta = mouseState.scrollWheelValue - m_prevScrollWheelValue;
@@ -569,6 +612,7 @@ void StageEditor::Update(GameContext& context)
             m_prevScrollWheelValue = mouseState.scrollWheelValue;
         }
 
+        // 中ボタンドラッグによるカメラ平行移動
         if (mouseState.middleButton)
         {
             if (!m_prevMiddleButton)
@@ -579,6 +623,7 @@ void StageEditor::Update(GameContext& context)
             }
             else
             {
+                // マウス移動方向と逆にカメラ座標を動かしてキャンバスを掴んで引く操作感にする
                 m_cameraPos = m_dragStartCameraPos -
                               DirectX::SimpleMath::Vector2(static_cast<float>(mouseState.x) - m_dragStartMousePos.x,
                                                            static_cast<float>(mouseState.y) - m_dragStartMousePos.y);
@@ -586,6 +631,7 @@ void StageEditor::Update(GameContext& context)
         }
         m_prevMiddleButton = mouseState.middleButton;
 
+        // 画面座標をグリッドのマス番号へ逆変換
         float gx = (static_cast<float>(mouseState.x) + m_cameraPos.x - screenCenter.x) / m_zoom;
         float gy = (static_cast<float>(mouseState.y) + m_cameraPos.y - screenCenter.y) / m_zoom;
         int gridX = static_cast<int>(std::floor(gx));
@@ -593,11 +639,13 @@ void StageEditor::Update(GameContext& context)
 
         if (gridX >= 0 && gridX < m_mapWidth && gridY >= 0 && gridY < m_mapHeight)
         {
+            // グリッド座標から3Dワールド座標へ変換（エディタのY軸下向きがワールドの-Z方向）
             DirectX::SimpleMath::Vector3 worldPos(
                 gridX * TILE_WORLD_SIZE, FLOOR_BASE_Y + m_currentFloorIdx * TILE_WORLD_SIZE, -gridY * TILE_WORLD_SIZE);
 
             if (m_selectedTileId == TOOL_ENEMY_START)
             {
+                // 左クリックで配置、右クリックで初期位置を解除
                 if (clicked)
                 {
                     m_editorEnemies[m_currentEnemyIdx].startPos = worldPos;
@@ -610,6 +658,7 @@ void StageEditor::Update(GameContext& context)
             }
             else if (m_selectedTileId == TOOL_ENEMY_ROUTE)
             {
+                // 左クリックで末尾へ追加、右クリックで直近のチェックポイントを1つ削除
                 if (clicked)
                 {
                     m_editorEnemies[m_currentEnemyIdx].checkpoints.push_back(worldPos);
@@ -622,6 +671,7 @@ void StageEditor::Update(GameContext& context)
             }
             else
             {
+                // 通常タイルはドラッグで連続塗り
                 if (mouseState.leftButton)
                     m_grid3D[m_currentFloorIdx][gridY][gridX] = m_selectedTileId;
                 else if (mouseState.rightButton)
@@ -632,8 +682,10 @@ void StageEditor::Update(GameContext& context)
 }
 
 /**
- * @brief タイルIDに対応する描画用の色情報を取得する
+ * @brief タイルIDに対応する描画用の色情報を取得
+ * 
  * @param tileId 判定するタイルのID
+ * 
  * @return 描画用のColor構造体
  */
 DirectX::SimpleMath::Color StageEditor::GetTileColor(int tileId) const
@@ -641,29 +693,30 @@ DirectX::SimpleMath::Color StageEditor::GetTileColor(int tileId) const
     switch (tileId)
     {
         case TILE_WALL:
-            return DirectX::SimpleMath::Color(0.2f, 0.2f, 0.2f, 1.0f);
+            return DirectX::SimpleMath::Color(0.2f, 0.2f, 0.2f, 1.0f); // 濃いグレー
         case TILE_EXIT:
-            return DirectX::SimpleMath::Color(0.0f, 1.0f, 0.0f, 1.0f);
+            return DirectX::SimpleMath::Color(0.0f, 1.0f, 0.0f, 1.0f); // 緑
         case TILE_STAIRS_N:
-            return DirectX::SimpleMath::Color(0.8f, 1.0f, 0.0f, 1.0f);
+            return DirectX::SimpleMath::Color(0.8f, 1.0f, 0.0f, 1.0f); // 黄緑
         case TILE_STAIRS_E:
-            return DirectX::SimpleMath::Color(1.0f, 0.8f, 0.0f, 1.0f);
+            return DirectX::SimpleMath::Color(1.0f, 0.8f, 0.0f, 1.0f); // 黄
         case TILE_STAIRS_S:
-            return DirectX::SimpleMath::Color(1.0f, 0.5f, 0.0f, 1.0f);
+            return DirectX::SimpleMath::Color(1.0f, 0.5f, 0.0f, 1.0f); // 橙
         case TILE_STAIRS_W:
-            return DirectX::SimpleMath::Color(1.0f, 0.2f, 0.0f, 1.0f);
+            return DirectX::SimpleMath::Color(1.0f, 0.2f, 0.0f, 1.0f); // 赤橙
         case TOOL_ENEMY_START:
-            return DirectX::SimpleMath::Color(1.0f, 0.0f, 0.0f, 1.0f);
+            return DirectX::SimpleMath::Color(1.0f, 0.0f, 0.0f, 1.0f); // 赤
         case TOOL_ENEMY_ROUTE:
-            return DirectX::SimpleMath::Color(1.0f, 0.0f, 1.0f, 1.0f);
+            return DirectX::SimpleMath::Color(1.0f, 0.0f, 1.0f, 1.0f); // マゼンタ
         case TILE_NONE:
         default:
-            return DirectX::SimpleMath::Color(0.8f, 0.8f, 0.8f, 1.0f);
+            return DirectX::SimpleMath::Color(0.8f, 0.8f, 0.8f, 1.0f); // 薄いグレー
     }
 }
 
 /**
- * @brief マップのグリッド状態と右側のサイドバーUIを描画します。
+ * @brief マップのグリッド状態と右側のサイドバーUIを描画する
+ * 
  * @param context ゲーム全体の共有データ
  */
 void StageEditor::Render(GameContext& context)
@@ -677,8 +730,10 @@ void StageEditor::Render(GameContext& context)
     DirectX::SimpleMath::Vector2 screenCenter(screenW / 2.0f, screenH / 2.0f);
     float sidebarX = screenW - SIDEBAR_WIDTH;
 
+    // タイル境界が滲まないようPointClampサンプラーと非乗算アルファで描画
     m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, m_states->NonPremultiplied(), m_states->PointClamp());
 
+    // ズームが大きい時のみマス間に細い隙間を空けてグリッド線代わりにする
     float gap = m_zoom > 10.0f ? 1.5f : 0.0f;
     DirectX::SimpleMath::Vector2 innerScale(m_zoom - gap, m_zoom - gap);
 
@@ -709,6 +764,7 @@ void StageEditor::Render(GameContext& context)
                             barScale);
     };
 
+    // マップグリッド本体の描画
     for (int y = 0; y < m_mapHeight; ++y)
     {
         for (int x = 0; x < m_mapWidth; ++x)
@@ -719,13 +775,14 @@ void StageEditor::Render(GameContext& context)
             DirectX::SimpleMath::Vector2 pos =
                 DirectX::SimpleMath::Vector2(x * m_zoom, y * m_zoom) - m_cameraPos + screenCenter;
 
+            // 画面外およびサイドバーの裏側に完全に隠れるマスは描画をスキップ
             if (pos.x + m_zoom < 0 || pos.x > sidebarX || pos.y + m_zoom < 0 || pos.y > screenH)
                 continue;
 
             m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr, color, 0.0f, DirectX::SimpleMath::Vector2::Zero,
                                 innerScale);
 
-            // 下の階の階段オニオンスキン表示
+            // 下の階の階段オニオンスキン表示（半透明で重ねて上下の接続を確認）
             if (m_currentFloorIdx > 0)
             {
                 int lowerTile = m_grid3D[m_currentFloorIdx - 1][y][x];
@@ -744,11 +801,13 @@ void StageEditor::Render(GameContext& context)
                                      DirectX::SimpleMath::Color(0.0f, 1.0f, 1.0f, 0.6f));
                     }
 
+                    // 下階から上がる階段の真上が壁で塞がっている場合は赤く警告表示
                     if (tile == TILE_WALL)
                         m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr,
                                             DirectX::SimpleMath::Color(1.0f, 0.0f, 0.0f, 0.6f), 0.0f,
                                             DirectX::SimpleMath::Vector2::Zero, innerScale);
 
+                    // マスが十分大きい時だけ方向ラベルを描画
                     if (m_font && m_zoom >= 30.0f)
                         m_font->DrawString(m_spriteBatch.get(), L"DOWN", pos + DirectX::SimpleMath::Vector2(2, 2),
                                            DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f));
@@ -774,6 +833,7 @@ void StageEditor::Render(GameContext& context)
                                      DirectX::SimpleMath::Color(0.0f, 1.0f, 1.0f, 0.6f));
                     }
 
+                    // 上階の階段の真下が壁で塞がっている場合も赤く警告表示
                     if (tile == TILE_WALL)
                         m_spriteBatch->Draw(m_blankTexture.Get(), pos, nullptr,
                                             DirectX::SimpleMath::Color(1.0f, 0.0f, 0.0f, 0.6f), 0.0f,
@@ -794,15 +854,19 @@ void StageEditor::Render(GameContext& context)
         }
     }
 
+    // 敵の初期位置・巡回ルートの描画
+    // 現在階層のワールドY座標
     float yOffset = FLOOR_BASE_Y + m_currentFloorIdx * TILE_WORLD_SIZE;
     for (size_t i = 0; i < m_editorEnemies.size(); ++i)
     {
         const auto& e = m_editorEnemies[i];
         bool isSelected = (static_cast<int>(i) == m_currentEnemyIdx);
 
+        // 選択中の敵は白枠＋不透明で強調し、他の敵は半透明にして見分けやすくする
         DirectX::SimpleMath::Color eColor = isSelected ? DirectX::SimpleMath::Color(1.0f, 0.0f, 0.0f, 1.0f)
                                                        : DirectX::SimpleMath::Color(0.3f, 0.0f, 0.0f, 0.3f);
 
+        // 初期位置（E）の描画
         if (e.hasStart && std::abs(e.startPos.y - yOffset) < 0.1f)
         {
             float gridX = e.startPos.x / TILE_WORLD_SIZE;
@@ -824,6 +888,7 @@ void StageEditor::Render(GameContext& context)
                                    DirectX::Colors::White);
         }
 
+        // 巡回チェックポイントの描画
         int cpNum = 1;
         for (const auto& cp : e.checkpoints)
         {
@@ -854,11 +919,12 @@ void StageEditor::Render(GameContext& context)
         }
     }
 
-    // 右側サイドバー背景
+    // サイドバーUIの描画
     m_spriteBatch->Draw(m_blankTexture.Get(), DirectX::SimpleMath::Vector2(sidebarX, 0), nullptr,
                         DirectX::SimpleMath::Color(0.1f, 0.1f, 0.1f, 0.95f), 0.0f, DirectX::SimpleMath::Vector2::Zero,
                         DirectX::SimpleMath::Vector2(SIDEBAR_WIDTH, screenH));
 
+    // 任意の位置・幅のボタンを描画するヘルパー
     auto DrawButtonRect = [&](float x, float y, float w, const wchar_t* text, bool highlight = false,
                               float textOffsetX = 12.0f,
                               DirectX::SimpleMath::Color customBg = DirectX::SimpleMath::Color(0.3f, 0.3f, 0.3f, 1.0f))
@@ -872,17 +938,20 @@ void StageEditor::Render(GameContext& context)
                                DirectX::Colors::White);
     };
 
+    // サイドバー全幅のボタンを描画するラッパー
     auto DrawButton = [&](float y, const wchar_t* text, bool highlight = false, float textOffsetX = 10.0f)
     {
         DrawButtonRect(sidebarX + BUTTON_PADDING_X, y, SIDEBAR_WIDTH - BUTTON_PADDING_X * 2.0f, text, highlight,
                        textOffsetX);
     };
 
+    // 保存・階層追加/削除ボタン
     DrawButton(20.0f, L"[S] Save (Auto Trim)", false, 10.0f);
     DrawButtonRect(sidebarX + 10.0f, 55.0f, 116.0f, L"[N] Add", false, 12.0f);
     DrawButtonRect(sidebarX + 134.0f, 55.0f, 116.0f, L"Del Floor", false, 12.0f,
                    DirectX::SimpleMath::Color(0.55f, 0.2f, 0.2f, 1.0f));
 
+    // 階層選択ボタン一覧
     if (m_font)
         m_font->DrawString(m_spriteBatch.get(), L"--- Select Floor ---",
                            DirectX::SimpleMath::Vector2(sidebarX + 10.0f, 90.0f), DirectX::Colors::Yellow);
@@ -895,6 +964,7 @@ void StageEditor::Render(GameContext& context)
         fy += 30.0f;
     }
 
+    // タイル・敵ツール選択ボタン一覧
     if (m_font)
         m_font->DrawString(m_spriteBatch.get(), L"--- Tools ---",
                            DirectX::SimpleMath::Vector2(sidebarX + 10.0f, fy + 5.0f), DirectX::Colors::Yellow);
@@ -924,6 +994,7 @@ void StageEditor::Render(GameContext& context)
         ty += 30.0f;
     }
 
+    // マップサイズ調整ボタン
     if (m_font)
         m_font->DrawString(m_spriteBatch.get(), L"--- Map Size ([T] Trim) ---",
                            DirectX::SimpleMath::Vector2(sidebarX + 10.0f, ty + 5.0f), DirectX::Colors::Yellow);
@@ -934,6 +1005,7 @@ void StageEditor::Render(GameContext& context)
     std::wstring hText = L"[+] Height: " + std::to_wstring(m_mapHeight) + L" [-]";
     DrawButton(sy + 30.0f, hText.c_str(), false, 10.0f);
 
+    // 敵切替・追加・削除ボタン
     if (m_font)
         m_font->DrawString(m_spriteBatch.get(), L"--- Enemies ---",
                            DirectX::SimpleMath::Vector2(sidebarX + 10.0f, sy + 60.0f), DirectX::Colors::Yellow);
@@ -944,6 +1016,7 @@ void StageEditor::Render(GameContext& context)
     DrawButton(ey + 30.0f, L"[+] Add New Enemy", false, 10.0f);
     DrawButton(ey + 60.0f, L"[-] Delete Enemy", false, 10.0f);
 
+    // 画面左下のデバッグ通知
     if (m_debugTimer > 0.0f && m_font)
     {
         float alpha = std::min(m_debugTimer, 1.0f);

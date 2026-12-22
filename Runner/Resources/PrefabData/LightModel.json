@@ -1,0 +1,26 @@
+{
+    "children": [],
+    "components": [
+        {
+            "modelPath": "Resources/Models/Light.cmo",
+            "scale": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.10000000149011612
+            ],
+            "texturePath": "",
+            "type": "Mesh Renderer"
+        }
+    ],
+    "name": "LightModel",
+    "position": [
+        0.8999999761581421,
+        0.05000000074505806,
+        1.0
+    ],
+    "rotation": [
+        0.0,
+        3.1415927410125732,
+        0.0
+    ]
+}

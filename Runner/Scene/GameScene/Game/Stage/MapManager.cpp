@@ -90,11 +90,16 @@ void MapManager::LoadMapConfig(const std::string& jsonPath)
             {
                 MapData::PrefabSpawnInfo pData;
                 pData.name = pObj.value("name", "");
-                pData.position = {pObj["pos"]["x"], pObj["pos"]["y"], pObj["pos"]["z"]};
-
-                if (pObj.contains("rot"))
+                if (pObj.contains("pos") && pObj["pos"].is_object())
                 {
-                    pData.rotation = {pObj["rot"]["x"], pObj["rot"]["y"], pObj["rot"]["z"]};
+                    pData.position = {pObj["pos"].value("x", 0.0f), pObj["pos"].value("y", 0.0f),
+                                      pObj["pos"].value("z", 0.0f)};
+                }
+
+                if (pObj.contains("rot") && pObj["rot"].is_object())
+                {
+                    pData.rotation = {pObj["rot"].value("x", 0.0f), pObj["rot"].value("y", 0.0f),
+                                      pObj["rot"].value("z", 0.0f)};
                 }
                 else
                 {
@@ -105,6 +110,11 @@ void MapManager::LoadMapConfig(const std::string& jsonPath)
                 if (pObj.contains("componentOverrides"))
                 {
                     pData.componentOverrides = pObj["componentOverrides"];
+                }
+
+                if (pObj.contains("children") && pObj["children"].is_array())
+                {
+                    pData.children = pObj["children"];
                 }
 
                 data.prefabs.push_back(std::move(pData));
@@ -179,6 +189,11 @@ void MapManager::SaveMapConfig(const std::string& jsonPath)
         if (!pInfo.componentOverrides.empty())
         {
             pObj["componentOverrides"] = pInfo.componentOverrides;
+        }
+
+        if (pInfo.children.is_array())
+        {
+            pObj["children"] = pInfo.children;
         }
 
         prefabsJson.push_back(std::move(pObj));

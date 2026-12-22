@@ -35,6 +35,7 @@ public:
     // IGameAppのエディタ機能
     void CreateEmptyObject() override;
     void SpawnPrefabInScene(const std::string& prefabName) override;
+    bool ReparentObject(GameObject* child, GameObject* newParent, bool keepWorldTransform = true) override;
 
     // IGameAppのカメラ上書き機能
     void SetOverrideCamera(DirectX::XMMATRIX view, DirectX::XMMATRIX projection) override;

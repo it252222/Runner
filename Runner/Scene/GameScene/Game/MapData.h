@@ -31,6 +31,7 @@ struct MapData
         DirectX::XMFLOAT3 position = {0.0f, 0.0f, 0.0f}; // 配置座標
         DirectX::XMFLOAT3 rotation = {0.0f, 0.0f, 0.0f}; // 配置回転
         nlohmann::json componentOverrides;               // コンポーネントのプロパティ上書き情報
+        nlohmann::json children;                         // 子オブジェクトの情報
     };
     std::vector<PrefabSpawnInfo> prefabs; // プレハブ配置リスト
 };

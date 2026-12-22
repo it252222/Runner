@@ -23,7 +23,7 @@ namespace
  * @param objects 描画対象となるゲームオブジェクトのリスト
  */
 void CollisionRenderer::Draw(GameContext& gameContext, const DirectX::XMMATRIX& view, const DirectX::XMMATRIX& proj,
-                             const std::vector<std::unique_ptr<GameObject>>& objects)
+                             const std::vector<std::shared_ptr<GameObject>>& objects)
 {
     if (objects.empty())
         return;
@@ -32,7 +32,7 @@ void CollisionRenderer::Draw(GameContext& gameContext, const DirectX::XMMATRIX& 
     if (!context)
         return;
 
-    // 描画用のプリミティブの生成（デバイスコンテキスト変更時にも安全に再構築）
+    // 描画用のプリミティブの生成
     static ID3D11DeviceContext* s_cachedContext = nullptr;
     static std::unique_ptr<DirectX::GeometricPrimitive> spherePrimitive;
     static std::unique_ptr<DirectX::GeometricPrimitive> boxPrimitive;
@@ -46,41 +46,39 @@ void CollisionRenderer::Draw(GameContext& gameContext, const DirectX::XMMATRIX& 
             context, DirectX::XMFLOAT3(DEFAULT_BOX_SIZE, DEFAULT_BOX_SIZE, DEFAULT_BOX_SIZE));
     }
 
-    for (const auto& obj : objects)
+    auto drawRecursive = [&](auto&& self, GameObject* obj) -> void
     {
         if (!obj)
-            continue;
+            return;
 
-        const DirectX::XMFLOAT3 objPos = obj->GetWorldPosition();
-        const DirectX::XMFLOAT3 objRot = obj->GetRotation();
+        const DirectX::SimpleMath::Matrix ownerWorldMat = obj->GetWorldMatrix();
 
-        // 球コライダーの描画
-        if (auto* sphereCol = obj->GetComponent<SphereColliderComponent>())
-        {
-            if (sphereCol->enabled)
-            {
-                // ワールド空間における球のサイズと位置を取得
-                const auto sphere = sphereCol->GetWorldSphere(objPos);
-
-                // 基準となるプリミティブを、実際のコライダーの半径で拡縮し、中心位置へ移動させる
-                const DirectX::XMMATRIX worldMat =
-                    DirectX::XMMatrixScaling(sphere.Radius, sphere.Radius, sphere.Radius) *
-                    DirectX::XMMatrixTranslation(sphere.Center.x, sphere.Center.y, sphere.Center.z);
-
-                // ワイヤーフレームで緑色に描画
-                spherePrimitive->Draw(worldMat, view, proj, DirectX::Colors::LimeGreen, nullptr, true);
-            }
-        }
-
-        // ボックスコライダーの描画
+        // 球コライダー・ボックスコライダーの描画
         for (const auto& comp : obj->GetAllComponents())
         {
-            if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
+            if (auto* sphereCol = dynamic_cast<SphereColliderComponent*>(comp.get()))
+            {
+                if (sphereCol->enabled)
+                {
+                    // ワールド空間における球のサイズと位置を取得
+                    const auto sphere = sphereCol->GetWorldSphere(ownerWorldMat);
+                    const float diameter = sphere.Radius * EXTENTS_TO_SIZE_MULTIPLIER;
+
+                    // 基準となるプリミティブを、実際のコライダーの半径で拡縮し、中心位置へ移動させる
+                    const DirectX::XMMATRIX worldMat =
+                        DirectX::XMMatrixScaling(diameter, diameter, diameter) *
+                        DirectX::XMMatrixTranslation(sphere.Center.x, sphere.Center.y, sphere.Center.z);
+
+                    // ワイヤーフレームで緑色に描画
+                    spherePrimitive->Draw(worldMat, view, proj, DirectX::Colors::LimeGreen, nullptr, true);
+                }
+            }
+            else if (auto* boxCol = dynamic_cast<BoxColliderComponent*>(comp.get()))
             {
                 if (boxCol->enabled)
                 {
                     // ワールド空間におけるOBBを取得
-                    const auto obb = boxCol->GetWorldOBB(objPos, objRot);
+                    const auto obb = boxCol->GetWorldOBB(ownerWorldMat);
                     const DirectX::XMVECTOR orientation = DirectX::XMLoadFloat4(&obb.Orientation);
 
                     const DirectX::XMMATRIX worldMat =
@@ -94,5 +92,18 @@ void CollisionRenderer::Draw(GameContext& gameContext, const DirectX::XMMATRIX& 
                 }
             }
         }
+
+        for (const auto& child : obj->GetChildren())
+        {
+            self(self, child.get());
+        }
+    };
+
+    for (const auto& obj : objects)
+    {
+        if (!obj || obj->GetParent() != nullptr)
+            continue;
+
+        drawRecursive(drawRecursive, obj.get());
     }
 }

@@ -60,7 +60,7 @@ public:
     static constexpr int TILE_STAIRS_W = 6; // 西向きに登る階段
 
     // 動的に配置されたゲームオブジェクトのリスト
-    std::vector<std::unique_ptr<GameObject>> m_dynamicObjects;
+    std::vector<std::shared_ptr<GameObject>> m_dynamicObjects;
 
     Stage();
 
@@ -94,6 +94,7 @@ public:
     int GetFloorIndex(float worldY) const;
     int GetTile(int floorIdx, int x, int y) const;
     bool IsWallForEnemy(int floorIdx, int x, int y) const;
+    bool HasClosedDoorAt(int floorIdx, int x, int y) const;
     void WorldToGrid(const DirectX::XMFLOAT3& worldPos, int& gridX, int& gridY) const;
     DirectX::XMFLOAT3 GridToWorld(int gridX, int gridY) const;
     Elevator* GetElevator() const
@@ -104,6 +105,7 @@ public:
 private:
     void GenerateShelvesAndItems(GameContext& context, std::vector<uint8_t>& occupiedCells);
     void GenerateDoors(GameContext& context, std::vector<uint8_t>& occupiedCells);
+    void GenerateStairs(GameContext& context);
     void EnsureDynamicCaches() const;
 
     std::unique_ptr<Wall> m_wallResource;                 // 壁を描画するためのリソース管理クラス

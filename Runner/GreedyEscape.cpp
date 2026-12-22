@@ -189,6 +189,24 @@ void GreedyEscape::SpawnPrefabInScene(const std::string& prefabName)
 }
 
 /**
+ * @brief オブジェクトの親子関係を付け替える
+ *
+ * @param child 移動する子オブジェクト
+ * @param newParent 新しい親オブジェクト
+ * @param keepWorldTransform ワールド変換を維持するかどうか
+ * @return 付け替えに成功した場合はtrue
+ */
+bool GreedyEscape::ReparentObject(GameObject* child, GameObject* newParent, bool keepWorldTransform)
+{
+    // ゲームマネージャーが存在する場合は親子関係の付け替えを委譲する
+    if (auto* gm = GameManager::GetInstance())
+    {
+        return gm->ReparentObject(child, newParent, keepWorldTransform);
+    }
+    return false;
+}
+
+/**
  * @brief シーンを切り替える
  *
  * @param id シーンID

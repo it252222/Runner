@@ -52,7 +52,12 @@ namespace JsonFileUtil
             return false;
 
         // JSONデータを見やすくし、ファイルに書き出す
-        file << std::setw(indent) << j;
+        file << std::setw(indent) << j << '\n';
+        file.flush();
+
+        // 書き込みエラーが発生していないか確認
+        if (!file.good())
+            return false;
 
         // 保存成功
         return true;

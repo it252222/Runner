@@ -4,6 +4,7 @@
 #include <string>
 #include <unordered_map>
 #include <memory>
+#include <mutex>
 
 #include "Model.h"
 #include "Animation.h"
@@ -48,4 +49,5 @@ private:
     std::unordered_map<std::wstring, std::shared_ptr<DX::AnimationSDKMESH>> m_animations;          // アニメーション
     std::unordered_map<std::wstring, Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>> m_textures; // テクスチャ
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_whiteTexture; // 白いダミーテクスチャ
+    mutable std::mutex m_mutex;                                      // キャッシュ操作の排他制御用
 };

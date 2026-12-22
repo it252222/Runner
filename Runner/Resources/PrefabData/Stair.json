@@ -1,0 +1,27 @@
+﻿{
+    "children": [],
+    "components": [
+        {
+            "modelPath": "Resources/Models/Stairs.cmo",
+            "scale": [
+                2.049999952316284,
+                2.0,
+                2.0
+            ],
+            "texturePath": "Resources/Models/Stairs.dds",
+            "type": "Mesh Renderer"
+        }
+    ],
+    "name": "Stair",
+    "position": [
+        16.0,
+        4.0,
+        -4.0
+    ],
+    "prefabName": "Stair",
+    "rotation": [
+        0.0,
+        0.0,
+        0.0
+    ]
+}

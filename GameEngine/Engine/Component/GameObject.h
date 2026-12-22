@@ -1,4 +1,6 @@
 ﻿#pragma once
+#include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 #include <memory>
@@ -16,7 +18,7 @@ class GameObject : public ComponentOwner, public std::enable_shared_from_this<Ga
 {
 public:
     // コンストラクタ
-    GameObject(const std::string& name) : m_name(name)
+    explicit GameObject(const std::string& name) : m_name(name)
     {
     }
 
@@ -36,10 +38,16 @@ public:
             comp->Update(dt, this, collisionSource);
         }
 
+        // 途中で階層が変わっても安全に回せるようコピーで反復
+        auto childrenCopy = m_children;
+
         // 子オブジェクトの更新を再帰的に伝播
-        for (auto& child : m_children)
+        for (auto& child : childrenCopy)
         {
-            child->Update(dt, collisionSource);
+            if (child && child->m_parent == this)
+            {
+                child->Update(dt, collisionSource);
+            }
         }
     }
 
@@ -61,10 +69,16 @@ public:
             comp->Render(context, cameraPos, view, proj, this, showHitboxes);
         }
 
+        // 途中で階層が変わっても安全に回せるようコピーで反復
+        auto childrenCopy = m_children;
+
         // 子オブジェクトの描画を再帰的に伝播
-        for (auto& child : m_children)
+        for (auto& child : childrenCopy)
         {
-            child->Render(context, cameraPos, view, proj, showHitboxes);
+            if (child && child->m_parent == this)
+            {
+                child->Render(context, cameraPos, view, proj, showHitboxes);
+            }
         }
     }
 
@@ -122,18 +136,26 @@ public:
     }
 
     /*
+     * @brief ローカル変換行列を取得
+     *
+     * @return ローカル変換行列
+     */
+    DirectX::SimpleMath::Matrix GetLocalMatrix() const
+    {
+        return (m_rotation.x == 0.0f && m_rotation.y == 0.0f && m_rotation.z == 0.0f)
+                   ? DirectX::SimpleMath::Matrix::CreateTranslation(m_position)
+                   : DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(m_rotation.y, m_rotation.x, m_rotation.z) *
+                         DirectX::SimpleMath::Matrix::CreateTranslation(m_position);
+    }
+
+    /*
      * @brief ワールド変換行列のアクセサ
      *
-     * @return ワールド変換行列の参照
+     * @return ワールド変換行列
      */
     DirectX::SimpleMath::Matrix GetWorldMatrix() const
     {
-        DirectX::SimpleMath::Matrix localMat =
-            (m_rotation.x == 0.0f && m_rotation.y == 0.0f && m_rotation.z == 0.0f)
-                ? DirectX::SimpleMath::Matrix::CreateTranslation(m_position)
-                : DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(m_rotation.y, m_rotation.x, m_rotation.z) *
-                      DirectX::SimpleMath::Matrix::CreateTranslation(m_position);
-
+        const DirectX::SimpleMath::Matrix localMat = GetLocalMatrix();
         if (m_parent)
         {
             return localMat * m_parent->GetWorldMatrix();
@@ -144,7 +166,7 @@ public:
     /*
      * @brief ワールド座標を取得
      *
-     * @return ワールド座標の参照
+     * @return ワールド座標
      */
     DirectX::SimpleMath::Vector3 GetWorldPosition() const
     {
@@ -154,6 +176,26 @@ public:
         }
         DirectX::SimpleMath::Matrix worldMat = GetWorldMatrix();
         return worldMat.Translation();
+    }
+
+    /*
+     * @brief ワールド回転クォータニオンを取得
+     *
+     * @return ワールド回転クォータニオン
+     */
+    DirectX::SimpleMath::Quaternion GetWorldQuaternion() const
+    {
+        auto localQ = DirectX::SimpleMath::Quaternion::CreateFromYawPitchRoll(m_rotation.y, m_rotation.x, m_rotation.z);
+        return m_parent ? (localQ * m_parent->GetWorldQuaternion()) : localQ;
+    }
+
+    DirectX::SimpleMath::Vector3 GetWorldRotation() const
+    {
+        if (!m_parent)
+        {
+            return m_rotation;
+        }
+        return ExtractEulerFromMatrix(GetWorldMatrix());
     }
 
     // 親オブジェクトを取得する
@@ -176,11 +218,25 @@ public:
      * @brief 子オブジェクトを追加する
      *
      * @param child 追加する子オブジェクト
+     * @param keepWorldTransform ワールド変換を維持したままローカル座標へ変換するかどうか
      */
-    void AddChild(std::shared_ptr<GameObject> child)
+    void AddChild(std::shared_ptr<GameObject> child, bool keepWorldTransform = false)
     {
-        if (!child || child.get() == this)
+        if (!child || child.get() == this || child->m_parent == this)
             return;
+
+        // 自身の祖先を子にしようとしていないかチェック（循環参照防止）
+        for (GameObject* p = this; p != nullptr; p = p->m_parent)
+        {
+            if (p == child.get())
+                return;
+        }
+
+        DirectX::SimpleMath::Matrix prevWorld;
+        if (keepWorldTransform)
+        {
+            prevWorld = child->GetWorldMatrix();
+        }
 
         if (child->m_parent)
         {
@@ -188,7 +244,16 @@ public:
         }
 
         child->m_parent = this;
+        GameObject* added = child.get();
         m_children.push_back(std::move(child));
+
+        if (keepWorldTransform)
+        {
+            // 親のワールド行列の逆行列を掛けて、新しいローカル変換を算出
+            DirectX::SimpleMath::Matrix newLocal = prevWorld * GetWorldMatrix().Invert();
+            added->SetPosition(newLocal.Translation());
+            added->SetRotation(ExtractEulerFromMatrix(newLocal));
+        }
     }
 
     /*
@@ -196,31 +261,48 @@ public:
      *
      * @param child 削除する子オブジェクト
      */
-    void RemoveChild(GameObject* child)
+    std::shared_ptr<GameObject> RemoveChild(GameObject* child)
     {
         if (!child)
-            return;
+            return nullptr;
 
         for (auto it = m_children.begin(); it != m_children.end(); ++it)
         {
             if (it->get() == child)
             {
-                (*it)->m_parent = nullptr;
+                std::shared_ptr<GameObject> removed = std::move(*it);
+                removed->m_parent = nullptr;
                 m_children.erase(it);
-                break;
+                return removed;
             }
         }
+        return nullptr;
     }
 
     /*
      * @brief 自身を現在の親から切り離す
+     *
+     * @param keepWorldTransform 切り離し後もワールド変換を維持するかどうか
      */
-    void DetachFromParent()
+    std::shared_ptr<GameObject> DetachFromParent(bool keepWorldTransform = false)
     {
-        if (m_parent)
+        if (!m_parent)
+            return weak_from_this().lock();
+
+        DirectX::SimpleMath::Matrix prevWorld;
+        if (keepWorldTransform)
         {
-            m_parent->RemoveChild(this);
+            prevWorld = GetWorldMatrix();
         }
+
+        std::shared_ptr<GameObject> self = m_parent->RemoveChild(this);
+
+        if (self && keepWorldTransform)
+        {
+            SetPosition(prevWorld.Translation());
+            SetRotation(ExtractEulerFromMatrix(prevWorld));
+        }
+        return self;
     }
 
     /*
@@ -244,6 +326,26 @@ public:
     }
 
     /*
+     * @brief マップ設定などの保存処理から除外するかどうかを取得する
+     *
+     * @return 除外する場合は true
+     */
+    bool IsExcludedFromSave() const
+    {
+        return m_excludeFromSave;
+    }
+
+    /*
+     * @brief マップ設定などの保存処理から除外するかどうかを設定する
+     *
+     * @param exclude 除外する場合は true
+     */
+    void SetExcludedFromSave(bool exclude)
+    {
+        m_excludeFromSave = exclude;
+    }
+
+    /*
      * @brief オブジェクトをJSONにシリアライズする
      *
      * @return シリアライズされたJSONデータ
@@ -252,8 +354,12 @@ public:
     {
         nlohmann::json j;
         j["name"] = m_name;
+        if (!m_prefabName.empty())
+        {
+            j["prefabName"] = m_prefabName;
+        }
         j["position"] = {m_position.x, m_position.y, m_position.z};
-        j["rotation"] = {m_rotation.y, m_rotation.x, m_rotation.z};
+        j["rotation"] = {m_rotation.x, m_rotation.y, m_rotation.z};
 
         // コンポーネントの保存
         nlohmann::json comps = nlohmann::json::array();
@@ -267,11 +373,14 @@ public:
         }
         j["components"] = std::move(comps);
 
-        // 子オブジェクトの再帰的保存
+        // 子オブジェクトの再帰的保存（保存除外フラグが立っている子はスキップ）
         nlohmann::json childrenArray = nlohmann::json::array();
         for (const auto& child : m_children)
         {
-            childrenArray.push_back(child->SerializeToJson());
+            if (child && !child->m_excludeFromSave)
+            {
+                childrenArray.push_back(child->SerializeToJson());
+            }
         }
         j["children"] = std::move(childrenArray);
 
@@ -292,8 +401,41 @@ protected:
     DirectX::SimpleMath::Vector3 m_position = {0.0f, 0.0f, 0.0f}; // ローカル位置
     DirectX::SimpleMath::Vector3 m_rotation = {0.0f, 0.0f, 0.0f}; // ローカル回転
 
-    std::string m_prefabName; // 元となったプレハブ名
+    std::string m_prefabName;       // 元となったプレハブ名
+    bool m_excludeFromSave = false; // 保存処理から除外するかどうか
 
     GameObject* m_parent = nullptr;                      // 親オブジェクトへのポインタ
     std::vector<std::shared_ptr<GameObject>> m_children; // 子オブジェクトのリスト
+
+private:
+    static DirectX::SimpleMath::Vector3 ExtractEulerFromMatrix(const DirectX::SimpleMath::Matrix& mat)
+    {
+        DirectX::SimpleMath::Matrix rotMat = mat;
+        DirectX::SimpleMath::Vector3 scale;
+        DirectX::SimpleMath::Quaternion rotQ;
+        DirectX::SimpleMath::Vector3 trans;
+        if (rotMat.Decompose(scale, rotQ, trans))
+        {
+            rotMat = DirectX::SimpleMath::Matrix::CreateFromQuaternion(rotQ);
+        }
+        else
+        {
+            rotMat = mat;
+        }
+
+        float sp = std::clamp(-rotMat._32, -1.0f, 1.0f);
+        float pitch = std::asin(sp);
+        float yaw = 0.0f;
+        float roll = 0.0f;
+        if (std::abs(std::cos(pitch)) > 1e-6f)
+        {
+            yaw = std::atan2(rotMat._31, rotMat._33);
+            roll = std::atan2(rotMat._12, rotMat._22);
+        }
+        else
+        {
+            yaw = std::atan2(-rotMat._13, rotMat._11);
+        }
+        return {pitch, yaw, roll};
+    }
 };

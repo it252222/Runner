@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "EditorObjectUtils.h"
 #include "Engine/Component/SphereColliderComponent.h"
+#include "Engine/Component/BoxColliderComponent.h"
 #include <algorithm>
 #include <cfloat>
 #include <utility>
@@ -42,6 +43,131 @@ namespace
 
         return info;
     }
+
+    template <typename TPtr>
+    void CollectHierarchyImpl(std::vector<TPtr>& objects, std::vector<SelectedObjectInfo>& outResult,
+                              const std::function<void()>& onSaveRequested)
+    {
+        outResult.reserve(outResult.size() + objects.size());
+
+        // 渡されたすべてのGameObjectにループ処理を行う
+        for (auto& objPtr_ : objects)
+        {
+            // 生ポインタを取得
+            GameObject* objPtr = objPtr_.get();
+            if (!objPtr || objPtr->GetParent() != nullptr)
+                continue;
+
+            // 基本情報と共通コールバックを構築
+            SelectedObjectInfo info = CreateSelectedObjectInfo(objPtr, onSaveRequested);
+
+            // UIから削除ボタンが押された時の削除コールバックの実装
+            info.deleteObject = [&objects, objPtr, onSaveRequested]()
+            {
+                // 渡されたリストからオブジェクトを検索・削除する
+                objects.erase(std::remove_if(objects.begin(), objects.end(),
+                                             [objPtr](const TPtr& p) { return p.get() == objPtr; }),
+                              objects.end());
+
+                // オブジェクトが削除されたため、状態をファイルにセーブする
+                if (onSaveRequested)
+                    onSaveRequested();
+            };
+
+            // 構築した情報を結果リストの末尾に追加する
+            outResult.push_back(std::move(info));
+        }
+    }
+
+    template <typename TPtr>
+    bool RaycastGameObjectsImpl(const std::vector<TPtr>& objects, const DirectX::XMFLOAT3& origin,
+                                const DirectX::XMFLOAT3& dir, float& outDist, std::string& outName,
+                                DirectX::XMFLOAT3& outPos)
+    {
+        if (objects.empty())
+            return false;
+
+        // 計算用にレイの開始点と方向をXMVECTOR型にロードする
+        DirectX::XMVECTOR origVec = DirectX::XMLoadFloat3(&origin);
+        DirectX::XMVECTOR dirVec = DirectX::XMLoadFloat3(&dir);
+
+        // 最も手前にあるオブジェクトの距離を記録するための変数
+        float closestDist = FLT_MAX;
+        // 少なくとも1つのオブジェクトに衝突したかどうかのフラグ
+        bool hasHit = false;
+
+        auto raycastRecursive = [&](auto&& self, GameObject* obj) -> void
+        {
+            if (!obj)
+                return;
+
+            const auto worldMat = obj->GetWorldMatrix();
+
+            for (const auto& comp : obj->GetAllComponents())
+            {
+                if (auto* collider = dynamic_cast<SphereColliderComponent*>(comp.get()))
+                {
+                    if (!collider->enabled)
+                        continue;
+
+                    // 交差した距離を受け取る変数
+                    float dist = 0.0f;
+                    // コライダーからワールド空間における境界球を取得
+                    DirectX::BoundingSphere sphere = collider->GetWorldSphere(worldMat);
+
+                    // レイと境界球が交差しているか判定
+                    if (sphere.Intersects(origVec, dirVec, dist) && dist < closestDist)
+                    {
+                        // 最短距離を更新
+                        closestDist = dist;
+                        // 衝突したオブジェクトの名前を記録
+                        outName = obj->GetName();
+                        // 衝突位置を記録
+                        outPos = sphere.Center;
+                        // 衝突フラグを立てる
+                        hasHit = true;
+                    }
+                }
+                else if (auto* boxCollider = dynamic_cast<BoxColliderComponent*>(comp.get()))
+                {
+                    if (!boxCollider->enabled)
+                        continue;
+
+                    float dist = 0.0f;
+                    DirectX::BoundingOrientedBox obb = boxCollider->GetWorldOBB(worldMat);
+
+                    if (obb.Intersects(origVec, dirVec, dist) && dist < closestDist)
+                    {
+                        closestDist = dist;
+                        outName = obj->GetName();
+                        outPos = obb.Center;
+                        hasHit = true;
+                    }
+                }
+            }
+
+            for (const auto& child : obj->GetChildren())
+            {
+                self(self, child.get());
+            }
+        };
+
+        // すべてのGameObjectに対してループ判定を行う
+        for (const auto& obj : objects)
+        {
+            if (!obj || obj->GetParent() != nullptr)
+                continue;
+
+            raycastRecursive(raycastRecursive, obj.get());
+        }
+
+        // 衝突したものがあれば、その最短距離を出力変数にセット
+        if (hasHit)
+            outDist = closestDist;
+
+        // 衝突の有無を返す
+        return hasHit;
+    }
 }
 
 namespace EditorObjectUtils
@@ -58,36 +184,13 @@ namespace EditorObjectUtils
     void CollectHierarchy(std::vector<std::unique_ptr<GameObject>>& objects, std::vector<SelectedObjectInfo>& outResult,
                           const std::function<void()>& onSaveRequested)
     {
-        outResult.reserve(outResult.size() + objects.size());
+        CollectHierarchyImpl(objects, outResult, onSaveRequested);
+    }
 
-        // 渡されたすべてのGameObjectにループ処理を行う
-        for (auto& objPtr_ : objects)
-        {
-            // 生ポインタを取得
-            GameObject* objPtr = objPtr_.get();
-            if (!objPtr)
-                continue;
-
-            // 基本情報と共通コールバックを構築
-            SelectedObjectInfo info = CreateSelectedObjectInfo(objPtr, onSaveRequested);
-
-            // UIから削除ボタンが押された時の削除コールバックの実装
-            info.deleteObject = [&objects, objPtr, onSaveRequested]()
-            {
-                // 渡されたリストからオブジェクトを検索・削除する
-                objects.erase(std::remove_if(objects.begin(), objects.end(),
-                                             [objPtr](const std::unique_ptr<GameObject>& p)
-                                             { return p.get() == objPtr; }),
-                              objects.end());
-
-                // オブジェクトが削除されたため、状態をファイルにセーブする
-                if (onSaveRequested)
-                    onSaveRequested();
-            };
-
-            // 構築した情報を結果リストの末尾に追加する
-            outResult.push_back(std::move(info));
-        }
+    void CollectHierarchy(std::vector<std::shared_ptr<GameObject>>& objects, std::vector<SelectedObjectInfo>& outResult,
+                          const std::function<void()>& onSaveRequested)
+    {
+        CollectHierarchyImpl(objects, outResult, onSaveRequested);
     }
 
     /*
@@ -121,53 +224,14 @@ namespace EditorObjectUtils
                             const DirectX::XMFLOAT3& dir, float& outDist, std::string& outName,
                             DirectX::XMFLOAT3& outPos)
     {
-        if (objects.empty())
-            return false;
+        return RaycastGameObjectsImpl(objects, origin, dir, outDist, outName, outPos);
+    }
 
-        // 計算用にレイの開始点と方向をXMVECTOR型にロードする
-        DirectX::XMVECTOR origVec = DirectX::XMLoadFloat3(&origin);
-        DirectX::XMVECTOR dirVec = DirectX::XMLoadFloat3(&dir);
-
-        // 最も手前にあるオブジェクトの距離を記録するための変数
-        float closestDist = FLT_MAX;
-        // 少なくとも1つのオブジェクトに衝突したかどうかのフラグ
-        bool hasHit = false;
-
-        // すべてのGameObjectに対してループ判定を行う
-        for (const auto& obj : objects)
-        {
-            // オブジェクトからSphereColliderコンポーネントを取得
-            auto* collider = obj->GetComponent<SphereColliderComponent>();
-
-            // コライダーが存在し、かつ有効化されている場合のみ判定
-            if (!collider || !collider->enabled)
-                continue;
-
-            // 交差した距離を受け取る変数
-            float dist = 0.0f;
-            // コライダーからワールド空間における境界球を取得
-            DirectX::BoundingSphere sphere = collider->GetWorldSphere(obj->GetPosition());
-
-            // レイと境界球が交差しているか判定
-            if (sphere.Intersects(origVec, dirVec, dist) && dist < closestDist)
-            {
-                // 最短距離を更新
-                closestDist = dist;
-                // 衝突したオブジェクトの名前を記録
-                outName = obj->GetName();
-                // 衝突位置を記録
-                outPos = sphere.Center;
-                // 衝突フラグを立てる
-                hasHit = true;
-            }
-        }
-
-        // 衝突したものがあれば、その最短距離を出力変数にセット
-        if (hasHit)
-            outDist = closestDist;
-
-        // 衝突の有無を返す
-        return hasHit;
+    bool RaycastGameObjects(const std::vector<std::shared_ptr<GameObject>>& objects, const DirectX::XMFLOAT3& origin,
+                            const DirectX::XMFLOAT3& dir, float& outDist, std::string& outName,
+                            DirectX::XMFLOAT3& outPos)
+    {
+        return RaycastGameObjectsImpl(objects, origin, dir, outDist, outName, outPos);
     }
 
     /*

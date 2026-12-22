@@ -130,34 +130,52 @@ public:
     {
         for (const auto& obj : objects)
         {
-            // 物理的な押し出しが不要なオブジェクトはスキップ
-            if (obj->template GetComponent<TItemComponent>() != nullptr)
+            if (!obj || obj->GetParent() != nullptr)
                 continue;
 
-            for (auto& comp : obj->GetAllComponents())
-            {
-                if (auto* boxCol = dynamic_cast<TBoxCollider*>(comp.get()))
-                {
-                    // ボックスコライダーが有効な場合のみ判定
-                    if (!boxCol->enabled)
-                        continue;
-
-                    ResolveBoxPushOut(position, radius, height,
-                                      boxCol->GetWorldOBB(obj->GetPosition(), obj->GetRotation()));
-                }
-                // 球コライダーの場合の押し出し判定
-                else if (auto* sphereCol = dynamic_cast<SphereColliderComponent*>(comp.get()))
-                {
-                    if (!sphereCol->enabled)
-                        continue;
-
-                    ResolveSpherePushOut(position, radius, sphereCol->GetWorldSphere(obj->GetPosition()));
-                }
-            }
+            ResolveDynamicCollisionsRecursive<TBoxCollider, TItemComponent>(position, radius, height, obj.get());
         }
     }
 
 private:
+    template <typename TBoxCollider, typename TItemComponent, typename TObject>
+    static void ResolveDynamicCollisionsRecursive(DirectX::XMFLOAT3& position, float radius, float height, TObject* obj)
+    {
+        if (!obj)
+            return;
+
+        // 物理的な押し出しが不要なオブジェクトはスキップ
+        if (obj->template GetComponent<TItemComponent>() != nullptr)
+            return;
+
+        const auto worldMat = obj->GetWorldMatrix();
+
+        for (auto& comp : obj->GetAllComponents())
+        {
+            if (auto* boxCol = dynamic_cast<TBoxCollider*>(comp.get()))
+            {
+                // ボックスコライダーが有効な場合のみ判定
+                if (!boxCol->enabled)
+                    continue;
+
+                ResolveBoxPushOut(position, radius, height, boxCol->GetWorldOBB(worldMat));
+            }
+            // 球コライダーの場合の押し出し判定
+            else if (auto* sphereCol = dynamic_cast<SphereColliderComponent*>(comp.get()))
+            {
+                if (!sphereCol->enabled)
+                    continue;
+
+                ResolveSpherePushOut(position, radius, sphereCol->GetWorldSphere(worldMat));
+            }
+        }
+
+        for (const auto& child : obj->GetChildren())
+        {
+            ResolveDynamicCollisionsRecursive<TBoxCollider, TItemComponent>(position, radius, height, child.get());
+        }
+    }
+
     /*
      * @brief OBB（ボックスコライダー）との重なりを解消して位置を押し出す
      */
@@ -228,7 +246,7 @@ private:
     }
 
     /*
-     * @brief 境界球（球コライダー）との重なりを解消して位置を押し出す
+     * @brief 境界球との重なりを解消して位置を押し出す
      */
     static void ResolveSpherePushOut(DirectX::XMFLOAT3& position, float radius,
                                      const DirectX::BoundingSphere& objSphere)

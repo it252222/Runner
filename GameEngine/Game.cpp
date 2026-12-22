@@ -75,7 +75,8 @@ void Game::Initialize(HWND window, int width, int height, std::unique_ptr<IGameA
     // ImGuiの初期化
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
-    ImGuiIO& io = ImGui::GetIO(); (void)io;
+    ImGuiIO& io = ImGui::GetIO();
+    (void)io;
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     ImGui::StyleColorsDark();
     ImGui_ImplWin32_Init(window);
@@ -97,25 +98,33 @@ void Game::Initialize(HWND window, int width, int height, std::unique_ptr<IGameA
 
     // UIマネージャーのイベントを初期化時に繋ぐ
     m_editorUIManager->OnStopPressed = [this]()
-        {
-            if (m_gameApp) m_gameApp->ReloadCurrentScene();
-        };
+    {
+        if (m_gameApp)
+            m_gameApp->ReloadCurrentScene();
+    };
 
     m_editorUIManager->OnSceneChangeRequested = [this](int sceneId)
-        {
-            if (m_gameApp) m_gameApp->ChangeScene(sceneId);
-        };
+    {
+        if (m_gameApp)
+            m_gameApp->ChangeScene(sceneId);
+    };
 
     m_editorUIManager->OnCreateEmptyObjectRequested = [this]()
-        {
-            if (m_gameApp) m_gameApp->CreateEmptyObject();
-        };
+    {
+        if (m_gameApp)
+            m_gameApp->CreateEmptyObject();
+    };
 
     // プレハブがドロップされたときの処理
     m_editorUIManager->OnPrefabDroppedRequested = [this](const std::string& prefabName)
-        {
-            if (m_gameApp) m_gameApp->SpawnPrefabInScene(prefabName);
-        };
+    {
+        if (m_gameApp)
+            m_gameApp->SpawnPrefabInScene(prefabName);
+    };
+
+    // ヒエラルキー上でオブジェクトの親子関係が付け替えられたときの処理（ワールド変換を維持）
+    m_editorUIManager->OnReparentObjectRequested = [this](GameObject* child, GameObject* newParent)
+    { return m_gameApp ? m_gameApp->ReparentObject(child, newParent, true) : false; };
 
     // エディタカメラの初期化
     m_editorCamera = std::make_unique<EditorCamera>();
@@ -137,10 +146,7 @@ void Game::Tick()
 {
     InputManager::GetInstance().Update();
 
-    m_timer.Tick([&]()
-        {
-            Update(m_timer);
-        });
+    m_timer.Tick([&]() { Update(m_timer); });
 
     Render();
 }
@@ -215,7 +221,8 @@ void Game::Render()
 
     auto context = m_deviceResources->GetD3DDeviceContext();
     // ビューポートの設定
-    D3D11_VIEWPORT vp = { 0.0f, 0.0f, static_cast<float>(m_gameScreenWidth), static_cast<float>(m_gameScreenHeight), 0.0f, 1.0f };
+    D3D11_VIEWPORT vp = {0.0f, 0.0f, static_cast<float>(m_gameScreenWidth), static_cast<float>(m_gameScreenHeight),
+                         0.0f, 1.0f};
 
     m_deviceResources->PIXBeginEvent(L"Render");
 
@@ -322,9 +329,15 @@ void Game::Clear()
 #pragma endregion
 
 #pragma region Message Handlers
-void Game::OnActivated() {}     // アプリがアクティブになったときの処理
-void Game::OnDeactivated() {}   // アプリが非アクティブになったときの処理
-void Game::OnSuspending() {}    // アプリがサスペンドされたときの処理
+void Game::OnActivated()
+{
+} // アプリがアクティブになったときの処理
+void Game::OnDeactivated()
+{
+} // アプリが非アクティブになったときの処理
+void Game::OnSuspending()
+{
+} // アプリがサスペンドされたときの処理
 
 /**
  * @brief アプリが再開されたときの処理
@@ -383,13 +396,15 @@ void Game::GetDefaultSize(int& width, int& height) const noexcept
  * @brief デバイス依存のリソースを作成する
  */
 void Game::CreateDeviceDependentResources()
-{}
+{
+}
 
 /**
  * @brief ウィンドウサイズに依存するリソースを作成する
  */
 void Game::CreateWindowSizeDependentResources()
-{}
+{
+}
 
 /**
  * @brief デバイスが失われたときの処理
@@ -436,14 +451,14 @@ void Game::CreateGameScreenResources(int width, int height)
 
     // 描画先のテクスチャとビューの作成
     D3D11_TEXTURE2D_DESC rtDesc = {};
-    rtDesc.Width = width;   // ゲーム画面の幅
-    rtDesc.Height = height; // ゲーム画面の高さ
-    rtDesc.MipLevels = 1;   // ミップマップレベル数
-    rtDesc.ArraySize = 1;   // 配列サイズ
-    rtDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM; // RGBA形式のフォーマット
-    rtDesc.SampleDesc.Count = 1;    // サンプル数
-    rtDesc.Usage = D3D11_USAGE_DEFAULT; // 使用方法
-    rtDesc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;   // バインドフラグ
+    rtDesc.Width = width;                                                     // ゲーム画面の幅
+    rtDesc.Height = height;                                                   // ゲーム画面の高さ
+    rtDesc.MipLevels = 1;                                                     // ミップマップレベル数
+    rtDesc.ArraySize = 1;                                                     // 配列サイズ
+    rtDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;                               // RGBA形式のフォーマット
+    rtDesc.SampleDesc.Count = 1;                                              // サンプル数
+    rtDesc.Usage = D3D11_USAGE_DEFAULT;                                       // 使用方法
+    rtDesc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE; // バインドフラグ
 
     device->CreateTexture2D(&rtDesc, nullptr, m_gameRenderTarget.ReleaseAndGetAddressOf()); // 描画先のテクスチャの作成
     device->CreateRenderTargetView(m_gameRenderTarget.Get(), nullptr,
@@ -453,17 +468,18 @@ void Game::CreateGameScreenResources(int width, int height)
 
     // 深度バッファの作成
     D3D11_TEXTURE2D_DESC dsDesc = {};
-    dsDesc.Width = width;   // ゲーム画面の幅
-    dsDesc.Height = height; // ゲーム画面の高さ
-    dsDesc.MipLevels = 1;   // ミップマップレベル数
-    dsDesc.ArraySize = 1;   // 配列サイズ
+    dsDesc.Width = width;                          // ゲーム画面の幅
+    dsDesc.Height = height;                        // ゲーム画面の高さ
+    dsDesc.MipLevels = 1;                          // ミップマップレベル数
+    dsDesc.ArraySize = 1;                          // 配列サイズ
     dsDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT; // 深度バッファのフォーマット
-    dsDesc.SampleDesc.Count = 1;    // サンプル数
-    dsDesc.Usage = D3D11_USAGE_DEFAULT; // 使用方法
+    dsDesc.SampleDesc.Count = 1;                   // サンプル数
+    dsDesc.Usage = D3D11_USAGE_DEFAULT;            // 使用方法
     dsDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;   // バインドフラグ
 
-    device->CreateTexture2D(&dsDesc, nullptr, m_gameDepthStencil.ReleaseAndGetAddressOf());      // 深度バッファの作成
-    device->CreateDepthStencilView(m_gameDepthStencil.Get(), nullptr, m_gameDSV.ReleaseAndGetAddressOf()); // 深度ビューの作成
+    device->CreateTexture2D(&dsDesc, nullptr, m_gameDepthStencil.ReleaseAndGetAddressOf()); // 深度バッファの作成
+    device->CreateDepthStencilView(m_gameDepthStencil.Get(), nullptr,
+                                   m_gameDSV.ReleaseAndGetAddressOf()); // 深度ビューの作成
 
     // Scene View用のテクスチャと深度バッファも同じサイズで作成する
     device->CreateTexture2D(&rtDesc, nullptr, m_sceneRenderTarget.ReleaseAndGetAddressOf());
