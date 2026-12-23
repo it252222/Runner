@@ -40,6 +40,12 @@ public:
     std::string modelPath;                                   // モデルファイルのパス
     std::string texturePath;                                 // テクスチャファイルのパス
     DirectX::SimpleMath::Vector3 scale = {1.0f, 1.0f, 1.0f}; // 表示スケール
+    bool useCustomShader = false;                            // カスタムシェーダーパイプラインを使用するか
+    bool useModelTexture = false;                            // Texture Path未指定時にモデル側テクスチャを維持するか
+    int cullMode = 0;                                        // 0: CullNone, 1: CullClockwise, 2: CullCounterClockwise
+    float metallic = 0.4f;                                   // 金属度合い
+    float smoothness = 0.3f;                                 // 滑らかさ
+    float lightIntensity = 1.0f;                             // 光の受容強度
 
 private:
     // ロードされたモデル本体のポインタ
@@ -70,8 +76,11 @@ private:
         float padding;        // アライメント用のパディング
     };
 
-    // カスタムシェーダーパイプラインを使用するかどうか
-    bool m_useCustomShader = false;
+    // JSONまたはInspectorで明示的に設定されたかどうか
+    bool m_hasCustomShaderSetting = false;
+    bool m_hasModelTextureSetting = false;
+    // マテリアル定数バッファの再転送が必要かどうか
+    bool m_materialDirty = true;
     // リソースのロードが必要かどうかを示すフラグ
     bool m_needsLoad = false;
     // リソースのロードが完了しているかを示すフラグ

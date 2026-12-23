@@ -6,6 +6,7 @@
 
 struct GameContext;
 class GameObject;
+class Item;
 
 // アイテムオブジェクトの生成を担うファクトリークラス
 class ItemGenerator
@@ -27,6 +28,9 @@ public:
     // プレハブ名を指定してアイテムを生成する
     static std::unique_ptr<GameObject> CreateItem(GameContext& context, const std::string& prefabName,
                                                   const DirectX::XMFLOAT3& position);
+
+    // プレハブ名から対応する Item 派生クラスのインスタンスを生成する
+    static std::unique_ptr<Item> CreateItemData(const std::string& prefabName);
 
     // 金塊の生成
     static std::unique_ptr<GameObject> CreateGoldenBar(GameContext& context, const DirectX::XMFLOAT3& position);

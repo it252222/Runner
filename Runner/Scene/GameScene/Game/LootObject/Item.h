@@ -12,6 +12,18 @@
 #include <DDSTextureLoader.h>
 #include "../GameEngine/Engine/System/ResourceManager.h"
 
+struct GameContext;
+class Player;
+class Stage;
+
+// アイテムの固有能力から参照する実行コンテキスト
+struct ItemUseContext
+{
+    GameContext* gameContext = nullptr;
+    Player* player = nullptr;
+    Stage* stage = nullptr;
+};
+
 class Item
 {
 public:
@@ -33,6 +45,26 @@ public:
     }
 
     virtual ~Item() = default;
+
+    // 固有能力用フック
+    virtual bool CanUse(const ItemUseContext& /*context*/) const
+    {
+        return false;
+    }
+    virtual bool OnUse(ItemUseContext& /*context*/)
+    {
+        return false;
+    }
+    virtual bool IsConsumable() const
+    {
+        return false;
+    }
+    virtual void OnPickup(ItemUseContext& /*context*/)
+    {
+    }
+    virtual void OnHeldUpdate(ItemUseContext& /*context*/, float /*dt*/)
+    {
+    }
 
     // ゲッター
     const std::string& GetName() const
@@ -93,14 +125,12 @@ public:
         if (m_model)
         {
             DirectX::SimpleMath::Matrix world = DirectX::SimpleMath::Matrix::CreateScale(m_uiScale) *
-                                                DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll( m_uiRotation.y, m_uiRotation.x + DirectX::XM_PI, m_uiRotation.z) *
+                                                DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(
+                                                    m_uiRotation.y, m_uiRotation.x + DirectX::XM_PI, m_uiRotation.z) *
                                                 DirectX::SimpleMath::Matrix::CreateTranslation(screenPos);
 
             m_model->Draw(context, states, world, view, proj, false,
-                [&]() 
-                { ApplyCustomRenderState(context, states); 
-                }
-            );
+                          [&]() { ApplyCustomRenderState(context, states); });
         }
     }
 
@@ -124,7 +154,8 @@ public:
         {
             DirectX::SimpleMath::Matrix world =
                 DirectX::SimpleMath::Matrix::CreateScale(m_uiScale * INSPECT_MODEL_SCALE_MULTIPLIER) *
-                DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(rotationY, m_uiRotation.x + DirectX::XM_PI, m_uiRotation.z) *
+                DirectX::SimpleMath::Matrix::CreateFromYawPitchRoll(rotationY, m_uiRotation.x + DirectX::XM_PI,
+                                                                    m_uiRotation.z) *
                 DirectX::SimpleMath::Matrix::CreateTranslation(screenPos);
 
             m_model->Draw(context, states, world, view, proj, false,
@@ -245,7 +276,7 @@ protected:
     std::wstring m_description;             // アイテムの説明文
 
     std::wstring m_modelPath;                                   // 3Dモデルのファイルパス
-    std::wstring m_texturePath;                                 // DDSテクスチャのファイルパス（個別指定用）
+    std::wstring m_texturePath;                                 // DDSテクスチャのファイルパス
     float m_uiScale;                                            // UI上のアイコン表示スケール
     DirectX::SimpleMath::Vector3 m_uiRotation;                  // UI表示時の初期回転角度
     std::shared_ptr<DirectX::Model> m_model;                    // 共有3Dモデルリソース
@@ -259,7 +290,10 @@ class GoldenBarItem : public Item
 {
 public:
     GoldenBarItem()
-        : Item("Golden Bar", {{true, true, true}, {true, true, true}}, 5000, L"Resources/Models/GoldenBar.cmo",
+        : Item("Golden Bar", {
+            {true, true, true}, 
+            {true, true, true}
+            }, 5000, L"Resources/Models/GoldenBar.cmo",
                L"Resources/Models/GoldenBer.dds", 40.0f, DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0),
                L"純金の重厚な延べ棒。\n暗闇の中でも鮮やかに輝いている。\n極めて高価である。")
     {
@@ -291,6 +325,17 @@ public:
         : Item("Fuse", {{true}}, 500, L"Resources/Models/Fuse.cmo", L"", 350.0f,
                DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0),
                L"電気を通すヒューズ\nこれがあれば扉が開きそうだ")
+    {
+    }
+};
+
+// USBアイテム
+class USBItem : public Item
+{
+public:
+    USBItem()
+        : Item("USB", {{true}}, 1000, L"Resources/Models/USB.cmo", L"", 25.0f,
+               DirectX::SimpleMath::Vector3(0, DirectX::XM_PIDIV4, 0), L"施設のデータが保存されたUSBメモリ。")
     {
     }
 };

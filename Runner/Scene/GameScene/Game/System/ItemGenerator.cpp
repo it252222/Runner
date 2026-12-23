@@ -1,12 +1,13 @@
 ﻿#include "pch.h"
 #include "ItemGenerator.h"
 #include "GameContext.h"
+#include "../LootObject/Item.h"
 #include "../GameEngine/Engine/System/PrefabManager.h"
 #include "../GameEngine/Engine/Component/GameObject.h"
 #include <algorithm>
 #include <cstdlib>
 
-    namespace
+namespace
 {
     // 自動生成の抽選対象となるプレハブ名リスト（ここに名前を追加すると自動生成に加わる）
     const std::vector<std::string> DEFAULT_AUTO_SPAWN_ITEMS = {
@@ -103,6 +104,27 @@ std::unique_ptr<GameObject> ItemGenerator::CreateItem(GameContext& context, cons
         obj->SetExcludedFromSave(true);
     }
     return obj;
+}
+
+/**
+ * @brief プレハブ名から対応する Item 派生クラスのインスタンスを生成する
+ *
+ * @param prefabName 取得元のプレハブ名
+ *
+ * @return 対応する Item 派生クラスのユニークポインタ
+ */
+std::unique_ptr<Item> ItemGenerator::CreateItemData(const std::string& prefabName)
+{
+    if (prefabName == PREFAB_NAME_GOLDEN_BAR)
+        return std::make_unique<GoldenBarItem>();
+    if (prefabName == PREFAB_NAME_TEAPOT)
+        return std::make_unique<UtahTeapotItem>();
+    if (prefabName == PREFAB_NAME_FUSE)
+        return std::make_unique<FuseItem>();
+    // if (prefabName == "USB")
+    //     return std::make_unique<USBItem>();
+
+    return nullptr;
 }
 
 /**

@@ -503,21 +503,17 @@ void GameManager::Render(GameContext& gameContext)
     // プレイヤーキャラクタの描画
     m_player->Render(gameContext, mainView, proj, m_showHitboxes);
 
-    // インベントリや体力などのUIを描画
-    m_uiManager->Render(gameContext, mainView, proj);
-
-    // 設定画面展開中は、ゲーム画面の上にオーバーレイとして設定UIを描画
-    if (m_isSettingsOpen)
+    // エディタカメラ（Scene View）時はゲーム用UI・オーバーレイを描画しない
+    if (gameContext.hasOverrideCamera)
     {
-        m_settingsUI->Draw(gameContext, m_textRenderer.get(), true);
+        return;
     }
 
-    // 2Dスプライト・テキストの描画
-    m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, gameContext.commonStates.NonPremultiplied());
-
-    // エレベーターの操作が可能な場合にプロンプトを表示
+    // エレベーター操作プロンプトの描画（HUDや設定画面より背面に出す）
     if (m_canInteractElevator && !m_isSettingsOpen)
     {
+        m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, gameContext.commonStates.NonPremultiplied());
+
         DirectX::SimpleMath::Viewport vp(0.0f, 0.0f, static_cast<float>(size.right - size.left),
                                          static_cast<float>(size.bottom - size.top));
 
@@ -534,9 +530,11 @@ void GameManager::Render(GameContext& gameContext)
 
         m_textRenderer->DrawStringInRect(m_spriteBatch.get(), L"[F] Exit", textRect, POPUP_TEXT_COLOR,
                                          TextAlignment::Center, POPUP_TEXT_SCALE);
+
+        m_spriteBatch->End();
     }
 
-    // チュートリアルテキストの収集と描画
+    // チュートリアルテキストの収集と描画（UIManager側でSpriteBatchを開始・終了するためBeginの外で呼ぶ）
     if (m_stage && m_player && !m_isSettingsOpen)
     {
         m_activeTutorialTexts.clear();
@@ -578,15 +576,31 @@ void GameManager::Render(GameContext& gameContext)
         m_uiManager->RenderTutorialTexts(gameContext, m_textRenderer.get(), m_activeTutorialTexts);
     }
 
-    // 画面フェード処理
+    // 3Dワールド／プレイヤーの深度値がUIへ干渉しないようクリアし、深度ステートを戻す
+    if (auto* dsv = gameContext.deviceResources.GetDepthStencilView())
+    {
+        context->ClearDepthStencilView(dsv, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+    }
+    context->OMSetDepthStencilState(gameContext.commonStates.DepthDefault(), 0);
+
+    // 体力・ミニマップ・心電図などのUIを描画
+    m_uiManager->Render(gameContext, mainView, proj);
+
+    // 設定画面展開中は、ゲーム画面の上にオーバーレイとして設定UIを描画
+    if (m_isSettingsOpen)
+    {
+        m_settingsUI->Draw(gameContext, m_textRenderer.get(), true);
+    }
+
+    // 画面フェード処理（最前面に描画）
     float fadeAlpha = m_stage->GetElevator() ? m_stage->GetElevator()->GetFadeAlpha() : 0.0f;
     if (fadeAlpha > 0.0f)
     {
+        m_spriteBatch->Begin(DirectX::SpriteSortMode_Deferred, gameContext.commonStates.NonPremultiplied());
         RECT rect = {0, 0, size.right - size.left, size.bottom - size.top};
         m_spriteBatch->Draw(m_whiteTexture.Get(), rect, DirectX::SimpleMath::Color(0.f, 0.f, 0.f, fadeAlpha));
+        m_spriteBatch->End();
     }
-
-    m_spriteBatch->End();
 }
 
 /**

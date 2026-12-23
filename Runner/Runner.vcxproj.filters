@@ -146,6 +146,9 @@
     <ClCompile Include="Engine\SaveSystem.cpp">
       <Filter>Engine</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\GameScene\Game\LootObject\USBObject.cpp">
+      <Filter>Scene\GamesScene\Game\LootObject</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="GreedyEscape.h" />
@@ -322,6 +325,9 @@
     </ClInclude>
     <ClInclude Include="Engine\SaveSystem.h">
       <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\GameScene\Game\LootObject\USBObject.h">
+      <Filter>Scene\GamesScene\Game\LootObject</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

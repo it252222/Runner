@@ -16,6 +16,8 @@ namespace
 
     // スライダーのステップ幅
     constexpr float SCALE_DRAG_STEP = 0.05f;
+    constexpr float MATERIAL_DRAG_STEP = 0.01f;
+    constexpr float LIGHT_INTENSITY_DRAG_STEP = 0.1f;
 
     // シェーダーファイルのパス
     const wchar_t* VS_SHADER_PATH = L"Resources/Shaders/ObjectVS.cso";
@@ -81,6 +83,46 @@ bool MeshRendererComponent::DrawInspector()
     {
         texturePath = texBuf;
         changed = true;
+    }
+
+    // カリングモード設定
+    const char* cullItems[] = {"CullNone", "CullClockwise", "CullCounterClockwise"};
+    if (ImGui::Combo("Cull Mode", &cullMode, cullItems, 3))
+    {
+        changed = true;
+    }
+
+    // カスタムシェーダー使用切り替え
+    if (ImGui::Checkbox("Use Custom Shader", &useCustomShader))
+    {
+        m_hasCustomShaderSetting = true;
+        if (useCustomShader && (!m_vertexShader || !m_pixelShader || !m_inputLayout || !m_transformBuffer ||
+                                !m_lightBuffer || !m_materialBuffer))
+        {
+            m_needsLoad = true;
+        }
+        changed = true;
+    }
+
+    if (useCustomShader)
+    {
+        // Texture Path未指定時にモデル側テクスチャを維持するか切り替え
+        if (ImGui::Checkbox("Use Model Texture", &useModelTexture))
+        {
+            m_hasModelTextureSetting = true;
+            changed = true;
+        }
+
+        // マテリアルパラメータ調整UI
+        bool matChanged = false;
+        matChanged |= ImGui::DragFloat("Metallic", &metallic, MATERIAL_DRAG_STEP, 0.0f, 1.0f);
+        matChanged |= ImGui::DragFloat("Smoothness", &smoothness, MATERIAL_DRAG_STEP, 0.0f, 1.0f);
+        matChanged |= ImGui::DragFloat("Light Intensity", &lightIntensity, LIGHT_INTENSITY_DRAG_STEP, 0.0f, 100.0f);
+        if (matChanged)
+        {
+            m_materialDirty = true;
+            changed = true;
+        }
     }
 
     // 文字列を変更しただけではロードされないため、明示的に再ロードを促すボタンを配置
@@ -159,10 +201,17 @@ void MeshRendererComponent::LoadModel(GameContext& context, const std::string& m
         }
     }
 
-    // カスタムシェーダーを使用するか判定（テクスチャなしCMO以外はカスタムシェーダー使用）
-    m_useCustomShader = (!isCMO || !texturePath.empty());
+    // カスタムシェーダーを使用するか判定（明示指定がなければテクスチャなしCMO以外はカスタムシェーダー使用）
+    if (!m_hasCustomShaderSetting)
+    {
+        useCustomShader = (!isCMO || !texturePath.empty());
+    }
+    if (!m_hasModelTextureSetting)
+    {
+        useModelTexture = false;
+    }
 
-    if (m_useCustomShader)
+    if (useCustomShader)
     {
         // カスタムシェーダーの読み込み用オブジェクト（バイトコードはキャッシュして再利用）
         static Microsoft::WRL::ComPtr<ID3DBlob> s_vsBlob, s_psBlob;
@@ -230,19 +279,24 @@ void MeshRendererComponent::LoadModel(GameContext& context, const std::string& m
             device->CreateBuffer(&desc, nullptr, m_lightBuffer.GetAddressOf());
         }
 
-        // マテリアル用バッファ（固定値のため生成時に初期データを転送）
+        // マテリアル用バッファ
         if (!m_materialBuffer)
         {
             MaterialBuffer mat = {};
-            mat.metallic = DEFAULT_METALLIC;
-            mat.smoothness = DEFAULT_SMOOTHNESS;
-            mat.lightIntensity = DEFAULT_LIGHT_INTENSITY;
+            mat.metallic = metallic;
+            mat.smoothness = smoothness;
+            mat.lightIntensity = lightIntensity;
 
             D3D11_SUBRESOURCE_DATA initData = {};
             initData.pSysMem = &mat;
 
             desc.ByteWidth = sizeof(MaterialBuffer);
             device->CreateBuffer(&desc, &initData, m_materialBuffer.GetAddressOf());
+            m_materialDirty = false;
+        }
+        else
+        {
+            m_materialDirty = true;
         }
     }
 
@@ -288,8 +342,19 @@ void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3
     DirectX::SimpleMath::Matrix scaleMat = DirectX::SimpleMath::Matrix::CreateScale(scale);
     DirectX::SimpleMath::Matrix world = scaleMat * ownerWorld;
 
-    // CMOモデルで、テクスチャが指定されていない場合
-    if (!m_useCustomShader)
+    auto applyCullState = [&]()
+    {
+        if (cullMode == 1)
+            deviceContext->RSSetState(context.commonStates.CullClockwise());
+        else if (cullMode == 2)
+            deviceContext->RSSetState(context.commonStates.CullCounterClockwise());
+        else
+            deviceContext->RSSetState(context.commonStates.CullNone());
+    };
+
+    // カスタムシェーダーを使用しない、またはリソース未作成の場合
+    if (!useCustomShader || !m_vertexShader || !m_pixelShader || !m_transformBuffer || !m_lightBuffer ||
+        !m_materialBuffer)
     {
         // Fog設定をモデルのエフェクトへ反映
         m_model->UpdateEffects(
@@ -307,11 +372,11 @@ void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3
         m_model->Draw(deviceContext, context.commonStates, world, view, proj, false,
                       [&]()
                       {
-                          // カリングを行わない
-                          deviceContext->RSSetState(context.commonStates.CullNone());
+                          // カリング設定を適用
+                          applyCullState();
                       });
     }
-    // テクスチャがあるモデルの場合
+    // カスタムシェーダーを使用する場合
     else
     {
         // トランスフォーム行列をシェーダー向けに転置してバッファへ更新
@@ -324,45 +389,65 @@ void MeshRendererComponent::Render(GameContext& context, const DirectX::XMFLOAT3
         // ライト情報をバッファへ更新
         deviceContext->UpdateSubresource(m_lightBuffer.Get(), 0, nullptr, &context.currentLightData, 0, 0);
 
+        // マテリアル値が変更された場合のみバッファを更新
+        if (m_materialDirty)
+        {
+            MaterialBuffer mat = {};
+            mat.metallic = metallic;
+            mat.smoothness = smoothness;
+            mat.lightIntensity = lightIntensity;
+            deviceContext->UpdateSubresource(m_materialBuffer.Get(), 0, nullptr, &mat, 0, 0);
+            m_materialDirty = false;
+        }
+
         // カスタム描画パイプラインを使用してモデルを描画
-        m_model->Draw(
-            deviceContext, context.commonStates, world, view, proj, false,
-            [&]()
-            {
-                // バックフェイスカリングを行わない
-                deviceContext->RSSetState(context.commonStates.CullNone());
+        m_model->Draw(deviceContext, context.commonStates, world, view, proj, false,
+                      [&]()
+                      {
+                          // カリング設定を適用
+                          applyCullState();
 
-                // 使用するテクスチャを決定
-                auto& rm = ResourceManager::GetInstance();
-                ID3D11ShaderResourceView* texToUse =
-                    m_texture ? m_texture.Get() : rm.GetWhiteTexture(context.deviceResources.GetD3DDevice()).Get();
+                          // 使用するテクスチャを決定
+                          if (m_texture)
+                          {
+                              ID3D11ShaderResourceView* texToUse = m_texture.Get();
+                              deviceContext->PSSetShaderResources(0, 1, &texToUse);
+                          }
+                          else if (!useModelTexture)
+                          {
+                              auto& rm = ResourceManager::GetInstance();
+                              ID3D11ShaderResourceView* texToUse =
+                                  rm.GetWhiteTexture(context.deviceResources.GetD3DDevice()).Get();
+                              deviceContext->PSSetShaderResources(0, 1, &texToUse);
+                          }
 
-                // ピクセルシェーダーにテクスチャをセット
-                deviceContext->PSSetShaderResources(0, 1, &texToUse);
+                          // テクスチャサンプラーをリニアに設定
+                          auto sampler = context.commonStates.LinearWrap();
+                          deviceContext->PSSetSamplers(0, 1, &sampler);
 
-                // テクスチャサンプラーをリニアに設定
-                auto sampler = context.commonStates.LinearWrap();
-                deviceContext->PSSetSamplers(0, 1, &sampler);
+                          // カスタムの頂点・ピクセルシェーダーを適用
+                          if (m_vertexShader)
+                          {
+                              deviceContext->VSSetShader(m_vertexShader.Get(), nullptr, 0);
+                          }
+                          if (m_pixelShader)
+                          {
+                              deviceContext->PSSetShader(m_pixelShader.Get(), nullptr, 0);
+                          }
 
-                // カスタムの頂点・ピクセルシェーダーを適用
-                if (m_vertexShader)
-                {
-                    deviceContext->VSSetShader(m_vertexShader.Get(), nullptr, 0);
-                }
-                if (m_pixelShader)
-                {
-                    deviceContext->PSSetShader(m_pixelShader.Get(), nullptr, 0);
-                }
+                          // 頂点の入力レイアウトを適用
+                          if (m_inputLayout)
+                              deviceContext->IASetInputLayout(m_inputLayout.Get());
 
-                // 頂点の入力レイアウトを適用
-                if (m_inputLayout)
-                    deviceContext->IASetInputLayout(m_inputLayout.Get());
-
-                // 各定数バッファをシェーダーにバインドする
-                ID3D11Buffer* buffers[] = {m_transformBuffer.Get(), m_lightBuffer.Get(), m_materialBuffer.Get()};
-                deviceContext->VSSetConstantBuffers(0, 3, buffers);
-                deviceContext->PSSetConstantBuffers(0, 3, buffers);
-            });
+                          // 各定数バッファをシェーダーにバインドする
+                          ID3D11Buffer* buffers[] = {m_transformBuffer.Get(), m_lightBuffer.Get(),
+                                                     m_materialBuffer.Get()};
+                          deviceContext->VSSetConstantBuffers(0, 3, buffers);
+                          deviceContext->PSSetConstantBuffers(0, 3, buffers);
+                      });
+        // 描画後にピクセルシェーダーのテクスチャを解除する
+        ID3D11ShaderResourceView* nullSRV[] = {nullptr};
+        deviceContext->PSSetShaderResources(0, 1, nullSRV);
     }
 }
 
@@ -382,6 +467,14 @@ nlohmann::json MeshRendererComponent::SaveToJson() const
 
     // スケールベクトルを配列形式で保存
     j["scale"] = {scale.x, scale.y, scale.z};
+
+    // シェーダー・マテリアル設定を保存
+    j["useCustomShader"] = useCustomShader;
+    j["useModelTexture"] = useModelTexture;
+    j["cullMode"] = cullMode;
+    j["metallic"] = metallic;
+    j["smoothness"] = smoothness;
+    j["lightIntensity"] = lightIntensity;
 
     return j;
 }
@@ -404,6 +497,38 @@ void MeshRendererComponent::LoadFromJson(const nlohmann::json& j)
     {
         scale = DirectX::SimpleMath::Vector3(j["scale"][0], j["scale"][1], j["scale"][2]);
     }
+
+    // シェーダー設定
+    if (j.contains("useCustomShader") && j["useCustomShader"].is_boolean())
+    {
+        useCustomShader = j["useCustomShader"].get<bool>();
+        m_hasCustomShaderSetting = true;
+    }
+    else
+    {
+        m_hasCustomShaderSetting = false;
+    }
+
+    if (j.contains("useModelTexture") && j["useModelTexture"].is_boolean())
+    {
+        useModelTexture = j["useModelTexture"].get<bool>();
+        m_hasModelTextureSetting = true;
+    }
+    else
+    {
+        m_hasModelTextureSetting = false;
+    }
+
+    cullMode = j.value("cullMode", 0);
+    if (cullMode < 0 || cullMode > 2)
+    {
+        cullMode = 0;
+    }
+
+    metallic = j.value("metallic", DEFAULT_METALLIC);
+    smoothness = j.value("smoothness", DEFAULT_SMOOTHNESS);
+    lightIntensity = j.value("lightIntensity", DEFAULT_LIGHT_INTENSITY);
+    m_materialDirty = true;
 }
 
 /*

@@ -61,6 +61,10 @@ public:
         {
             added = inventory.AutoAddItem(std::make_shared<FuseItem>());
         }
+        else if (itemName == "USB")
+        {
+            added = inventory.AutoAddItem(std::make_shared<USBItem>());
+        }
 
         // アイテムの取得に成功した場合の演出
         if (added)

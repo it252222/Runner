@@ -1,0 +1,50 @@
+{
+    "children": [],
+    "components": [
+        {
+            "cullMode": 0,
+            "lightIntensity": 1.0,
+            "metallic": 0.4000000059604645,
+            "modelPath": "Resources/Models/USB.cmo",
+            "scale": [
+                0.30000001192092896,
+                0.30000001192092896,
+                0.30000001192092896
+            ],
+            "smoothness": 0.30000001192092896,
+            "texturePath": "",
+            "type": "Mesh Renderer",
+            "useCustomShader": false,
+            "useModelTexture": false
+        },
+        {
+            "itemName": "USB",
+            "type": "Item"
+        },
+        {
+            "type": "RigidBody"
+        },
+        {
+            "enabled": true,
+            "offset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "radius": 0.2199999988079071,
+            "type": "Sphere Collider"
+        }
+    ],
+    "name": "USB",
+    "position": [
+        12.0,
+        1.0,
+        -6.0
+    ],
+    "prefabName": "USB",
+    "rotation": [
+        0.0,
+        3.1415927410125732,
+        0.0
+    ]
+}
